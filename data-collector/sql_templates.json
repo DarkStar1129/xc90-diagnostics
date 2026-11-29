@@ -1,0 +1,149 @@
+[
+  {
+    "name": "databases",
+    "db": "master",
+    "sql": "SELECT name FROM sys.databases WHERE name IN ('CarCom','DiagSwdlSession','DiagSwdlRepository','BaseData')",
+    "columns": [
+      "name"
+    ]
+  },
+  {
+    "name": "carcom_schema",
+    "db": "CarCom",
+    "sql": "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME IN ('T100_EcuVariant','T101_Ecu','T120_Config_EcuVariant','T121_Config','T141_Block','T142_BlockType','T143_BlockDataType','T144_BlockChild','T150_BlockValue','T155_Scaling','T148_BlockMetaPARA')",
+    "columns": [
+      "TABLE_NAME",
+      "COLUMN_NAME",
+      "DATA_TYPE"
+    ]
+  },
+  {
+    "name": "session_schema",
+    "db": "DiagSwdlSession",
+    "sql": "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME IN ('Dtc','DtcReadout','EcuInfo','FreezeFrameParam')",
+    "columns": [
+      "TABLE_NAME",
+      "COLUMN_NAME",
+      "DATA_TYPE"
+    ]
+  },
+  {
+    "name": "variants",
+    "db": "CarCom",
+    "sql": "SELECT v.id AS variant_id,v.identifier AS diagnum,e.name AS ecu_name\nFROM T100_EcuVariant v JOIN T101_Ecu e ON e.id=v.fkT101_Ecu",
+    "columns": [
+      "variant_id",
+      "diagnum",
+      "ecu_name"
+    ]
+  },
+  {
+    "name": "configs",
+    "db": "CarCom",
+    "sql": "SELECT DISTINCT v.id AS variant_id,c.id AS config_id,c.commAddress AS comm_address,c.canAddress AS can_address,c.addressSize AS address_size\nFROM T100_EcuVariant v JOIN T120_Config_EcuVariant vc ON vc.fkT100_EcuVariant=v.id JOIN T121_Config c ON c.id=vc.fkT121_Config WHERE $selection",
+    "columns": [
+      "variant_id",
+      "config_id",
+      "comm_address",
+      "can_address",
+      "address_size"
+    ]
+  },
+  {
+    "name": "parameters",
+    "db": "CarCom",
+    "sql": "SELECT DISTINCT v.id AS variant_id,b.id AS block_id,bvparent.CompareValue AS identifier,bpt.identifier AS parenttype,b.offset AS bit_offset,b.length AS bits,dt.name AS datatype,s.definition AS scaling,dbo.GetTextFromLang(bv.fkT190_Text_Unit,'en-US') AS unit,dbo.GetTextFromLang(b.fkT190_Text,'en-US') AS name,meta.asMinRange AS minrange,meta.asMaxRange AS maxrange\nFROM T100_EcuVariant v JOIN T144_BlockChild bc ON bc.fkT100_EcuVariant=v.id JOIN T141_Block b ON b.id=bc.fkT141_Block_Child AND b.fkT142_BlockType=8 JOIN T141_Block bp ON bp.id=bc.fkT141_Block_Parent JOIN T142_BlockType bpt ON bpt.id=bp.fkT142_BlockType JOIN T150_BlockValue bvparent ON bvparent.fkT141_Block=bp.id LEFT JOIN T150_BlockValue bv ON bv.fkT141_Block=b.id LEFT JOIN T143_BlockDataType dt ON dt.id=b.fkT143_BlockDataType LEFT JOIN T155_Scaling s ON s.id=bv.fkT155_Scaling LEFT JOIN T148_BlockMetaPARA meta ON meta.fkT141_Block=b.id AND meta.fkT100_EcuVariant=v.id\nWHERE ($selection) AND b.fkT190_Text!=0 AND bvparent.CompareValue IS NOT NULL AND bvparent.CompareValue<>'' AND UPPER(bpt.identifier)='REID'",
+    "columns": [
+      "variant_id",
+      "block_id",
+      "identifier",
+      "parenttype",
+      "bit_offset",
+      "bits",
+      "datatype",
+      "scaling",
+      "unit",
+      "name",
+      "minrange",
+      "maxrange"
+    ]
+  },
+  {
+    "name": "enum_values",
+    "db": "CarCom",
+    "sql": "SELECT DISTINCT v.id AS variant_id,b.id AS block_id,bvparent.CompareValue AS identifier,bv.CompareValue AS compare_value,bv.Operator AS [operator],dbo.GetTextFromLang(bv.fkT190_Text_Value,'en-US') AS label\nFROM T100_EcuVariant v JOIN T144_BlockChild bc ON bc.fkT100_EcuVariant=v.id JOIN T141_Block b ON b.id=bc.fkT141_Block_Child AND b.fkT142_BlockType=8 JOIN T141_Block bp ON bp.id=bc.fkT141_Block_Parent JOIN T142_BlockType bpt ON bpt.id=bp.fkT142_BlockType JOIN T150_BlockValue bvparent ON bvparent.fkT141_Block=bp.id JOIN T150_BlockValue bv ON bv.fkT141_Block=b.id\nWHERE ($selection) AND UPPER(bpt.identifier)='REID' AND bv.fkT190_Text_Value IS NOT NULL AND bv.fkT190_Text_Value<>0 AND bv.CompareValue IS NOT NULL",
+    "columns": [
+      "variant_id",
+      "block_id",
+      "identifier",
+      "compare_value",
+      "operator",
+      "label"
+    ]
+  },
+  {
+    "name": "readouts",
+    "db": "DiagSwdlSession",
+    "sql": "SELECT r.Id AS readout_id,r.fkWorkshopSessionId AS workshop_id,r.Timestamp AS captured_at,r.EcuType AS ecu_type FROM DtcReadout r WHERE $where",
+    "columns": [
+      "readout_id",
+      "workshop_id",
+      "captured_at",
+      "ecu_type"
+    ]
+  },
+  {
+    "name": "faults",
+    "db": "DiagSwdlSession",
+    "sql": "SELECT d.Id AS fault_id,r.Id AS readout_id,e.EcuIdentifier AS ecu,d.HexValue AS hex_value,d.Status AS status,d.Text AS description,d.permanentStatus AS permanent_status,d.MileageKilometres AS mileage_km FROM Dtc d JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId LEFT JOIN EcuInfo e ON e.Id=d.fkEcuInfoId WHERE $where",
+    "columns": [
+      "fault_id",
+      "readout_id",
+      "ecu",
+      "hex_value",
+      "status",
+      "description",
+      "permanent_status",
+      "mileage_km"
+    ]
+  },
+  {
+    "name": "ecu_info",
+    "db": "DiagSwdlSession",
+    "sql": "SELECT DISTINCT e.Id AS ecu_info_id,e.fkWorkshopSessionId AS workshop_id,e.EcuIdentifier AS ecu,e.DiagNo AS diagnum,e.PartNo AS partnum,e.EcuVariantId AS variant_id,e.EcuAddress AS ecu_address,e.EcuStatus AS ecu_status FROM EcuInfo e JOIN DtcReadout r ON r.fkWorkshopSessionId=e.fkWorkshopSessionId WHERE $where",
+    "columns": [
+      "ecu_info_id",
+      "workshop_id",
+      "ecu",
+      "diagnum",
+      "partnum",
+      "variant_id",
+      "ecu_address",
+      "ecu_status"
+    ]
+  },
+  {
+    "name": "fault_details",
+    "db": "DiagSwdlSession",
+    "sql": "SELECT d.Id AS fault_id,r.Id AS readout_id,d.symptomId AS symptom_id,d.IsActive AS is_active,d.timeFirstSet AS time_first_set,d.CalculateUsingCounters AS calculate_using_counters FROM Dtc d JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
+    "columns": [
+      "fault_id",
+      "readout_id",
+      "symptom_id",
+      "is_active",
+      "time_first_set",
+      "calculate_using_counters"
+    ]
+  },
+  {
+    "name": "freeze_frames",
+    "db": "DiagSwdlSession",
+    "sql": "SELECT d.Id AS fault_id,r.Id AS readout_id,f.name AS name,f.value AS value FROM FreezeFrameParam f JOIN Dtc d ON d.Id=f.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
+    "columns": [
+      "fault_id",
+      "readout_id",
+      "name",
+      "value"
+    ]
+  }
+]

@@ -1,0 +1,52 @@
+# Local CachyOS packaging overlay; based on dgcarr's upstream Arch packaging.
+pkgname=mongoose-j2534-cachyos
+pkgver=0.1.1
+pkgrel=1
+pkgdesc='Experimental native MongoosePro JLR J2534 driver and CachyOS USB preflight'
+arch=(x86_64)
+url='https://github.com/dgcarr/Mongoose-USB-2-OBDII-Linux-Driver'
+license=(LGPL-2.1-or-later)
+depends=(glibc gcc-libs python)
+makedepends=(cmake git)
+optdepends=('can-utils: optional SocketCAN tools' 'iproute2: optional virtual CAN setup' 'usbutils: USB device inspection')
+provides=('mongoose-j2534=0.1.0')
+conflicts=(mongoose-j2534)
+options=(!lto)
+_commit=d146b1ee52cb4dbd1c53301b9a4817f7364f2050
+source=("mongoose-upstream::git+${url}.git#commit=${_commit}" 'mongoose-doctor' 'mongoose-abi-check.c' 'test_doctor.py')
+# Git source is pinned by commit and checked again in prepare; no signed tag available.
+sha256sums=('SKIP' 'a8d2094993e8ab8462e3527adb8752eb1e8dafb60ed5022657719f5d41c6408d' '2c517c17be5fc50a18d7cd8c821b1a453fec215b03894767cb3a7213ed14e7f1' '333dc25fd7b0a0a53697507751d60ad5499c0c07a593eecd9977ff55966c73c1')
+
+prepare() {
+    local actual
+    actual=$(git -C "$srcdir/mongoose-upstream" rev-parse HEAD) || return 1
+    [[ "$actual" == "$_commit" ]] || { echo 'Unexpected upstream commit' >&2; return 1; }
+}
+
+build() {
+    cmake -S "$srcdir/mongoose-upstream" -B "$srcdir/build" \
+        -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_TESTING=ON \
+        -DMONGOOSE_LIBUSB=OFF -DMONGOOSE_HARDENING=ON \
+        -DMONGOOSE_UDEV_RULES_DIR=lib/udev/rules.d \
+        -DMONGOOSE_SYSTEMD_UNIT_DIR=lib/systemd/system
+    cmake --build "$srcdir/build"
+}
+
+check() {
+    ctest --test-dir "$srcdir/build" --output-on-failure
+    python -m py_compile "$srcdir/mongoose-doctor"
+    mkdir -p "$srcdir/overlay-tests"
+    cp "$srcdir/mongoose-doctor" "$srcdir/overlay-tests/mongoose-doctor"
+    cp "$srcdir/test_doctor.py" "$srcdir/overlay-tests/test_doctor.py"
+    python -m unittest discover -s "$srcdir/overlay-tests" -v
+    cc -std=c11 -Wall -Wextra -Werror -I"$srcdir/mongoose-upstream/include" \
+        "$srcdir/mongoose-abi-check.c" -o "$srcdir/abi-check"
+    "$srcdir/abi-check"
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+    install -Dm755 "$srcdir/mongoose-doctor" "$pkgdir/usr/bin/mongoose-doctor"
+    install -Dm644 "$srcdir/mongoose-upstream/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Inspect Linux USB and TTY metadata; never open the adapter or CAN socket."""
+import argparse
+import ctypes
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import sys
+
+EXPECTED = ('18e1', '0104')
+SYMBOLS = ('PassThruOpen', 'PassThruClose', 'PassThruConnect', 'PassThruDisconnect',
+           'PassThruReadMsgs', 'PassThruWriteMsgs', 'PassThruReadVersion', 'PassThruIoctl',
+           'PassThruGetLastError', 'PassThruStartMsgFilter', 'PassThruStopMsgFilter',
+           'PassThruStartPeriodicMsg', 'PassThruStopPeriodicMsg', 'PassThruSetProgrammingVoltage')
+
+def read(path):
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return None
+
+def usb_id(path):
+    return (read(path / 'idVendor'), read(path / 'idProduct'))
+
+def discover(sysroot=Path('/sys'), devroot=Path('/dev')):
+    devices = []
+    for path in sorted((sysroot / 'bus/usb/devices').glob('*')):
+        if usb_id(path) != EXPECTED:
+            continue
+        real = path.resolve()
+        ports = []
+        for tty in sorted((sysroot / 'class/tty').glob('ttyACM*')):
+            if not (tty / 'device').exists():
+                continue
+            parent = (tty / 'device').resolve()
+            if real != parent and real not in parent.parents:
+                continue
+            node = devroot / tty.name
+            ports.append({'node': str(node), 'exists': node.exists(),
+                          'read_write': os.access(node, os.R_OK | os.W_OK),
+                          'kernel_driver': ((parent / 'driver').resolve().name
+                                            if (parent / 'driver').exists() else None)})
+        devices.append({'usb_path': path.name, 'vendor': EXPECTED[0], 'product': EXPECTED[1],
+                        'manufacturer': read(path / 'manufacturer'),
+                        'usb_device_revision': read(path / 'bcdDevice'),
+                        'usb_speed_mbps': read(path / 'speed'),
+                        'description': read(path / 'product'),
+                        'ports': ports})
+    return devices
+
+def vendor_candidates(sysroot=Path('/sys')):
+    return [{'usb_path': p.name, 'vendor': vid, 'product': pid,
+             'description': read(p / 'product')}
+            for p in sorted((sysroot / 'bus/usb/devices').glob('*'))
+            for vid, pid in [usb_id(p)] if vid == EXPECTED[0] and pid != EXPECTED[1]]
+
+def readiness(devices, lib):
+    if not lib['loadable'] or lib['missing_symbols']:
+        return 'not_ready'
+    if len(devices) > 1:
+        return 'multiple_adapters_select_explicitly'
+    if len(devices) == 1 and sum(p['exists'] and p['read_write'] for p in devices[0]['ports']) == 1:
+        return 'ready_for_bench'
+    return 'not_ready'
+
+def library_check():
+    try:
+        lib = ctypes.CDLL('libmongoose_j2534.so')
+    except OSError as exc:
+        return {'loadable': False, 'error': str(exc), 'missing_symbols': []}
+    return {'loadable': True, 'missing_symbols': [s for s in SYMBOLS if not hasattr(lib, s)]}
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--json', action='store_true', help='machine-readable report (no VIN or serial numbers)')
+    args = p.parse_args()
+    devices = discover()
+    lib = library_check()
+    status = readiness(devices, lib)
+    report = {'version': '0.1.1', 'kernel': platform.release(), 'architecture': platform.machine(),
+              'expected_usb_id': ':'.join(EXPECTED), 'devices': devices, 'other_vendor_devices': vendor_candidates(), 'library': lib,
+              'tools': {name: shutil.which(name) for name in ('mongoose-diag', 'mongoose-client', 'mongoose-socketcan')},
+              'status': status, 'vehicle_communication_tested': False}
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print('Mongoose JLR / CachyOS — USB-only preflight')
+        print('Kernel:', report['kernel'], '| CPU:', report['architecture'])
+        print('Expected USB ID:', report['expected_usb_id'])
+        if not devices:
+            print('No matching USB device. Check lsusb and verify the exact adapter ID.')
+        for candidate in report['other_vendor_devices']:
+            print('  Other Drew USB ID (unsupported):', candidate['vendor'] + ':' + str(candidate['product']))
+        for d in devices:
+            print(d['usb_path'], d['description'] or '(no product description)')
+            if not d['ports']:
+                print('  No CDC-ACM tty found; check kernel logs and cdc_acm.')
+            for port in d['ports']:
+                print(' ', port['node'], 'access=' + ('ok' if port['read_write'] else 'denied/missing'),
+                      'driver=' + str(port['kernel_driver']))
+        print('Native library:', 'loadable' if lib['loadable'] else lib['error'])
+        if lib['missing_symbols']:
+            print('Missing symbols:', ', '.join(lib['missing_symbols']))
+        print('Status:', status, '(not a vehicle compatibility test)')
+    return 0 if status == 'ready_for_bench' else 1
+
+if __name__ == '__main__':
+    sys.exit(main())

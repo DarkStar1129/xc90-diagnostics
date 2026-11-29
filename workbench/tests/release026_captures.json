@@ -1,0 +1,544 @@
+{
+  "version": "0.1.26",
+  "source": "hardware",
+  "vins": {
+    "18DAF110": "YV4TEST0000000000"
+  },
+  "body_checks": [
+    {
+      "time_utc": "2026-10-29T23:48:27.366+00:00",
+      "source": "hardware",
+      "status": "raw reply received",
+      "obd_after_verified": true,
+      "request": "A66C4101",
+      "target": "40",
+      "capture_note": "",
+      "validation": "6C41 read/recovery passed supplied 0.1.21 car test",
+      "meaning": "Raw CEM block only; no individual key flags decoded",
+      "frames": [
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 539700,
+          "data": "00 80 00 03 8f 40 e6 6c 41 1e 23 43"
+        },
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 564600,
+          "data": "00 80 00 03 49 00 00 00 00 00 00 00"
+        }
+      ],
+      "obd_restored": true,
+      "cleanup_errors": [],
+      "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+      "raw_status": "E66C411E234300",
+      "engine_after": [
+        {
+          "pid": "0C",
+          "name": "Engine speed",
+          "value": 0.0,
+          "unit": "rpm",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:28.177+00:00",
+          "source": "hardware",
+          "elapsed_s": 138.372,
+          "recording_id": null,
+          "sequence": 71
+        },
+        {
+          "pid": "42",
+          "name": "Control-module voltage",
+          "value": 12.011,
+          "unit": "V",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:28.286+00:00",
+          "source": "hardware",
+          "elapsed_s": 138.482,
+          "recording_id": null,
+          "sequence": 72
+        }
+      ],
+      "finished_utc": "2026-10-29T23:48:28.286+00:00"
+    },
+    {
+      "time_utc": "2026-10-29T23:48:29.066+00:00",
+      "source": "hardware",
+      "status": "raw reply received",
+      "obd_after_verified": true,
+      "request": "A61A0401",
+      "target": "40",
+      "capture_note": "",
+      "validation": "1A04 passed supplied 0.1.22 car test",
+      "meaning": "Raw CEM block only; no individual key flags decoded",
+      "frames": [
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 539700,
+          "data": "00 80 00 03 cd 40 e6 1a 04 1e 00 00"
+        }
+      ],
+      "obd_restored": true,
+      "cleanup_errors": [],
+      "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+      "raw_status": "E61A041E",
+      "engine_after": [
+        {
+          "pid": "0C",
+          "name": "Engine speed",
+          "value": 0.0,
+          "unit": "rpm",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:29.877+00:00",
+          "source": "hardware",
+          "elapsed_s": 140.073,
+          "recording_id": null,
+          "sequence": 73
+        },
+        {
+          "pid": "42",
+          "name": "Control-module voltage",
+          "value": 12.011,
+          "unit": "V",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:29.987+00:00",
+          "source": "hardware",
+          "elapsed_s": 140.182,
+          "recording_id": null,
+          "sequence": 74
+        }
+      ],
+      "finished_utc": "2026-10-29T23:48:29.987+00:00"
+    },
+    {
+      "time_utc": "2026-10-29T23:48:33.091+00:00",
+      "source": "hardware",
+      "status": "capture complete; fault status unknown",
+      "obd_after_verified": true,
+      "request": "AE1B",
+      "target": "29",
+      "capture_note": "",
+      "validation": "AE1B capture/recovery passed supplied 0.1.23 car tests; narrow reply decoder replay-tested",
+      "meaning": "Body fault read; status/counters undecoded",
+      "frames": [
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 535800,
+          "data": "00 80 10 01 8f 29 ee 1b 00 a1 00 42"
+        },
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 556700,
+          "data": "00 80 10 01 09 00 da 00 2b ff ff ff"
+        },
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 577200,
+          "data": "00 80 10 01 4e ff ff ff ff ff ff 00"
+        }
+      ],
+      "obd_restored": true,
+      "cleanup_errors": [],
+      "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+      "raw_status": null,
+      "fault_result": {
+        "state": "fault record received",
+        "codes": [
+          {
+            "code": "CCM-00A1",
+            "description": "Blower fan signal high or missing (prior VIDA description)",
+            "status": "unknown; active/history not decoded",
+            "raw_record": "00A1004200DA002B",
+            "raw_status_counters": "004200DA002B"
+          }
+        ],
+        "raw_payload": "EE1B00A1004200DA002BFFFFFFFFFFFFFFFFFF",
+        "reason": "Observed one-record layout; status and counters remain undecoded.",
+        "intermediate_replies": []
+      },
+      "engine_after": [
+        {
+          "pid": "0C",
+          "name": "Engine speed",
+          "value": 0.0,
+          "unit": "rpm",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:36.866+00:00",
+          "source": "hardware",
+          "elapsed_s": 147.062,
+          "recording_id": null,
+          "sequence": 75
+        },
+        {
+          "pid": "42",
+          "name": "Control-module voltage",
+          "value": 12.011,
+          "unit": "V",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:36.975+00:00",
+          "source": "hardware",
+          "elapsed_s": 147.171,
+          "recording_id": null,
+          "sequence": 76
+        }
+      ],
+      "finished_utc": "2026-10-29T23:48:36.975+00:00"
+    },
+    {
+      "time_utc": "2026-10-29T23:48:39.097+00:00",
+      "source": "hardware",
+      "status": "capture complete; fault status unknown",
+      "obd_after_verified": true,
+      "request": "AE1B",
+      "target": "40",
+      "capture_note": "",
+      "validation": "AE1B capture/recovery passed supplied 0.1.23 car tests; narrow reply decoder replay-tested",
+      "meaning": "Body fault read; status/counters undecoded",
+      "frames": [
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 536900,
+          "data": "00 80 00 03 cb 40 ee 1b 00 00 00 00"
+        }
+      ],
+      "obd_restored": true,
+      "cleanup_errors": [],
+      "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+      "raw_status": null,
+      "fault_result": {
+        "state": "empty reply",
+        "codes": [],
+        "raw_payload": "EE1B",
+        "reason": "No fault records returned by this AE1B read; not an all-system health check.",
+        "intermediate_replies": []
+      },
+      "engine_after": [
+        {
+          "pid": "0C",
+          "name": "Engine speed",
+          "value": 0.0,
+          "unit": "rpm",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:42.872+00:00",
+          "source": "hardware",
+          "elapsed_s": 153.068,
+          "recording_id": null,
+          "sequence": 77
+        },
+        {
+          "pid": "42",
+          "name": "Control-module voltage",
+          "value": 12.011,
+          "unit": "V",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:42.981+00:00",
+          "source": "hardware",
+          "elapsed_s": 153.177,
+          "recording_id": null,
+          "sequence": 78
+        }
+      ],
+      "finished_utc": "2026-10-29T23:48:42.981+00:00"
+    },
+    {
+      "time_utc": "2026-10-29T23:48:45.384+00:00",
+      "source": "hardware",
+      "status": "capture complete; fault status unknown",
+      "obd_after_verified": true,
+      "request": "AE1B",
+      "target": "47",
+      "capture_note": "",
+      "validation": "AE1B capture/recovery passed supplied 0.1.23 car tests; narrow reply decoder replay-tested",
+      "meaning": "Body fault read; status/counters undecoded",
+      "frames": [
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 551800,
+          "data": "00 80 20 01 8f 47 ee 1b 00 04 00 00"
+        },
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 571300,
+          "data": "00 80 20 01 09 00 50 00 50 ff ff ff"
+        },
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 591300,
+          "data": "00 80 20 01 4e ff ff ff ff ff ff 00"
+        }
+      ],
+      "obd_restored": true,
+      "cleanup_errors": [],
+      "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+      "raw_status": null,
+      "fault_result": {
+        "state": "fault record received",
+        "codes": [
+          {
+            "code": "UEM-0004",
+            "description": "Siren communication fault (prior VIDA description)",
+            "status": "unknown; active/history not decoded",
+            "raw_record": "0004000000500050",
+            "raw_status_counters": "000000500050"
+          }
+        ],
+        "raw_payload": "EE1B0004000000500050FFFFFFFFFFFFFFFFFF",
+        "reason": "Observed one-record layout; status and counters remain undecoded.",
+        "intermediate_replies": []
+      },
+      "engine_after": [
+        {
+          "pid": "0C",
+          "name": "Engine speed",
+          "value": 0.0,
+          "unit": "rpm",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:49.175+00:00",
+          "source": "hardware",
+          "elapsed_s": 159.37,
+          "recording_id": null,
+          "sequence": 79
+        },
+        {
+          "pid": "42",
+          "name": "Control-module voltage",
+          "value": 12.011,
+          "unit": "V",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:49.284+00:00",
+          "source": "hardware",
+          "elapsed_s": 159.479,
+          "recording_id": null,
+          "sequence": 80
+        }
+      ],
+      "finished_utc": "2026-10-29T23:48:49.284+00:00"
+    },
+    {
+      "time_utc": "2026-10-29T23:48:51.858+00:00",
+      "source": "hardware",
+      "status": "capture complete; fault status unknown",
+      "obd_after_verified": true,
+      "request": "AE1B",
+      "target": "46",
+      "capture_note": "",
+      "validation": "AE1B capture/recovery passed supplied 0.1.23 car tests; narrow reply decoder replay-tested",
+      "meaning": "Body fault read; status/counters undecoded",
+      "frames": [
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 537600,
+          "data": "00 80 04 01 cb 46 ee 1b 00 00 00 00"
+        }
+      ],
+      "obd_restored": true,
+      "cleanup_errors": [],
+      "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+      "raw_status": null,
+      "fault_result": {
+        "state": "empty reply",
+        "codes": [],
+        "raw_payload": "EE1B",
+        "reason": "No fault records returned by this AE1B read; not an all-system health check.",
+        "intermediate_replies": []
+      },
+      "engine_after": [
+        {
+          "pid": "0C",
+          "name": "Engine speed",
+          "value": 0.0,
+          "unit": "rpm",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:55.633+00:00",
+          "source": "hardware",
+          "elapsed_s": 165.829,
+          "recording_id": null,
+          "sequence": 81
+        },
+        {
+          "pid": "42",
+          "name": "Control-module voltage",
+          "value": 12.011,
+          "unit": "V",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:48:55.742+00:00",
+          "source": "hardware",
+          "elapsed_s": 165.938,
+          "recording_id": null,
+          "sequence": 82
+        }
+      ],
+      "finished_utc": "2026-10-29T23:48:55.742+00:00"
+    },
+    {
+      "time_utc": "2026-10-29T23:48:58.269+00:00",
+      "source": "hardware",
+      "status": "capture complete; fault status unknown",
+      "obd_after_verified": true,
+      "request": "AE1B",
+      "target": "6D",
+      "capture_note": "",
+      "validation": "AE1B capture/recovery passed supplied 0.1.23 car tests; narrow reply decoder replay-tested",
+      "meaning": "Body fault read; status/counters undecoded",
+      "frames": [
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 559300,
+          "data": "00 80 40 01 cc 6d 7e ae 23 00 00 00"
+        },
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 589800,
+          "data": "00 80 40 01 cc 6d 7e ae 23 00 00 00"
+        },
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 609200,
+          "data": "00 80 40 01 8f 6d ee 1b 00 02 00 68"
+        },
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 629200,
+          "data": "00 80 40 01 09 00 68 00 00 ff ff ff"
+        },
+        {
+          "protocol": 32772,
+          "rx_status": 256,
+          "data_size": 12,
+          "extra_data_index": 12,
+          "timestamp_us": 649200,
+          "data": "00 80 40 01 4e ff ff ff ff ff ff 00"
+        }
+      ],
+      "obd_restored": true,
+      "cleanup_errors": [],
+      "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+      "raw_status": null,
+      "fault_result": {
+        "state": "fault record received",
+        "codes": [
+          {
+            "code": "AUD-0002",
+            "description": "Left-front loudspeaker signal missing (prior VIDA description)",
+            "status": "unknown; active/history not decoded",
+            "raw_record": "0002006800680000",
+            "raw_status_counters": "006800680000"
+          }
+        ],
+        "raw_payload": "EE1B0002006800680000FFFFFFFFFFFFFFFFFF",
+        "reason": "Observed one-record layout; status and counters remain undecoded.",
+        "intermediate_replies": [
+          "7EAE23",
+          "7EAE23"
+        ]
+      },
+      "engine_after": [
+        {
+          "pid": "0C",
+          "name": "Engine speed",
+          "value": 0.0,
+          "unit": "rpm",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:49:02.092+00:00",
+          "source": "hardware",
+          "elapsed_s": 172.287,
+          "recording_id": null,
+          "sequence": 83
+        },
+        {
+          "pid": "42",
+          "name": "Control-module voltage",
+          "value": 12.011,
+          "unit": "V",
+          "address": "18DAF110",
+          "time_utc": "2026-10-29T23:49:02.201+00:00",
+          "source": "hardware",
+          "elapsed_s": 172.396,
+          "recording_id": null,
+          "sequence": 84
+        }
+      ],
+      "finished_utc": "2026-10-29T23:49:02.201+00:00"
+    }
+  ],
+  "issues": [
+    {
+      "time_utc": "2026-10-29T23:46:32.503+00:00",
+      "operation": "Volvo TCM",
+      "detail": "No matching reply for 22 f1 10"
+    },
+    {
+      "time_utc": "2026-10-29T23:46:37.604+00:00",
+      "operation": "Volvo TCM",
+      "detail": "No matching reply for 22 f1 91"
+    },
+    {
+      "time_utc": "2026-10-29T23:46:42.705+00:00",
+      "operation": "Volvo TCM",
+      "detail": "No matching reply for 22 f1 8c"
+    },
+    {
+      "time_utc": "2026-10-29T23:46:47.806+00:00",
+      "operation": "Volvo TCM",
+      "detail": "No matching reply for 22 f1 88"
+    },
+    {
+      "time_utc": "2026-10-29T23:47:04.062+00:00",
+      "operation": "Volvo TCM",
+      "detail": "No matching reply for 22 f1 10"
+    },
+    {
+      "time_utc": "2026-10-29T23:47:09.163+00:00",
+      "operation": "Volvo TCM",
+      "detail": "No matching reply for 22 f1 91"
+    },
+    {
+      "time_utc": "2026-10-29T23:47:14.264+00:00",
+      "operation": "Volvo TCM",
+      "detail": "No matching reply for 22 f1 8c"
+    }
+  ]
+}

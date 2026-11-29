@@ -1,0 +1,662 @@
+{
+  "profile": "nov28_off",
+  "source_file": "XC90-20261128-122305.json",
+  "source_sha256": "b820895333b1553c4578aafa7ae9631ca98093a8d5f0a5447ae59f955b3e1539",
+  "samples": [
+    {
+      "time_utc": "2026-11-28T17:21:00.933+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:03.101+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:05.176+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:06.705+00:00",
+      "name": "Calculated engine load",
+      "value": 0.0,
+      "unit": "%",
+      "pid": "04"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:06.814+00:00",
+      "name": "Coolant temperature",
+      "value": 13,
+      "unit": "C",
+      "pid": "05"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:06.923+00:00",
+      "name": "Short-term fuel trim, bank 1",
+      "value": 0.0,
+      "unit": "%",
+      "pid": "06"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:07.033+00:00",
+      "name": "Long-term fuel trim, bank 1",
+      "value": 0.0,
+      "unit": "%",
+      "pid": "07"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:07.142+00:00",
+      "name": "Short-term fuel trim, bank 2",
+      "value": 0.0,
+      "unit": "%",
+      "pid": "08"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:07.251+00:00",
+      "name": "Long-term fuel trim, bank 2",
+      "value": 0.0,
+      "unit": "%",
+      "pid": "09"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:07.360+00:00",
+      "name": "Fuel pressure (gauge)",
+      "value": 543,
+      "unit": "kPa",
+      "pid": "0A"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:07.469+00:00",
+      "name": "Intake manifold absolute pressure",
+      "value": 98,
+      "unit": "kPa",
+      "pid": "0B"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:07.579+00:00",
+      "name": "Engine speed",
+      "value": 0.0,
+      "unit": "rpm",
+      "pid": "0C"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:07.688+00:00",
+      "name": "Vehicle speed",
+      "value": 0,
+      "unit": "km/h",
+      "pid": "0D"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:07.797+00:00",
+      "name": "Ignition timing advance",
+      "value": -1.5,
+      "unit": "deg",
+      "pid": "0E"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:07.906+00:00",
+      "name": "Intake air temperature",
+      "value": 18,
+      "unit": "C",
+      "pid": "0F"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:08.015+00:00",
+      "name": "Mass air flow",
+      "value": 0.0,
+      "unit": "g/s",
+      "pid": "10"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:08.125+00:00",
+      "name": "Throttle position",
+      "value": 20.0,
+      "unit": "%",
+      "pid": "11"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:08.234+00:00",
+      "name": "Run time since engine start",
+      "value": 0,
+      "unit": "s",
+      "pid": "1F"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:08.343+00:00",
+      "name": "Distance with MIL on",
+      "value": 0,
+      "unit": "km",
+      "pid": "21"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:08.452+00:00",
+      "name": "Commanded evaporative purge",
+      "value": 0.0,
+      "unit": "%",
+      "pid": "2E"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:08.561+00:00",
+      "name": "Fuel tank level",
+      "value": 76.863,
+      "unit": "%",
+      "pid": "2F"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:08.671+00:00",
+      "name": "Warm-ups since codes cleared",
+      "value": 97,
+      "unit": "count",
+      "pid": "30"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:08.780+00:00",
+      "name": "Distance since codes cleared",
+      "value": 1942,
+      "unit": "km",
+      "pid": "31"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:08.889+00:00",
+      "name": "Barometric pressure",
+      "value": 98,
+      "unit": "kPa",
+      "pid": "33"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:08.998+00:00",
+      "name": "Catalyst temperature, bank 1 sensor 1",
+      "value": 11.4,
+      "unit": "C",
+      "pid": "3C"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:09.107+00:00",
+      "name": "Control-module voltage",
+      "value": 12.031,
+      "unit": "V",
+      "pid": "42"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:09.217+00:00",
+      "name": "Absolute engine load",
+      "value": 0.0,
+      "unit": "%",
+      "pid": "43"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:09.326+00:00",
+      "name": "Commanded air-fuel equivalence ratio",
+      "value": 0.945,
+      "unit": "ratio",
+      "pid": "44"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:09.435+00:00",
+      "name": "Relative throttle position",
+      "value": 12.549,
+      "unit": "%",
+      "pid": "45"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:09.544+00:00",
+      "name": "Ambient air temperature",
+      "value": 11,
+      "unit": "C",
+      "pid": "46"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:09.653+00:00",
+      "name": "Absolute throttle position B",
+      "value": 36.078,
+      "unit": "%",
+      "pid": "47"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:09.763+00:00",
+      "name": "Accelerator pedal position D",
+      "value": 7.843,
+      "unit": "%",
+      "pid": "49"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:09.872+00:00",
+      "name": "Accelerator pedal position E",
+      "value": 7.451,
+      "unit": "%",
+      "pid": "4A"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:09.981+00:00",
+      "name": "Commanded throttle actuator",
+      "value": 12.941,
+      "unit": "%",
+      "pid": "4C"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:10.075+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:12.103+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:14.177+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:16.221+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:16.954+00:00",
+      "name": "Engine speed",
+      "value": 0.0,
+      "unit": "rpm",
+      "pid": "0C"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:17.063+00:00",
+      "name": "Control-module voltage",
+      "value": 12.011,
+      "unit": "V",
+      "pid": "42"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:19.638+00:00",
+      "name": "Engine speed",
+      "value": 0.0,
+      "unit": "rpm",
+      "pid": "0C"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:19.747+00:00",
+      "name": "Control-module voltage",
+      "value": 12.011,
+      "unit": "V",
+      "pid": "42"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:19.809+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:21.900+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:23.974+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:26.034+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:28.108+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:30.183+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:32.227+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:34.286+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:36.361+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:38.389+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:40.464+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:42.523+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:44.551+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:46.610+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:49.527+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:51.571+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:53.661+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:55.720+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:57.795+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:21:59.854+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:02.226+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:04.269+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:06.344+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:07.888+00:00",
+      "name": "Engine speed",
+      "value": 0.0,
+      "unit": "rpm",
+      "pid": "0C"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:07.998+00:00",
+      "name": "Control-module voltage",
+      "value": 11.992,
+      "unit": "V",
+      "pid": "42"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:08.434+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:10.213+00:00",
+      "name": "Engine speed",
+      "value": 0.0,
+      "unit": "rpm",
+      "pid": "0C"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:10.322+00:00",
+      "name": "Control-module voltage",
+      "value": 11.992,
+      "unit": "V",
+      "pid": "42"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:10.540+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:12.584+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:14.643+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:19.869+00:00",
+      "name": "Engine speed",
+      "value": 0.0,
+      "unit": "rpm",
+      "pid": "0C"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:19.978+00:00",
+      "name": "Control-module voltage",
+      "value": 11.992,
+      "unit": "V",
+      "pid": "42"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:20.072+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:22.147+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:24.190+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:28.324+00:00",
+      "name": "Engine speed",
+      "value": 0.0,
+      "unit": "rpm",
+      "pid": "0C"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:28.434+00:00",
+      "name": "Control-module voltage",
+      "value": 11.992,
+      "unit": "V",
+      "pid": "42"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:28.465+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:30.508+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:34.362+00:00",
+      "name": "Engine speed",
+      "value": 0.0,
+      "unit": "rpm",
+      "pid": "0C"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:34.471+00:00",
+      "name": "Control-module voltage",
+      "value": 11.972,
+      "unit": "V",
+      "pid": "42"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:34.549+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:36.592+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:40.726+00:00",
+      "name": "Engine speed",
+      "value": 0.0,
+      "unit": "rpm",
+      "pid": "0C"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:40.836+00:00",
+      "name": "Control-module voltage",
+      "value": 11.972,
+      "unit": "V",
+      "pid": "42"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:40.945+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:43.004+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:47.419+00:00",
+      "name": "Engine speed",
+      "value": 0.0,
+      "unit": "rpm",
+      "pid": "0C"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:47.528+00:00",
+      "name": "Control-module voltage",
+      "value": 11.972,
+      "unit": "V",
+      "pid": "42"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:47.590+00:00",
+      "measurement": "adapter supply",
+      "value": 11.9,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:52.036+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:54.111+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:56.139+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:22:58.198+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:23:00.242+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:23:02.286+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:23:04.360+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    },
+    {
+      "time_utc": "2026-11-28T17:23:06.388+00:00",
+      "measurement": "adapter supply",
+      "value": 11.8,
+      "unit": "V"
+    }
+  ]
+}

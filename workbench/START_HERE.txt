@@ -1,0 +1,5 @@
+XC90 Workbench 0.1.31
+Extract into a NEW folder; keep 0.1.29. Run Launch_Workbench.bat.
+Read README.md and NEXT_TEST_SESSION.md.
+New: Session Review > Import VIDA SQL research ZIP / VIDA SQL research history / Search SQL metadata.
+Read VIDA_DATABASE_INTELLIGENCE.md. No car needed.

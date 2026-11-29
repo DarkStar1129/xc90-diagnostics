@@ -1,0 +1,30 @@
+"""Display-only voltage state. No battery-health inference or driver calls."""
+import math
+
+
+class VoltageState:
+    def __init__(self):
+        self.rows = {}
+
+    def update(self, key, value, source, now, label):
+        valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 < value <= 60
+        self.rows[key] = dict(value=value if valid else None, source=source, when=now, label=label)
+
+    def display(self, key, now, connected):
+        row = self.rows.get(key)
+        label = row["label"] if row else ("Adapter supply" if key == "adapter" else "ECU PID 42")
+        if row is None:
+            return "-- V", label + " | not sampled", "#64748b"
+        prefix = "SIMULATED | " if row["source"] == "simulation" else ""
+        if row["source"] not in ("hardware", "simulation"):
+            prefix = "SOURCE UNKNOWN | "
+        if row["value"] is None:
+            return "-- V", prefix + label + " | unavailable", "#64748b"
+        age = max(0, now-row["when"])
+        state = "disconnected" if not connected else ("stale" if age > 5 else "recent")
+        color = "#176b87" if state == "recent" else "#8a5b20"
+        warning = ""
+        if state == "recent" and row["source"] == "hardware" and row["value"] < 12.0:
+            warning = " | LOW: check supply; avoid programming"
+            color = "#a14b00"
+        return "%.2f V" % row["value"], prefix + label + " | %s, %.1fs" % (state, age) + warning, color

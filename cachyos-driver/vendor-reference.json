@@ -1,0 +1,52 @@
+[
+  {
+    "archive": "J2534_MongoosePro_JLR_x64.zip",
+    "sha256": "c20b0507a1e224b849b68e6c91ff7932284791cc48054c2ceb72527aab8db150",
+    "members": [
+      {
+        "name": "J2534_MongoosePro_JLR_x64.msi",
+        "size": 11853824,
+        "sha256": "4dc6d9f2c7f4379b8af4dcecf8a79ef3ba9d5fd190f7cd689c6cd0cac555f96f",
+        "zip_timestamp": [
+          2023,
+          12,
+          20,
+          16,
+          14,
+          32
+        ],
+        "product_version_marker": "01.01.16.00",
+        "function_library_markers": [
+          "monpj432.dll"
+        ],
+        "api_04_04_marker": true,
+        "signature_verified": false
+      }
+    ]
+  },
+  {
+    "archive": "J2534_MongoosePro_JLR_x86.zip",
+    "sha256": "3813364894130e00661bc668f825d211061b10407bbe09fcee4997e359bba5d3",
+    "members": [
+      {
+        "name": "J2534_MongoosePro_JLR_x86.msi",
+        "size": 11214848,
+        "sha256": "0cc048d9e38da82a3f9b4a8275460daac1179989c325394a3268d6f021e25c01",
+        "zip_timestamp": [
+          2023,
+          12,
+          20,
+          16,
+          13,
+          20
+        ],
+        "product_version_marker": "01.01.16.00",
+        "function_library_markers": [
+          "monpj432.dll"
+        ],
+        "api_04_04_marker": true,
+        "signature_verified": false
+      }
+    ]
+  }
+]

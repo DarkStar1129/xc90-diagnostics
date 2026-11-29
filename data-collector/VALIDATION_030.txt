@@ -1,0 +1,7 @@
+10 automated tests passed (8 inherited and 2 new) under Linux.
+Python 3.8 grammar parsing passed. New tests verify baseline exclusion, changed
+cumulative files, new driver traces, XPS intake, structured annotations,
+reconstruction hashes and filename filtering. Win7 execution, actual desktop
+export discovery and screenshot capture remain unverified for this release.
+Archive format stays 2; old archives remain readable. Source files are never
+written or deleted. Collection is local and offline.

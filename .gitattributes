@@ -1,0 +1,4 @@
+# Preserve source archive bytes so manifests verify on Windows and Linux.
+data-collector/** -text whitespace=cr-at-eol
+workbench/** -text whitespace=cr-at-eol
+cachyos-driver/** -text whitespace=cr-at-eol

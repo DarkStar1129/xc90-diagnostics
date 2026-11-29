@@ -1,0 +1,7 @@
+Collector 0.4.0 validation
+13 unittest tests passed (10 inherited + 3 new) in Linux build environment.
+6 Python files passed Python 3.8 grammar parsing.
+Synthetic SQL CSV packaging, hash verification, existing output refusal, and missing status handling passed.
+Static SQL review: fixed SELECT queries and integrated authentication; no database writes or procedure calls.
+Synthetic Collector research archive passed Workbench 0.1.30 CLI import, search and history.
+PowerShell execution and actual SQL Server/VIDA schema compatibility remain untested. No live vehicle commands added.

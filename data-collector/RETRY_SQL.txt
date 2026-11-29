@@ -1,0 +1,11 @@
+XC90 SQL research hotfix - run in Windows Command Prompt (cmd.exe).
+Close VIDA and Workbench, disconnect the vehicle; leave SQL Server running.
+Extract the hotfix ZIP to E:\ before running. Adjust the drive if necessary.
+Review the included vida_export.ps1 first.
+
+cd /d E:\XC90-Diagnostic-Data-Collector-0.4.0-hotfix1
+START_VIDA_RESEARCH.bat --allow-bundled-script --variant-ids 2015,1323,416,1604,573
+
+Find the newest ZIP in the Research folder. Review it and upload it even if partial.
+If all queries still fail, send console output and status.csv.
+No permanent execution-policy, SQL permission or firewall changes required.

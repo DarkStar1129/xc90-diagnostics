@@ -1,0 +1,394 @@
+[
+  {
+    "time_utc": "2026-10-29T17:43:18.600+00:00",
+    "source": "hardware",
+    "status": "capture complete; fault status unknown",
+    "obd_after_verified": true,
+    "request": "AE1B",
+    "target": "29",
+    "capture_note": "",
+    "validation": "AE1B request observed in VIDA; live Workbench capture not yet car-tested",
+    "meaning": "Raw CEM block only; no individual key flags decoded",
+    "frames": [
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 537100,
+        "data": "00 80 10 01 8f 29 ee 1b 00 a1 00 2c"
+      },
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 556100,
+        "data": "00 80 10 01 09 00 c4 00 2b ff ff ff"
+      },
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 576100,
+        "data": "00 80 10 01 4e ff ff ff ff ff ff 00"
+      }
+    ],
+    "obd_restored": true,
+    "cleanup_errors": [],
+    "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+    "raw_status": null,
+    "engine_after": [
+      {
+        "pid": "0C",
+        "name": "Engine speed",
+        "value": 0.0,
+        "unit": "rpm",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T17:43:22.391+00:00",
+        "source": "hardware",
+        "elapsed_s": 17.363,
+        "recording_id": null,
+        "sequence": 1
+      },
+      {
+        "pid": "42",
+        "name": "Control-module voltage",
+        "value": 12.187,
+        "unit": "V",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T17:43:22.500+00:00",
+        "source": "hardware",
+        "elapsed_s": 17.473,
+        "recording_id": null,
+        "sequence": 2
+      }
+    ],
+    "finished_utc": "2026-10-29T17:43:22.500+00:00"
+  },
+  {
+    "time_utc": "2026-10-29T17:53:20.047+00:00",
+    "source": "hardware",
+    "status": "capture complete; fault status unknown",
+    "obd_after_verified": true,
+    "request": "AE1B",
+    "target": "47",
+    "capture_note": "",
+    "validation": "AE1B request observed in VIDA; live Workbench capture not yet car-tested",
+    "meaning": "Raw CEM block only; no individual key flags decoded",
+    "frames": [
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 556100,
+        "data": "00 80 20 01 8f 47 ee 1b 00 04 00 00"
+      },
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 575100,
+        "data": "00 80 20 01 09 00 49 00 49 ff ff ff"
+      },
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 596100,
+        "data": "00 80 20 01 4e ff ff ff ff ff ff 00"
+      }
+    ],
+    "obd_restored": true,
+    "cleanup_errors": [],
+    "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+    "raw_status": null,
+    "engine_after": [
+      {
+        "pid": "0C",
+        "name": "Engine speed",
+        "value": 0.0,
+        "unit": "rpm",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T17:53:23.838+00:00",
+        "source": "hardware",
+        "elapsed_s": 22.823,
+        "recording_id": null,
+        "sequence": 1
+      },
+      {
+        "pid": "42",
+        "name": "Control-module voltage",
+        "value": 12.109,
+        "unit": "V",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T17:53:23.947+00:00",
+        "source": "hardware",
+        "elapsed_s": 22.932,
+        "recording_id": null,
+        "sequence": 2
+      }
+    ],
+    "finished_utc": "2026-10-29T17:53:23.947+00:00"
+  },
+  {
+    "time_utc": "2026-10-29T17:59:57.609+00:00",
+    "source": "hardware",
+    "status": "capture complete; fault status unknown",
+    "obd_after_verified": true,
+    "request": "AE1B",
+    "target": "6D",
+    "capture_note": "",
+    "validation": "AE1B request observed in VIDA; live Workbench capture not yet car-tested",
+    "meaning": "Raw CEM block only; no individual key flags decoded",
+    "frames": [
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 583000,
+        "data": "00 80 40 01 cc 6d 7e ae 23 00 00 00"
+      },
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 612600,
+        "data": "00 80 40 01 cc 6d 7e ae 23 00 00 00"
+      },
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 632800,
+        "data": "00 80 40 01 8f 6d ee 1b 00 02 00 5c"
+      },
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 653000,
+        "data": "00 80 40 01 09 00 5c 00 00 ff ff ff"
+      },
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 672900,
+        "data": "00 80 40 01 4e ff ff ff ff ff ff 00"
+      }
+    ],
+    "obd_restored": true,
+    "cleanup_errors": [],
+    "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+    "raw_status": null,
+    "engine_after": [
+      {
+        "pid": "0C",
+        "name": "Engine speed",
+        "value": 0.0,
+        "unit": "rpm",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T18:00:01.462+00:00",
+        "source": "hardware",
+        "elapsed_s": 13.073,
+        "recording_id": null,
+        "sequence": 1
+      },
+      {
+        "pid": "42",
+        "name": "Control-module voltage",
+        "value": 12.167,
+        "unit": "V",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T18:00:01.571+00:00",
+        "source": "hardware",
+        "elapsed_s": 13.182,
+        "recording_id": null,
+        "sequence": 2
+      }
+    ],
+    "finished_utc": "2026-10-29T18:00:01.571+00:00"
+  },
+  {
+    "time_utc": "2026-10-29T18:06:43.642+00:00",
+    "source": "hardware",
+    "status": "capture complete; fault status unknown",
+    "obd_after_verified": true,
+    "request": "AE1B",
+    "target": "40",
+    "capture_note": "",
+    "validation": "AE1B request observed in VIDA; live Workbench capture not yet car-tested",
+    "meaning": "Raw CEM block only; no individual key flags decoded",
+    "frames": [
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 552300,
+        "data": "00 80 00 03 cb 40 ee 1b 00 00 00 00"
+      }
+    ],
+    "obd_restored": true,
+    "cleanup_errors": [],
+    "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+    "raw_status": null,
+    "engine_after": [
+      {
+        "pid": "0C",
+        "name": "Engine speed",
+        "value": 0.0,
+        "unit": "rpm",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T18:06:47.448+00:00",
+        "source": "hardware",
+        "elapsed_s": 13.713,
+        "recording_id": null,
+        "sequence": 1
+      },
+      {
+        "pid": "42",
+        "name": "Control-module voltage",
+        "value": 12.207,
+        "unit": "V",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T18:06:47.557+00:00",
+        "source": "hardware",
+        "elapsed_s": 13.822,
+        "recording_id": null,
+        "sequence": 2
+      }
+    ],
+    "finished_utc": "2026-10-29T18:06:47.557+00:00"
+  },
+  {
+    "time_utc": "2026-10-29T18:06:55.139+00:00",
+    "source": "hardware",
+    "status": "capture complete; fault status unknown",
+    "obd_after_verified": true,
+    "request": "AE1B",
+    "target": "47",
+    "capture_note": "",
+    "validation": "AE1B request observed in VIDA; live Workbench capture not yet car-tested",
+    "meaning": "Raw CEM block only; no individual key flags decoded",
+    "frames": [
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 551100,
+        "data": "00 80 20 01 8f 47 ee 1b 00 04 00 00"
+      },
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 571200,
+        "data": "00 80 20 01 09 00 49 00 49 ff ff ff"
+      },
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 591100,
+        "data": "00 80 20 01 4e ff ff ff ff ff ff 00"
+      }
+    ],
+    "obd_restored": true,
+    "cleanup_errors": [],
+    "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+    "raw_status": null,
+    "engine_after": [
+      {
+        "pid": "0C",
+        "name": "Engine speed",
+        "value": 0.0,
+        "unit": "rpm",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T18:06:58.945+00:00",
+        "source": "hardware",
+        "elapsed_s": 25.21,
+        "recording_id": null,
+        "sequence": 3
+      },
+      {
+        "pid": "42",
+        "name": "Control-module voltage",
+        "value": 12.167,
+        "unit": "V",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T18:06:59.054+00:00",
+        "source": "hardware",
+        "elapsed_s": 25.319,
+        "recording_id": null,
+        "sequence": 4
+      }
+    ],
+    "finished_utc": "2026-10-29T18:06:59.054+00:00"
+  },
+  {
+    "time_utc": "2026-10-29T21:02:49.314+00:00",
+    "source": "hardware",
+    "status": "capture complete; fault status unknown",
+    "obd_after_verified": true,
+    "request": "AE1B",
+    "target": "46",
+    "capture_note": "",
+    "validation": "AE1B request observed in VIDA; live Workbench capture not yet car-tested",
+    "meaning": "Raw CEM block only; no individual key flags decoded",
+    "frames": [
+      {
+        "protocol": 32772,
+        "rx_status": 256,
+        "data_size": 12,
+        "extra_data_index": 12,
+        "timestamp_us": 553300,
+        "data": "00 80 04 01 cb 46 ee 1b 00 00 00 00"
+      }
+    ],
+    "obd_restored": true,
+    "cleanup_errors": [],
+    "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+    "raw_status": null,
+    "engine_after": [
+      {
+        "pid": "0C",
+        "name": "Engine speed",
+        "value": 0.0,
+        "unit": "rpm",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T21:02:53.104+00:00",
+        "source": "hardware",
+        "elapsed_s": 14.415,
+        "recording_id": null,
+        "sequence": 1
+      },
+      {
+        "pid": "42",
+        "name": "Control-module voltage",
+        "value": 11.933,
+        "unit": "V",
+        "address": "18DAF110",
+        "time_utc": "2026-10-29T21:02:53.214+00:00",
+        "source": "hardware",
+        "elapsed_s": 14.524,
+        "recording_id": null,
+        "sequence": 2
+      }
+    ],
+    "finished_utc": "2026-10-29T21:02:53.214+00:00"
+  }
+]

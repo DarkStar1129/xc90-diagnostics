@@ -1,0 +1,333 @@
+{
+  "off": {
+    "source": "hardware",
+    "vins": {
+      "18DAF110": "YV4TEST0000000000"
+    },
+    "body_checks": [
+      {
+        "time_utc": "2026-10-29T23:21:04.137+00:00",
+        "source": "hardware",
+        "status": "raw reply received",
+        "obd_after_verified": true,
+        "request": "A66C4101",
+        "target": "40",
+        "capture_note": "Position 2, engine off",
+        "validation": "6C41 read/recovery passed supplied 0.1.21 car test",
+        "meaning": "Raw CEM block only; no individual key flags decoded",
+        "frames": [
+          {
+            "protocol": 32772,
+            "rx_status": 256,
+            "data_size": 12,
+            "extra_data_index": 12,
+            "timestamp_us": 538200,
+            "data": "00 80 00 03 8f 40 e6 6c 41 1e 23 43"
+          },
+          {
+            "protocol": 32772,
+            "rx_status": 256,
+            "data_size": 12,
+            "extra_data_index": 12,
+            "timestamp_us": 563400,
+            "data": "00 80 00 03 49 00 00 00 00 00 00 00"
+          }
+        ],
+        "obd_restored": true,
+        "cleanup_errors": [],
+        "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+        "raw_status": "E66C411E234300",
+        "engine_after": [
+          {
+            "pid": "0C",
+            "name": "Engine speed",
+            "value": 0.0,
+            "unit": "rpm",
+            "address": "18DAF110",
+            "time_utc": "2026-10-29T23:21:04.948+00:00",
+            "source": "hardware",
+            "elapsed_s": 22.075,
+            "recording_id": null,
+            "sequence": 1
+          },
+          {
+            "pid": "42",
+            "name": "Control-module voltage",
+            "value": 12.148,
+            "unit": "V",
+            "address": "18DAF110",
+            "time_utc": "2026-10-29T23:21:05.057+00:00",
+            "source": "hardware",
+            "elapsed_s": 22.184,
+            "recording_id": null,
+            "sequence": 2
+          }
+        ],
+        "finished_utc": "2026-10-29T23:21:05.057+00:00"
+      },
+      {
+        "time_utc": "2026-10-29T23:21:06.024+00:00",
+        "source": "hardware",
+        "status": "raw reply received",
+        "obd_after_verified": true,
+        "request": "A61A0401",
+        "target": "40",
+        "capture_note": "Position 2, engine off",
+        "validation": "1A04 passed supplied 0.1.22 car test",
+        "meaning": "Raw CEM block only; no individual key flags decoded",
+        "frames": [
+          {
+            "protocol": 32772,
+            "rx_status": 256,
+            "data_size": 12,
+            "extra_data_index": 12,
+            "timestamp_us": 534700,
+            "data": "00 80 00 03 cd 40 e6 1a 04 1e 00 00"
+          }
+        ],
+        "obd_restored": true,
+        "cleanup_errors": [],
+        "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+        "raw_status": "E61A041E",
+        "engine_after": [
+          {
+            "pid": "0C",
+            "name": "Engine speed",
+            "value": 0.0,
+            "unit": "rpm",
+            "address": "18DAF110",
+            "time_utc": "2026-10-29T23:21:06.851+00:00",
+            "source": "hardware",
+            "elapsed_s": 23.978,
+            "recording_id": null,
+            "sequence": 3
+          },
+          {
+            "pid": "42",
+            "name": "Control-module voltage",
+            "value": 12.148,
+            "unit": "V",
+            "address": "18DAF110",
+            "time_utc": "2026-10-29T23:21:06.960+00:00",
+            "source": "hardware",
+            "elapsed_s": 24.087,
+            "recording_id": null,
+            "sequence": 4
+          }
+        ],
+        "finished_utc": "2026-10-29T23:21:06.960+00:00"
+      }
+    ]
+  },
+  "idling": {
+    "source": "hardware",
+    "vins": {
+      "18DAF110": "YV4TEST0000000000"
+    },
+    "body_checks": [
+      {
+        "time_utc": "2026-10-29T23:23:52.446+00:00",
+        "source": "hardware",
+        "status": "raw reply received",
+        "obd_after_verified": true,
+        "request": "A66C4101",
+        "target": "40",
+        "capture_note": "Position II Engine Idling",
+        "validation": "6C41 read/recovery passed supplied 0.1.21 car test",
+        "meaning": "Raw CEM block only; no individual key flags decoded",
+        "frames": [
+          {
+            "protocol": 32772,
+            "rx_status": 256,
+            "data_size": 12,
+            "extra_data_index": 12,
+            "timestamp_us": 537400,
+            "data": "00 80 00 03 8f 40 e6 6c 41 3f 23 53"
+          },
+          {
+            "protocol": 32772,
+            "rx_status": 256,
+            "data_size": 12,
+            "extra_data_index": 12,
+            "timestamp_us": 562500,
+            "data": "00 80 00 03 49 08 00 00 00 00 00 00"
+          }
+        ],
+        "obd_restored": true,
+        "cleanup_errors": [],
+        "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+        "raw_status": "E66C413F235308",
+        "engine_after": [
+          {
+            "pid": "0C",
+            "name": "Engine speed",
+            "value": 647.0,
+            "unit": "rpm",
+            "address": "18DAF110",
+            "time_utc": "2026-10-29T23:23:53.257+00:00",
+            "source": "hardware",
+            "elapsed_s": 29.874,
+            "recording_id": null,
+            "sequence": 1
+          },
+          {
+            "pid": "42",
+            "name": "Control-module voltage",
+            "value": 13.593,
+            "unit": "V",
+            "address": "18DAF110",
+            "time_utc": "2026-10-29T23:23:53.366+00:00",
+            "source": "hardware",
+            "elapsed_s": 29.983,
+            "recording_id": null,
+            "sequence": 2
+          }
+        ],
+        "finished_utc": "2026-10-29T23:23:53.366+00:00"
+      },
+      {
+        "time_utc": "2026-10-29T23:23:54.396+00:00",
+        "source": "hardware",
+        "status": "raw reply received",
+        "obd_after_verified": true,
+        "request": "A61A0401",
+        "target": "40",
+        "capture_note": "Position II Engine Idling",
+        "validation": "1A04 passed supplied 0.1.22 car test",
+        "meaning": "Raw CEM block only; no individual key flags decoded",
+        "frames": [
+          {
+            "protocol": 32772,
+            "rx_status": 256,
+            "data_size": 12,
+            "extra_data_index": 12,
+            "timestamp_us": 551300,
+            "data": "00 80 00 03 cd 40 e6 1a 04 1e 00 00"
+          }
+        ],
+        "obd_restored": true,
+        "cleanup_errors": [],
+        "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+        "raw_status": "E61A041E",
+        "engine_after": [
+          {
+            "pid": "0C",
+            "name": "Engine speed",
+            "value": 653.0,
+            "unit": "rpm",
+            "address": "18DAF110",
+            "time_utc": "2026-10-29T23:23:55.238+00:00",
+            "source": "hardware",
+            "elapsed_s": 31.855,
+            "recording_id": null,
+            "sequence": 3
+          },
+          {
+            "pid": "42",
+            "name": "Control-module voltage",
+            "value": 13.593,
+            "unit": "V",
+            "address": "18DAF110",
+            "time_utc": "2026-10-29T23:23:55.348+00:00",
+            "source": "hardware",
+            "elapsed_s": 31.964,
+            "recording_id": null,
+            "sequence": 4
+          }
+        ],
+        "finished_utc": "2026-10-29T23:23:55.348+00:00"
+      }
+    ]
+  },
+  "ccm": {
+    "source": "hardware",
+    "vins": {
+      "18DAF110": "YV4TEST0000000000"
+    },
+    "body_checks": [
+      {
+        "time_utc": "2026-10-29T23:30:55.848+00:00",
+        "source": "hardware",
+        "status": "capture complete; fault status unknown",
+        "obd_after_verified": true,
+        "request": "AE1B",
+        "target": "29",
+        "capture_note": "Position II, Enginer Off",
+        "validation": "AE1B capture/recovery passed supplied 0.1.23 car tests; narrow reply decoder replay-tested",
+        "meaning": "Body fault read; status/counters undecoded",
+        "frames": [
+          {
+            "protocol": 32772,
+            "rx_status": 256,
+            "data_size": 12,
+            "extra_data_index": 12,
+            "timestamp_us": 536600,
+            "data": "00 80 10 01 8f 29 ee 1b 00 a1 00 41"
+          },
+          {
+            "protocol": 32772,
+            "rx_status": 256,
+            "data_size": 12,
+            "extra_data_index": 12,
+            "timestamp_us": 556700,
+            "data": "00 80 10 01 09 00 d9 00 2b ff ff ff"
+          },
+          {
+            "protocol": 32772,
+            "rx_status": 256,
+            "data_size": 12,
+            "extra_data_index": 12,
+            "timestamp_us": 576900,
+            "data": "00 80 10 01 4e ff ff ff ff ff ff 00"
+          }
+        ],
+        "obd_restored": true,
+        "cleanup_errors": [],
+        "protocol": "CAN_PS / 29-bit / 125000 / pins 3,11",
+        "raw_status": null,
+        "fault_result": {
+          "state": "fault record received",
+          "codes": [
+            {
+              "code": "CCM-00A1",
+              "description": "Blower fan signal high or missing (prior VIDA description)",
+              "status": "unknown; active/history not decoded",
+              "raw_record": "00A1004100D9002B",
+              "raw_status_counters": "004100D9002B"
+            }
+          ],
+          "raw_payload": "EE1B00A1004100D9002BFFFFFFFFFFFFFFFFFF",
+          "reason": "Observed one-record layout; status and counters remain undecoded.",
+          "intermediate_replies": []
+        },
+        "engine_after": [
+          {
+            "pid": "0C",
+            "name": "Engine speed",
+            "value": 0.0,
+            "unit": "rpm",
+            "address": "18DAF110",
+            "time_utc": "2026-10-29T23:30:59.624+00:00",
+            "source": "hardware",
+            "elapsed_s": 25.537,
+            "recording_id": null,
+            "sequence": 1
+          },
+          {
+            "pid": "42",
+            "name": "Control-module voltage",
+            "value": 11.972,
+            "unit": "V",
+            "address": "18DAF110",
+            "time_utc": "2026-10-29T23:30:59.733+00:00",
+            "source": "hardware",
+            "elapsed_s": 25.647,
+            "recording_id": null,
+            "sequence": 2
+          }
+        ],
+        "finished_utc": "2026-10-29T23:30:59.733+00:00"
+      }
+    ]
+  }
+}
