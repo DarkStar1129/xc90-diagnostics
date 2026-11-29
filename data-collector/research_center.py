@@ -1,0 +1,177 @@
+"""Collector 0.5.0 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+import os, re, sys, subprocess, threading, queue, datetime
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parent
+# field: label, kind, default
+SERVER=('Local SQL instance','text',r'.\VIDA')
+OUTPUT=('New output file (optional)','save','')
+TASKS={
+ 'Live capture':('collector.py',{'workbench':('Workbench folder (optional)','dir',''),'driver':('Driver log folder (optional)','dir',''),'interval':('Checkpoint seconds','text','30'),'minutes':('Maximum minutes','text','60'),'history':('Include recent history','bool',False)},'Opens the original interactive Windows console. Enter q there to finalize. No vehicle commands.'),
+ 'VIDA SQL research':('vida_research.py',{'server':SERVER,'backend':('Backend','choice:powershell,sqlcmd','powershell'),'ids':('Numeric variant IDs','text','2015,1323,416,1604,573'),'body':('Include 17 body candidates','bool',True),'service':('Include XC90 2007 service metadata','bool',True),'skip':('Exclude diagnostic history','bool',False),'bypass':('Allow reviewed bundled script (process only)','bool',False),'output':OUTPUT},'Disconnect vehicle; close VIDA and Workbench. SQL Server must remain running. Review vida_export.ps1 before allowing it.'),
+ 'Service documents':('document_extract.py',{'server':SERVER,'vcc':('VCC references (comma separated)','text',''),'graphic':('Graphic IDs (comma separated)','text',''),'output':OUTPUT},'Explicit targets only; model/year filtering is not exact engine applicability. Private content.'),
+ 'Check capture / SQL archive':('archive_check.py',{'source':('Archive ZIP','file','')},'Verify archive integrity and report capture gaps.'),
+ 'Check service archive':('document_extract.py',{'source':('Service ZIP','file','')},'Verify targeted service document archive offline.'),
+ 'Trace index':('trace_index.py',{'source':('Mongoose TXT or ZIP','file',''),'compare':('Optional comparison file','file',''),'output':OUTPUT},'Build scoped replay fixture or compare trace counts.'),
+ 'Body variant review':('body_variants.py',{'source':('SQL research ZIP','file',''),'captures':('Capture ZIPs (multiple)','multi',''),'output':OUTPUT},'Catalog matches are candidates, not confirmed installed ECUs.'),
+ 'Coverage review':('research_coverage.py',{'archives':('Archive ZIPs (multiple)','multi',''),'evidence':('Evidence JSONs (optional)','multi',''),'aggregate':('Aggregate-only output','bool',True),'output':OUTPUT},'Compare up to 16 archives and eight evidence JSONs.'),
+ 'Environment health':('research_tools.py',{'server':SERVER,'output':OUTPUT},'Read-only environment checks. Does not load driver or modify Windows.'),
+ 'Sharing summary':('research_tools.py',{'source':('Capture or SQL ZIP','file',''),'output':OUTPUT},'Aggregate-only summary, not sanitization of original archive.'),
+}
+
+def build_args(task,values,root=ROOT,exe=sys.executable):
+    if task not in TASKS:raise ValueError('Unknown task')
+    script,fields,_=TASKS[task];v={k:values.get(k,spec[2]) for k,spec in fields.items()}
+    cmd=[str(exe),'-u',str(Path(root)/script)]
+    def one(k,required=False,directory=False):
+        s=str(v.get(k,'')).strip()
+        if not s:
+            if required:raise ValueError(fields[k][0]+' required')
+            return ''
+        p=Path(s).expanduser().resolve(strict=True)
+        if not (p.is_dir() if directory else p.is_file()):raise ValueError('Invalid path: '+s)
+        return str(p)
+    def multi(k,limit,required=False):
+        paths=[str(Path(s.strip()).expanduser().resolve(strict=True)) for s in str(v.get(k,'')).split('|') if s.strip()]
+        if len(paths)>limit or (required and not paths) or any(not Path(x).is_file() for x in paths):raise ValueError('Invalid selection for '+k)
+        return paths
+    def local():
+        s=str(v['server']).strip()
+        if not re.fullmatch(r'(?:\.|localhost|\(local\))(?:\\[A-Za-z0-9_]+)?',s,re.I):raise ValueError('Local SQL instance required')
+        return ['--server',s]
+    if task=='Live capture':
+        for k,flag in [('workbench','--workbench'),('driver','--driver-log')]:
+            p=one(k,directory=True)
+            if p:cmd.extend([flag,p])
+        for k,low,high in [('interval',10,600),('minutes',1,180)]:
+            n=int(v[k]);
+            if not low<=n<=high:raise ValueError(k+' outside allowed range')
+            cmd.extend(['--'+k,str(n)])
+        if v['history']:cmd.append('--include-history')
+    elif task=='VIDA SQL research':
+        from vida_research import selection_ids
+        ids=selection_ids(str(v['ids']).strip(),False); backend=v['backend']
+        if backend not in ('powershell','sqlcmd'):raise ValueError('Unknown backend')
+        cmd+=local()+['--backend',backend]
+        if ids:cmd+=['--variant-ids',ids]
+        for k,flag in [('body','--body-candidates'),('service','--service-catalog'),('skip','--skip-history')]:
+            if v[k]:cmd.append(flag)
+        if backend=='powershell' and v['bypass']:cmd.append('--allow-bundled-script')
+    elif task=='Service documents':
+        from document_extract import VCC,GRAPHIC
+        cmd+=local();n=0
+        for k,pattern in [('vcc',VCC),('graphic',GRAPHIC)]:
+            for s in str(v[k]).split(','):
+                s=s.strip()
+                if not s:continue
+                if not pattern.fullmatch(s):raise ValueError('Invalid '+k+' reference')
+                cmd+=['--'+k,s];n+=1
+        if not 1<=n<=12:raise ValueError('Select 1–12 explicit references')
+    elif task=='Check service archive':cmd+=['--check',one('source',True)]
+    elif task=='Check capture / SQL archive':cmd+=[one('source',True)]
+    elif task=='Trace index':
+        cmd+=[one('source',True)];p=one('compare')
+        if p:cmd+=['--compare',p]
+    elif task=='Body variant review':
+        cmd+=[one('source',True)]
+        for p in multi('captures',16):cmd+=['--capture',p]
+    elif task=='Coverage review':
+        cmd+=multi('archives',16,True)
+        for p in multi('evidence',8):cmd+=['--evidence',p]
+        if v['aggregate']:cmd.append('--aggregate')
+    elif task=='Environment health':cmd+=['environment']+local()
+    elif task=='Sharing summary':cmd+=['sharing-summary',one('source',True)]
+    if 'output' in v:
+        output=str(v['output']).strip()
+        if not output and task in ('Environment health','Sharing summary'):
+            output=str(Path(root)/('Reports')/(task.lower().replace(' ','-')+'-'+datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.json'))
+        if output:
+            p=Path(output).expanduser().resolve()
+            if p.exists():raise FileExistsError('Output must be a new file')
+            cmd+=['--output',str(p)]
+    return cmd
+
+
+def open_center(root):
+    import tkinter as tk
+    from tkinter import ttk, filedialog, messagebox
+    root.title('XC90 Diagnostic Research Center 0.5.0');root.geometry('980x720');root.minsize(750,550)
+    top=ttk.Frame(root,padding=12);top.pack(fill='both',expand=True)
+    ttk.Label(top,text='XC90 Diagnostic Research Center',font=('TkDefaultFont',16,'bold')).pack(anchor='w')
+    ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',foreground='#405b73').pack(anchor='w',pady=(0,8))
+    task=tk.StringVar(value='VIDA SQL research');selector=ttk.Combobox(top,textvariable=task,values=tuple(TASKS),state='readonly');selector.pack(fill='x')
+    description=tk.StringVar();ttk.Label(top,textvariable=description,wraplength=900).pack(anchor='w',pady=6)
+    form=ttk.Frame(top);form.pack(fill='x');form.columnconfigure(1,weight=1);vars={}
+    log=tk.Text(top,height=14,wrap='word',state='disabled');log.pack(fill='both',expand=True,pady=8)
+    bar=ttk.Frame(top);bar.pack(fill='x');status=tk.StringVar(value='Ready');ttk.Label(bar,textvariable=status).pack(side='left')
+    active=[None];events=queue.Queue(maxsize=256); widgets=[];pending=[False]
+    def append(s):
+        log.configure(state='normal');log.insert('end',s);lines=int(log.index('end-1c').split('.')[0]);
+        if lines>4000:log.delete('1.0',str(lines-3000)+'.0')
+        if log.count('1.0','end','chars')[0]>500000:log.delete('1.0','end-400000c')
+        log.see('end');log.configure(state='disabled')
+    def choose(k,kind):
+        if kind=='multi':p=filedialog.askopenfilenames(parent=root);s='|'.join(p)
+        elif kind=='dir':s=filedialog.askdirectory(parent=root)
+        elif kind=='save':s=filedialog.asksaveasfilename(parent=root)
+        else:s=filedialog.askopenfilename(parent=root)
+        if s:vars[k].set(s)
+    def render(*_):
+        for w in form.winfo_children():w.destroy()
+        vars.clear();widgets.clear();_,fields,desc=TASKS[task.get()];description.set(desc)
+        for i,(k,(label,kind,default)) in enumerate(fields.items()):
+            v=tk.BooleanVar(value=default) if kind=='bool' else tk.StringVar(value=default);vars[k]=v
+            ttk.Label(form,text=label).grid(row=i,column=0,sticky='w',padx=(0,10),pady=2)
+            if kind=='bool':w=ttk.Checkbutton(form,variable=v)
+            elif kind.startswith('choice:'):w=ttk.Combobox(form,textvariable=v,values=kind[7:].split(','),state='readonly')
+            else:w=ttk.Entry(form,textvariable=v)
+            w.grid(row=i,column=1,sticky='ew',pady=2);widgets.append(w)
+            if kind in ('multi','file','save','dir'):
+                b=ttk.Button(form,text='Browse',command=lambda k=k,kind=kind:choose(k,kind));b.grid(row=i,column=2,padx=5);widgets.append(b)
+    def worker(cmd):
+        try:
+            p=subprocess.Popen(cmd,cwd=str(ROOT),stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,shell=False,bufsize=0,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            active[0]=p
+            import codecs,locale
+            decoder=codecs.getincrementaldecoder(locale.getpreferredencoding(False))(errors='replace')
+            while True:
+                data=p.stdout.read(4096)
+                if not data:break
+                events.put(('text',decoder.decode(data)))
+            events.put(('text',decoder.decode(b'',final=True)));p.stdout.close();events.put(('done',p.wait()))
+        except Exception as e:events.put(('error',str(e)))
+    def run():
+        if pending[0]:return
+        try:
+            t=task.get();cmd=build_args(t,{k:v.get() for k,v in vars.items()})
+            if t in ('Live capture','VIDA SQL research','Service documents','Environment health') and os.name!='nt':raise ValueError('This operation requires the Windows diagnostic machine')
+            if t in ('VIDA SQL research','Service documents'):
+                if not messagebox.askyesno('Local SQL research','Vehicle disconnected, VIDA and Workbench closed? SQL output is private. Continue?',parent=root):return
+            if '--allow-bundled-script' in cmd and not messagebox.askyesno('PowerShell permission','Have you reviewed vida_export.ps1? Allow process-only execution policy bypass?',parent=root):return
+            if 'output' in vars and '--output' in cmd:Path(cmd[cmd.index('--output')+1]).parent.mkdir(parents=True,exist_ok=True)
+            append('\n--- '+t+' ---\n');pending[0]=True;selector.configure(state='disabled');button.configure(state='disabled');status.set('Running '+t+'…')
+            if t=='Live capture':
+                active[0]=subprocess.Popen(cmd,cwd=str(ROOT),creationflags=subprocess.CREATE_NEW_CONSOLE,shell=False)
+                append('Interactive capture console opened. Use q in that console to finish.\n')
+                def wait_live(p):events.put(('done',p.wait()))
+                threading.Thread(target=wait_live,args=(active[0],),daemon=True).start()
+            else:threading.Thread(target=worker,args=(cmd,),daemon=True).start()
+        except (ValueError,OSError) as e:
+            pending[0]=False;selector.configure(state='readonly');button.configure(state='normal');status.set('Ready');messagebox.showerror('Cannot start',str(e),parent=root)
+    def drain():
+        for _ in range(40):
+            try:kind,value=events.get_nowait()
+            except queue.Empty:break
+            if kind=='text':append(value)
+            else:
+                active[0]=None;pending[0]=False;selector.configure(state='readonly');button.configure(state='normal')
+                msg=('Process exit '+str(value)+': review output for partial exports / warnings' if kind=='done' else 'Launch failed: '+str(value));status.set(msg);append('\n'+msg+'\n')
+        root.after(100,drain)
+    def close():
+        if pending[0]:messagebox.showinfo('Task running','Finish the current task first. Live capture: type q in its console.',parent=root);return
+        root.destroy()
+    button=ttk.Button(bar,text='Run selected task',command=run);button.pack(side='right');selector.bind('<<ComboboxSelected>>',render);root.protocol('WM_DELETE_WINDOW',close);render();root.after(100,drain);return root
+
+if __name__=='__main__':
+    import tkinter as tk
+    app=tk.Tk();open_center(app);app.mainloop()

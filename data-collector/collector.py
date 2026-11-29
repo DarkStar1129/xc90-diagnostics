@@ -1,4 +1,4 @@
-"""XC90 Diagnostic Data Collector 0.4.8. Python 3.8+; standard library only."""
+"""XC90 Diagnostic Data Collector 0.5.0. Python 3.8+; standard library only."""
 import argparse
 import datetime as dt
 import hashlib
@@ -16,7 +16,7 @@ import threading
 import time
 import zipfile
 
-VERSION = '0.4.8'
+VERSION = '0.5.0'
 MB = 1024 * 1024
 MAX_FILE = 32 * MB
 MAX_TOTAL = 192 * MB

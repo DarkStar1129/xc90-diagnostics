@@ -1,0 +1,9 @@
+# Collector 0.5.0 — Graphical research center
+
+Extract to a new folder; double-click START_RESEARCH_CENTER.bat (Python 3.8+ with Tk). The previous batch launchers remain available. The GUI uses fixed script paths and argument lists with shell=False; no arbitrary commands. One task at a time. Long-running offline tasks run in child processes with bounded console display; the exit code is not proof that all SQL queries succeeded. Review status.csv and archive checks. Complete the running task before closing the GUI.
+
+Modes: Live capture, VIDA SQL research, Service documents, Check capture/SQL archive, Check service archive, Trace index, Body variant review, Coverage review, Environment health, Sharing summary. Use Browse for files/folders; multi-file selections are separated by |. Optional output must be new. For Environment/Sharing a new timestamped file in Reports is selected if no output is given. SQL and document research use existing backend logic, local-only instance and explicit target validation. The GUI requires confirmation before SQL research and a second explicit confirmation if a process-only PowerShell bypass was selected. Review vida_export.ps1 first. Disconnect vehicle, close Workbench and VIDA; keep SQL Server running.
+
+Live capture starts the original interactive collector in a separate Windows console. Follow the existing baseline/checkpoint workflow and type q in that console to finalize normally. No automatic termination or live vehicle operations are added. Do not run the collector concurrently from another launcher. On Linux only offline archive tasks are supported. Original captures and SQL/document output remain private; aggregate mode does not anonymize raw files. No new SQL queries or vehicle commands.
+
+Windows GUI, PowerShell and actual SQL execution pending validation. The existing 0.4.8 command-line utilities remain available as fallback.

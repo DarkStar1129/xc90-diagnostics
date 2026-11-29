@@ -1,3 +1,7 @@
+# XC90 Workbench 0.1.38 — Diagnostic reliability and analytics
+
+See RELEASE_038.md for the new offline workspace and testing instructions.
+
 # XC90 Workbench 0.1.37 — Maintenance and reliability center
 
 See RELEASE_037.md for the new maintenance center, CSV import, repair evidence links and verified backup/recovery.

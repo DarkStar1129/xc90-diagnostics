@@ -1,3 +1,6 @@
+## 0.1.38
+Offline timeline/gauges, repair-linked recordings, structured parts, tracked backups and isolated fake-driver replay. No live changes.
+
 ## 0.1.37
 Maintenance records, user-defined due dates/mileage, repair evidence links, CSV template/import, printable HTML and verified SQLite backup/recovery to new files. No live changes.
 

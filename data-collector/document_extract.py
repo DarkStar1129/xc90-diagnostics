@@ -59,7 +59,7 @@ def collect(server,refs,graphics,output,runner=run_query,exe=None):
             except (OSError,ValueError,TypeError,IndexError,RuntimeError, subprocess.SubprocessError) as exc:
                 entry['error']=str(exc)[:1000]
             items.append(entry); print('%s %s: %s'%(kind,ref,entry['status']))
-    manifest={'format':FORMAT,'collector_version':'0.4.8','created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'items':items}
+    manifest={'format':FORMAT,'collector_version':'0.5.0','created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'items':items}
     with zipfile.ZipFile(output,'x',zipfile.ZIP_DEFLATED) as z:
         z.writestr('manifest.json',json.dumps(manifest,ensure_ascii=True,indent=2))
         for name,blob in files.items():z.writestr(name,blob)

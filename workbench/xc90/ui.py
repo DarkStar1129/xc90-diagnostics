@@ -472,6 +472,8 @@ class Application:
         row = ttk.Frame(review); row.pack(fill="x", pady=(0, 8))
         self.maintenance_button = ttk.Button(row,text="Maintenance and reliability center",command=self.maintenance_open)
         self.maintenance_button.pack(side="left")
+        self.reliability_button = ttk.Button(row,text="Diagnostic reliability / analytics",command=self.reliability_open)
+        self.reliability_button.pack(side="left",padx=5)
         ttk.Label(review, textvariable=self.review_origin, wraplength=740).pack(anchor="w", pady=(0, 8))
         box = ttk.Frame(review)
         box.pack(fill="both", expand=True)
@@ -552,6 +554,7 @@ class Application:
         enable(self.service_button, idle and not self.connected)
         enable(self.service_library_button, idle and not self.connected)
         enable(self.maintenance_button, idle and not self.connected)
+        enable(self.reliability_button, idle and not self.connected)
         enable(self.tcm_evidence_button, idle)
         enable(self.saved_graph_button, idle)
         enable(self.setup_button, idle)
@@ -1214,6 +1217,12 @@ class Application:
         from .event_ui import open_events
         from .knowledge import default_path
         open_events(self.root,default_path())
+
+    def reliability_open(self):
+        if self.busy or self.connected: return
+        from .reliability_ui import open_reliability
+        from .knowledge import default_path
+        open_reliability(self.root,default_path())
 
     def maintenance_open(self):
         if self.busy or self.connected: return

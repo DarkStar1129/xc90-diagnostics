@@ -1,0 +1,11 @@
+# Workbench 0.1.38 — Diagnostic reliability and analytics
+
+Windows 7 / 32-bit Python 3.8.10 target. Extract into a new directory; keep 0.1.37 and back up research.sqlite3 first. Launch_Workbench.bat. With the vehicle disconnected, open Session Review > Diagnostic reliability / analytics.
+
+- Timeline / gauges: select two bundled recordings or load exported Workbench JSON. Select an exact signal (name, unit, responder), inspect original sample statistics and gaps, change the display range. Plot uses session-relative time and displays at most 2,500 points per series; statistics use all samples. Range is not an OEM limit. Missing readings stay missing.
+- Repair comparison: create a maintenance record in the previous maintenance center, refresh jobs, associate explicit Before and After hardware-labeled JSON files. File paths and SHA-256 are stored, not the recordings themselves; keep the original files. If a file changes, relink explicitly. Delta requires matching signal/unit/responder and hardware labels. A match does not establish identical vehicle or operating conditions; no repair verdict is inferred. Simulation and unknown-source files cannot be linked as repair evidence.
+- Parts inventory: add/edit structured part number, description, brand, quantity, unit cost (USD), optional maintenance job ID, notes. Quantity and cost are user-entered, no stock movements or automatic pricing.
+- Backup history: create new verified SQLite backup and record its digest, size and path. Verify selected backup against ledger and SQLite integrity. The backup is a snapshot before its own ledger entry. Recovery still uses the prior maintenance center, to a new file only. No encryption or scheduled backup.
+- Isolated simulator: runs the existing Python fake J2534 driver in a subprocess with a 30-second deadline. Bundled profiles only; checks per-exchange request identity and responder count in recorded mode. Existing laboratory remains available for imported fixtures. This is not isolation of the physical vendor DLL, not complete API conformance, not low-speed bus simulation.
+
+No new live requests or vehicle writes. No new SQL datasets. Existing live modules unchanged. Database additions are additive; backup before upgrading. Keep private backups and evidence out of GitHub. Physical Windows 7 validation is pending.

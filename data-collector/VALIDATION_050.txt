@@ -1,0 +1,5 @@
+Linux unittest discover: 44 passed (39 inherited, 5 new).
+All ten task forms rendered under Xvfb/Tk. Actual GUI subprocess archive check on the original successful VIDA research ZIP returned exit 0, all nine queries ok, integrity verified.
+Argument validation: fixed local scripts, local SQL instance, explicit opt-in bypass, file paths with spaces, no existing output overwrite, explicit document references, capture limits.
+No live collection or SQL backend logic modified except version labels. Python 3.8 syntax and archive integrity checked during packaging.
+Windows 7 GUI, separate capture console and actual SQL execution not tested here.

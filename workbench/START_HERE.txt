@@ -1,3 +1,7 @@
+XC90 Workbench 0.1.38
+Read RELEASE_038.md. Launch_Workbench.bat; stay disconnected.
+Session Review > Diagnostic reliability / analytics.
+
 XC90 Workbench 0.1.37
 Read RELEASE_037.md. Launch_Workbench.bat; stay disconnected.
 Session Review > Maintenance and reliability center.

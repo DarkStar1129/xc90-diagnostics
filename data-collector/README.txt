@@ -1,3 +1,6 @@
+XC90 Diagnostic Data Collector 0.5.0 — Graphical research center
+Read RELEASE_050.md. Start START_RESEARCH_CENTER.bat. Existing batch tools remain available.
+
 XC90 Diagnostic Data Collector 0.4.8 — Research coverage and quality
 Read RELEASE_048.md. REVIEW_COVERAGE.bat compares existing archives offline.
 
