@@ -1,0 +1,8 @@
+Collector 0.5.4 GUI hotfix 1
+
+Extract separately and launch START_RESEARCH_CENTER.bat.
+The GUI now defaults to SQLCMD. PowerShell requires explicit reviewed-script permission before launch. Existing presets may still select PowerShell but never save bypass permission. No automatic bypass, fallback, policy changes or database/vehicle writes. The batch/CLI defaults and extraction engines are unchanged; exported manifests retain 0.5.4.
+
+The successful November 29 PowerShell archive proves the 0.5.4 SQL query set worked in that backend. The full paginated SQLCMD extraction is not yet physically validated. You can continue using the successful PowerShell procedure with explicit permission. Leave the optional output filename blank for automatic ZIP naming.
+
+This is a GUI-only hotfix, not the planned 0.5.5 feature release.

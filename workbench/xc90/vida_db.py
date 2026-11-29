@@ -48,6 +48,9 @@ REQUIRED={
  'alternate_layouts':('variant_id', 'block_id', 'parent_block_id', 'parenttype', 'child_type', 'bit_offset', 'bits', 'datatype', 'name', 'sort_order', 'excluded', 'composite'),
  'profile_join_check':('linked_rows', 'matched_rows'),
  'basedata_profile_schema':('TABLE_NAME', 'COLUMN_NAME', 'DATA_TYPE'),
+ 'document_applicability_count':('row_count',),
+ 'profile_descriptions':('profile_id','engine_id','transmission_id','engine_desc','transmission_desc','market_desc','full_title'),
+ 'alternate_parameters':('variant_id','block_id','parent_block_id','identifier','parenttype','bit_offset','bits','datatype','scaling','unit','name','minrange','maxrange'),
  'document_applicability':('document_id', 'profile_id', 'model_id', 'year_id', 'engine_id', 'transmission_id', 'chassis_from', 'chassis_to', 'market_id'),
 
 }

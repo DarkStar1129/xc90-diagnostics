@@ -5,7 +5,7 @@ from research_center import build_args,TASKS
 class Center050(unittest.TestCase):
     def test_sql_permissions_and_local_only(self):
         cmd=build_args('VIDA SQL research',{});self.assertIn('--body-candidates',cmd);self.assertIn('--service-catalog',cmd);self.assertNotIn('--allow-bundled-script',cmd)
-        self.assertIn('--allow-bundled-script',build_args('VIDA SQL research',{'bypass':True}));self.assertNotIn('--allow-bundled-script',build_args('VIDA SQL research',{'backend':'sqlcmd','bypass':True}))
+        self.assertIn('--allow-bundled-script',build_args('VIDA SQL research',{'backend':'powershell','bypass':True}));self.assertNotIn('--allow-bundled-script',build_args('VIDA SQL research',{'backend':'sqlcmd','bypass':True}))
         for v in ({'server':'remote\\VIDA'},{'ids':'1; DROP TABLE X'},{'backend':'unknown'}):
             with self.assertRaises(ValueError):build_args('VIDA SQL research',v)
     def test_files_as_single_arguments(self):
@@ -23,6 +23,6 @@ class Center050(unittest.TestCase):
             with self.assertRaises(ValueError):build_args('Live capture',v)
     def test_all_modes(self):
         with tempfile.TemporaryDirectory() as d:
-            p=Path(d)/'test.zip';p.touch();v={'source':str(p),'archives':str(p),'vcc':'VCC-123-1','output':str(Path(d)/'new.zip')}
+            p=Path(d)/'test.zip';p.touch();v={'source':str(p),'archives':str(p),'vcc':'VCC-123-1','workshop':'379','output':str(Path(d)/'new.zip')}
             for mode in TASKS:
                 cmd=build_args(mode,v);self.assertTrue(Path(cmd[2]).is_file());self.assertEqual(cmd[1],'-u')

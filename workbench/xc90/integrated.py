@@ -111,6 +111,10 @@ def open_hub(app,path):
     actions.append(('Transport / unified sessions',lambda:open_review(win)))
     from .sql_intelligence import open_intelligence
     actions.append(('Volvo SQL intelligence',lambda:open_intelligence(win,path)))
+    from .manufacturer import open_dashboards
+    actions.append(('Manufacturer dashboards / validation',lambda:open_dashboards(win,path)))
+    from .validation_lab import open_lab
+    actions.append(('Definition / service validation lab',lambda:open_lab(win,path)))
     actions.append(('Export offline reference profile',profile))
     for i,(label,fn) in enumerate(actions):ttk.Button(nav,text=label,command=guard(fn)).grid(row=i//3,column=i%3,sticky='ew',padx=5,pady=8)
     for i in range(3):nav.columnconfigure(i,weight=1)

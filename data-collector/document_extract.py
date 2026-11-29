@@ -27,7 +27,8 @@ def fetch_blob(query,table,field,where,length):
     if len(chunks)!=(length+CHUNK-1)//CHUNK: raise ValueError('Missing binary chunks')
     return b''.join(chunks[i] for i in range(len(chunks)))
 
-def collect(server,refs,graphics,output,runner=run_query,exe=None):
+def collect(server,refs,graphics,output,runner=run_query,exe=None,profile_id=None):
+    if profile_id is not None and not re.fullmatch(r'[0-9A-Fa-f]{16}',profile_id):raise ValueError('Invalid profile ID')
     if not LOCAL.fullmatch(server): raise ValueError('Local SQL instance required')
     if not refs and not graphics: raise ValueError('Specify at least one exact VCC or graphic ID')
     if len(refs)+len(graphics)>12 or any(not VCC.fullmatch(x) for x in refs) or any(not GRAPHIC.fullmatch(x) for x in graphics): raise ValueError('Invalid IDs or more than 12 targets')
@@ -41,6 +42,7 @@ def collect(server,refs,graphics,output,runner=run_query,exe=None):
             try:
                 if kind=='document':
                     db='servicerep_en-US'; table='Document d';field='d.XmlContent';where="UPPER(d.vccNumber)='"+ref+"' AND "+PROFILE
+                    if profile_id:where+=" AND EXISTS (SELECT 1 FROM DocumentProfile pp WHERE pp.fkDocument=d.Id AND UPPER(pp.profileId)='"+profile_id.upper()+"')"
                     cols=['document_id','vcc_number','title','path','size_bytes']
                     sql='SELECT TOP 2 CONVERT(nvarchar(128),d.Id) AS document_id,d.vccNumber AS vcc_number,d.title AS title,d.path AS path,DATALENGTH('+field+') AS size_bytes FROM '+table+' WHERE '+where
                 else:
@@ -55,11 +57,11 @@ def collect(server,refs,graphics,output,runner=run_query,exe=None):
                 blob=fetch_blob(query,table,field,where,size)
                 if kind=='graphic' and not blob.startswith((b'GIF87a',b'GIF89a',b'\x89PNG\r\n\x1a\n',b'\xff\xd8\xff')): raise ValueError('Unrecognized graphic format')
                 name='%s-%02d.bin'%(kind,len(items)); files[name]=blob;total+=len(blob)
-                entry.update(meta);entry.update(status='ok',member=name,sha256=hashlib.sha256(blob).hexdigest(),size=len(blob),applicability='XC90 2007 model/year only' if kind=='document' else 'explicit graphic ID; association unverified')
+                entry.update(meta);entry.update(status='ok',member=name,sha256=hashlib.sha256(blob).hexdigest(),size=len(blob),applicability=('Exact profile membership '+profile_id if profile_id else 'XC90 2007 model/year only') if kind=='document' else 'explicit graphic ID; association unverified')
             except (OSError,ValueError,TypeError,IndexError,RuntimeError, subprocess.SubprocessError) as exc:
                 entry['error']=str(exc)[:1000]
             items.append(entry); print('%s %s: %s'%(kind,ref,entry['status']))
-    manifest={'format':FORMAT,'collector_version':'0.5.3','created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'items':items}
+    manifest={'format':FORMAT,'collector_version':'0.5.5','created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'items':items}
     with zipfile.ZipFile(output,'x',zipfile.ZIP_DEFLATED) as z:
         z.writestr('manifest.json',json.dumps(manifest,ensure_ascii=True,indent=2))
         for name,blob in files.items():z.writestr(name,blob)
@@ -91,13 +93,24 @@ def check_bundle(path):
         return {'format':FORMAT,'integrity':'passed','successful_items':ok,'failed_items':failed,'complete':failed==0}
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--server',default=r'.\VIDA');p.add_argument('--vcc',action='append',default=[]);p.add_argument('--graphic',action='append',default=[]);p.add_argument('--output',type=Path);p.add_argument('--check',type=Path,help='Offline service archive integrity check; no SQL connection');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--server',default=r'.\VIDA');p.add_argument('--vcc',action='append',default=[]);p.add_argument('--graphic',action='append',default=[]);p.add_argument('--output',type=Path);p.add_argument('--check',type=Path,help='Offline service archive integrity check; no SQL connection');p.add_argument('--profile-id');p.add_argument('--dependencies',type=Path,help='Discover references offline from verified service ZIP');p.add_argument('--graphics-from',type=Path,help='Explicit opt-in: extract referenced graphics from verified service ZIP, max 12');a=p.parse_args()
+    if a.dependencies:
+        from document_dependencies import plan
+        try:print(json.dumps(plan(a.dependencies),indent=2));return 0
+        except (OSError,ValueError,zipfile.BadZipFile,RuntimeError) as exc:print(str(exc),file=sys.stderr);return 1
+    if a.graphics_from:
+        from document_dependencies import plan
+        try:
+            report=plan(a.graphics_from)
+            if any('error' in r for r in report['references']):raise ValueError('Document dependency decoding incomplete')
+            a.graphic=list(dict.fromkeys(a.graphic+report['graphics']))
+        except (OSError,ValueError,zipfile.BadZipFile,RuntimeError) as exc:print(str(exc),file=sys.stderr);return 1
     if a.check:
         try:
             report=check_bundle(a.check);print(json.dumps(report,indent=2));return 0 if report['complete'] else 2
         except (OSError,ValueError,TypeError,zipfile.BadZipFile,RuntimeError) as exc:print('Check failed: '+str(exc),file=sys.stderr);return 1
     out=a.output or Path('Research')/('XC90-Service-Documents-'+datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.zip')
     try:
-        out.parent.mkdir(parents=True,exist_ok=True);m=collect(a.server,a.vcc,a.graphic,out);print('Private document archive: '+str(out));return 0 if all(x['status']=='ok' for x in m['items']) else 2
+        out.parent.mkdir(parents=True,exist_ok=True);m=collect(a.server,a.vcc,a.graphic,out,profile_id=a.profile_id);print('Private document archive: '+str(out));return 0 if all(x['status']=='ok' for x in m['items']) else 2
     except (ValueError,OSError) as exc:print('Extraction failed: '+str(exc),file=sys.stderr);return 1
 if __name__=='__main__':sys.exit(main())

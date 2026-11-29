@@ -2,7 +2,7 @@
 import argparse, csv, datetime, hashlib, json, os, re, subprocess, tempfile, zipfile
 from pathlib import Path
 
-DATASETS = ('databases','carcom_schema','session_schema','variants','configs','parameters','readouts','faults','freeze_frames','ecu_info','enum_values','fault_details','body_configs','freeze_frame_index','config_details','parameter_layout','fault_flags','linked_frames','counter_schema','status_identifiers','fault_counters','status_schema','service_schema','image_schema','vehicle_models','model_years','document_catalog','document_profiles','document_count','block_type_coverage','alternate_layouts','profile_join_check','basedata_profile_schema','document_applicability','status')
+DATASETS = ('databases','carcom_schema','session_schema','variants','configs','parameters','readouts','faults','freeze_frames','ecu_info','enum_values','fault_details','body_configs','freeze_frame_index','config_details','parameter_layout','fault_flags','linked_frames','counter_schema','status_identifiers','fault_counters','status_schema','service_schema','image_schema','vehicle_models','model_years','document_catalog','document_profiles','document_count','block_type_coverage','alternate_layouts','profile_join_check','basedata_profile_schema','document_applicability','document_applicability_count','profile_descriptions','alternate_parameters','status')
 MAX_BYTES = 64*1024*1024
 
 def package(directory, output, server, variant_ids, skip_history, backend='powershell',service_catalog=False):
@@ -16,7 +16,7 @@ def package(directory, output, server, variant_ids, skip_history, backend='power
             if total > MAX_BYTES: raise ValueError('Export exceeds 64 MiB; narrow research scope')
             files[p.name] = p.read_bytes()
     if 'status.csv' not in files: raise ValueError('No status file: PowerShell export did not complete')
-    manifest = {'format':'xc90-vida-research-1','collector_version':'0.5.3','created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(), 'server':server,'backend':backend,'variant_ids':variant_ids,'history_skipped':skip_history,'service_catalog_requested':service_catalog,'history_scope':'latest 100 readout IDs, may include other vehicles; not vehicle verified','files':{n:hashlib.sha256(b).hexdigest() for n,b in files.items()}}
+    manifest = {'format':'xc90-vida-research-1','collector_version':'0.5.5','created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(), 'server':server,'backend':backend,'variant_ids':variant_ids,'history_skipped':skip_history,'service_catalog_requested':service_catalog,'history_scope':'latest 100 readout IDs, may include other vehicles; not vehicle verified','files':{n:hashlib.sha256(b).hexdigest() for n,b in files.items()}}
     with zipfile.ZipFile(output,'x',zipfile.ZIP_DEFLATED) as z:
         for n,b in files.items(): z.writestr(n,b)
         z.writestr('manifest.json',json.dumps(manifest,indent=2))
@@ -108,6 +108,8 @@ def main():
         data={k:list(csv.DictReader(__import__('io').StringIO(z.read(k+'.csv').decode('utf-8-sig'),newline=''))) for k in ('variants','parameters','configs') if k+'.csv' in z.namelist()}
     for row in statuses: print('{dataset}: {status} ({rows} rows)'.format(**row))
     for row in coverage(data,a.variant_ids): print('Variant {variant_id} | {name} | {parameters} definition rows | {configs} configs (research only)'.format(**row))
-    if any(x['status']=='error' for x in statuses): print('PARTIAL EXPORT: inspect status.csv; send ZIP even if some queries failed.')
+    if any(x['status']=='error' for x in statuses):
+        print('PARTIAL EXPORT: inspect status.csv; send ZIP even if some queries failed.'); return 2
+    return 0
 
-if __name__=='__main__': main()
+if __name__=='__main__': raise SystemExit(main())

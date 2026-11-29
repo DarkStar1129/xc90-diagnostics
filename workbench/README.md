@@ -1,4 +1,4 @@
-# XC90 Workbench 0.1.41 — Integrated diagnostic workspace
+# XC90 Workbench 0.1.43 — Integrated diagnostic workspace
 
 See RELEASE_039.md. Launch Workbench and choose Integrated workspace in the header.
 
@@ -265,3 +265,5 @@ See NEXT_TEST_SESSION.md for the next cold and idle test sequence.
 
 
 Latest release: 0.1.41. See RELEASE_041.md for new workflows and limitations.
+
+Latest release: 0.1.43. See RELEASE_043.md for workflows and limitations.

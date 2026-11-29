@@ -331,7 +331,7 @@
       "title",
       "path"
     ],
-    "sql": "SELECT DISTINCT TOP 5000 d.Id AS document_id,d.vccNumber AS vcc_number,d.title AS title,d.path AS path FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id",
+    "sql": "SELECT DISTINCT TOP 20000 d.Id AS document_id,d.vccNumber AS vcc_number,d.title AS title,d.path AS path FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id",
     "service": true
   },
   {
@@ -342,7 +342,7 @@
       "model_id",
       "year_id"
     ],
-    "sql": "SELECT DISTINCT TOP 5000 d.Id AS document_id,m.Id AS model_id,y.Id AS year_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id,model_id,year_id",
+    "sql": "SELECT DISTINCT TOP 20000 d.Id AS document_id,m.Id AS model_id,y.Id AS year_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id,model_id,year_id",
     "service": true
   },
   {
@@ -392,7 +392,7 @@
       "linked_rows",
       "matched_rows"
     ],
-    "sql": "SELECT COUNT_BIG(*) AS linked_rows,COUNT_BIG(vp.Id) AS matched_rows FROM DocumentProfile dp LEFT JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT"
+    "sql": "SELECT COUNT_BIG(*) AS linked_rows,COALESCE(SUM(CONVERT(bigint,CASE WHEN vp.Id IS NULL THEN 0 ELSE 1 END)),0) AS matched_rows FROM DocumentProfile dp LEFT JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT"
   },
   {
     "name": "basedata_profile_schema",
@@ -420,6 +420,50 @@
       "chassis_to",
       "market_id"
     ],
-    "sql": "SELECT DISTINCT TOP 5000 d.Id AS document_id,vp.Id AS profile_id,m.Id AS model_id,y.Id AS year_id,vp.fkEngine AS engine_id,vp.fkTransmission AS transmission_id,vp.ChassisNoFrom AS chassis_from,vp.ChassisNoTo AS chassis_to,vp.fkPartnerGroup AS market_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id,profile_id"
+    "sql": "SELECT DISTINCT TOP 100000 d.Id AS document_id,vp.Id AS profile_id,m.Id AS model_id,y.Id AS year_id,vp.fkEngine AS engine_id,vp.fkTransmission AS transmission_id,vp.ChassisNoFrom AS chassis_from,vp.ChassisNoTo AS chassis_to,vp.fkPartnerGroup AS market_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id,profile_id"
+  },
+  {
+    "name": "document_applicability_count",
+    "db": "servicerep_en-US",
+    "service": true,
+    "columns": [
+      "row_count"
+    ],
+    "sql": "SELECT COUNT_BIG(*) AS row_count FROM (SELECT DISTINCT d.Id AS document_id,vp.Id AS profile_id,m.Id AS model_id,y.Id AS year_id,vp.fkEngine AS engine_id,vp.fkTransmission AS transmission_id,vp.ChassisNoFrom AS chassis_from,vp.ChassisNoTo AS chassis_to,vp.fkPartnerGroup AS market_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007') AS a"
+  },
+  {
+    "name": "profile_descriptions",
+    "db": "servicerep_en-US",
+    "service": true,
+    "columns": [
+      "profile_id",
+      "engine_id",
+      "transmission_id",
+      "engine_desc",
+      "transmission_desc",
+      "market_desc",
+      "full_title"
+    ],
+    "sql": "SELECT DISTINCT TOP 20000 vp.Id AS profile_id,vp.fkEngine AS engine_id,vp.fkTransmission AS transmission_id,pd.EngineDesc AS engine_desc,pd.TransmissionDesc AS transmission_desc,pd.PartnerGroupDesc AS market_desc,pd.FullTitle AS full_title FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear LEFT JOIN basedata.dbo.VehicleProfileDescriptions pd ON pd.Id=vp.Id WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY profile_id,engine_id,transmission_id,engine_desc,transmission_desc,market_desc,full_title"
+  },
+  {
+    "name": "alternate_parameters",
+    "db": "CarCom",
+    "columns": [
+      "variant_id",
+      "block_id",
+      "parent_block_id",
+      "identifier",
+      "parenttype",
+      "bit_offset",
+      "bits",
+      "datatype",
+      "scaling",
+      "unit",
+      "name",
+      "minrange",
+      "maxrange"
+    ],
+    "sql": "SELECT DISTINCT TOP 20000 v.id AS variant_id,b.id AS block_id,bp.id AS parent_block_id,bvparent.CompareValue AS identifier,bpt.identifier AS parenttype,b.offset AS bit_offset,b.length AS bits,dt.name AS datatype,s.definition AS scaling,dbo.GetTextFromLang(bv.fkT190_Text_Unit,'en-US') AS unit,dbo.GetTextFromLang(b.fkT190_Text,'en-US') AS name,meta.asMinRange AS minrange,meta.asMaxRange AS maxrange\nFROM T100_EcuVariant v JOIN T144_BlockChild bc ON bc.fkT100_EcuVariant=v.id JOIN T141_Block b ON b.id=bc.fkT141_Block_Child AND b.fkT142_BlockType=8 JOIN T141_Block bp ON bp.id=bc.fkT141_Block_Parent JOIN T142_BlockType bpt ON bpt.id=bp.fkT142_BlockType JOIN T150_BlockValue bvparent ON bvparent.fkT141_Block=bp.id LEFT JOIN T150_BlockValue bv ON bv.fkT141_Block=b.id LEFT JOIN T143_BlockDataType dt ON dt.id=b.fkT143_BlockDataType LEFT JOIN T155_Scaling s ON s.id=bv.fkT155_Scaling LEFT JOIN T148_BlockMetaPARA meta ON meta.fkT141_Block=b.id AND meta.fkT100_EcuVariant=v.id\nWHERE ($selection) AND b.fkT190_Text!=0 AND bvparent.CompareValue IS NOT NULL AND bvparent.CompareValue<>'' AND UPPER(bpt.identifier) IN ('REOFF','BLOFF')"
   }
 ]

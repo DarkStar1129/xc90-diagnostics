@@ -20,7 +20,29 @@ function Query($db,$sql) {
         [void]$adapter.Fill($table); return ,$table
     } finally { $conn.Dispose() }
 }
+function Export-Paged($name,$db,$sql) {
+    $path=Join-Path $OutDir ($name+'.csv'); $tmp=$path+'.tmp'; $writer=$null; $total=0
+    try {
+        if ($sql -notmatch '^SELECT DISTINCT TOP (\d+) (.+) ORDER BY (.+)$') { throw 'Unexpected paged template' }
+        $cap=[int]$Matches[1]; $base='SELECT DISTINCT '+$Matches[2]; $order=$Matches[3]
+        while ($true) {
+            $end=$total+2000
+            $page="SELECT * FROM (SELECT q.*,ROW_NUMBER() OVER (ORDER BY $order) AS xc90_page_row FROM ($base) q) n WHERE xc90_page_row>$total AND xc90_page_row<=$end ORDER BY xc90_page_row"
+            $table=Query $db $page
+            if (-not $writer) { $writer=New-Object System.IO.StreamWriter($tmp,$false,$utf8); $writer.WriteLine((@($table.Columns | Where-Object {$_.ColumnName -ne 'xc90_page_row'} | ForEach-Object { Quote-Csv $_.ColumnName }) -join ',')) }
+            foreach ($r in $table.Rows) {
+                if ($total -ge $cap) { throw 'Paged export exceeded configured row cap; scope incomplete' }
+                if ([long]$r.xc90_page_row -ne ($total+1)) { throw 'Noncontiguous page' }
+                $writer.WriteLine((@($r.ItemArray[0..($r.ItemArray.Length-2)] | ForEach-Object { Quote-Csv $_ }) -join ',')); $total++
+            }
+            if ($table.Rows.Count -lt 2000) { break }
+        }
+        $writer.Dispose(); $writer=$null; Move-Item -LiteralPath $tmp -Destination $path
+        [void]$status.Add(@($name,'ok',[string]$total,'')); Write-Host "$name : $total rows (paged)"
+    } catch { if ($writer) {$writer.Dispose()}; if (Test-Path -LiteralPath $tmp) {Remove-Item -LiteralPath $tmp}; [void]$status.Add(@($name,'error','0',$_.Exception.Message)); Write-Host "$name failed: $($_.Exception.Message)" }
+}
 function Export-Query($name,$db,$sql) {
+    if (@('document_catalog','document_profiles','document_applicability','profile_descriptions') -contains $name) { Export-Paged $name $db $sql; return }
     $path=Join-Path $OutDir ($name+'.csv'); $tmp=$path+'.tmp'; $writer=$null
     try {
         $table=Query $db $sql
@@ -81,16 +103,21 @@ if (-not $SkipHistory) {
     } catch { [void]$status.Add(@('history','error','0',$_.Exception.Message)) }
 } else { [void]$status.Add(@('history','skipped','0','Requested by operator')) }
 if ($ServiceCatalog) {
-    Export-Query 'document_applicability' 'servicerep_en-US' "SELECT DISTINCT TOP 5000 d.Id AS document_id,vp.Id AS profile_id,m.Id AS model_id,y.Id AS year_id,vp.fkEngine AS engine_id,vp.fkTransmission AS transmission_id,vp.ChassisNoFrom AS chassis_from,vp.ChassisNoTo AS chassis_to,vp.fkPartnerGroup AS market_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id,profile_id"
+    Export-Query 'document_applicability' 'servicerep_en-US' "SELECT DISTINCT TOP 100000 d.Id AS document_id,vp.Id AS profile_id,m.Id AS model_id,y.Id AS year_id,vp.fkEngine AS engine_id,vp.fkTransmission AS transmission_id,vp.ChassisNoFrom AS chassis_from,vp.ChassisNoTo AS chassis_to,vp.fkPartnerGroup AS market_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id,profile_id"
     Export-Query 'basedata_profile_schema' 'basedata' "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME IN ('VehicleProfile','VehicleProfileDescriptions','VehicleModel','ModelYear')"
-    Export-Query 'profile_join_check' 'servicerep_en-US' "SELECT COUNT_BIG(*) AS linked_rows,COUNT_BIG(vp.Id) AS matched_rows FROM DocumentProfile dp LEFT JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT"
+    Export-Query 'profile_join_check' 'servicerep_en-US' "SELECT COUNT_BIG(*) AS linked_rows,COALESCE(SUM(CONVERT(bigint,CASE WHEN vp.Id IS NULL THEN 0 ELSE 1 END)),0) AS matched_rows FROM DocumentProfile dp LEFT JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT"
     Export-Query 'service_schema' 'servicerep_en-US' "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME IN ('Document','DocumentProfile','VehicleModel','ModelYear')"
     Export-Query 'image_schema' 'imagerepository' "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME IN ('LocalizedGraphics','Graphic','Graphics')"
     Export-Query 'vehicle_models' 'basedata' "SELECT Id AS model_id,Description AS name FROM VehicleModel"
     Export-Query 'model_years' 'basedata' "SELECT Id AS year_id,Description AS name FROM ModelYear"
-    Export-Query 'document_catalog' 'servicerep_en-US' "SELECT DISTINCT TOP 5000 d.Id AS document_id,d.vccNumber AS vcc_number,d.title AS title,d.path AS path FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id"
-    Export-Query 'document_profiles' 'servicerep_en-US' "SELECT DISTINCT TOP 5000 d.Id AS document_id,m.Id AS model_id,y.Id AS year_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id,model_id,year_id"
+    Export-Query 'document_catalog' 'servicerep_en-US' "SELECT DISTINCT TOP 20000 d.Id AS document_id,d.vccNumber AS vcc_number,d.title AS title,d.path AS path FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id"
+    Export-Query 'document_profiles' 'servicerep_en-US' "SELECT DISTINCT TOP 20000 d.Id AS document_id,m.Id AS model_id,y.Id AS year_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id,model_id,year_id"
     Export-Query 'document_count' 'servicerep_en-US' "SELECT COUNT(DISTINCT d.Id) AS document_count FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007'"
 }
+if ($ServiceCatalog) { Export-Query 'document_applicability_count' 'servicerep_en-US' "SELECT COUNT_BIG(*) AS row_count FROM (SELECT DISTINCT d.Id AS document_id,vp.Id AS profile_id,m.Id AS model_id,y.Id AS year_id,vp.fkEngine AS engine_id,vp.fkTransmission AS transmission_id,vp.ChassisNoFrom AS chassis_from,vp.ChassisNoTo AS chassis_to,vp.fkPartnerGroup AS market_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007') AS a" }
+if ($ServiceCatalog) { Export-Query 'profile_descriptions' 'servicerep_en-US' "SELECT DISTINCT TOP 20000 vp.Id AS profile_id,vp.fkEngine AS engine_id,vp.fkTransmission AS transmission_id,pd.EngineDesc AS engine_desc,pd.TransmissionDesc AS transmission_desc,pd.PartnerGroupDesc AS market_desc,pd.FullTitle AS full_title FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear LEFT JOIN basedata.dbo.VehicleProfileDescriptions pd ON pd.Id=vp.Id WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY profile_id,engine_id,transmission_id,engine_desc,transmission_desc,market_desc,full_title" }
+Export-Query 'alternate_parameters' 'CarCom' "SELECT DISTINCT TOP 20000 v.id AS variant_id,b.id AS block_id,bp.id AS parent_block_id,bvparent.CompareValue AS identifier,bpt.identifier AS parenttype,b.offset AS bit_offset,b.length AS bits,dt.name AS datatype,s.definition AS scaling,dbo.GetTextFromLang(bv.fkT190_Text_Unit,'en-US') AS unit,dbo.GetTextFromLang(b.fkT190_Text,'en-US') AS name,meta.asMinRange AS minrange,meta.asMaxRange AS maxrange
+FROM T100_EcuVariant v JOIN T144_BlockChild bc ON bc.fkT100_EcuVariant=v.id JOIN T141_Block b ON b.id=bc.fkT141_Block_Child AND b.fkT142_BlockType=8 JOIN T141_Block bp ON bp.id=bc.fkT141_Block_Parent JOIN T142_BlockType bpt ON bpt.id=bp.fkT142_BlockType JOIN T150_BlockValue bvparent ON bvparent.fkT141_Block=bp.id LEFT JOIN T150_BlockValue bv ON bv.fkT141_Block=b.id LEFT JOIN T143_BlockDataType dt ON dt.id=b.fkT143_BlockDataType LEFT JOIN T155_Scaling s ON s.id=bv.fkT155_Scaling LEFT JOIN T148_BlockMetaPARA meta ON meta.fkT141_Block=b.id AND meta.fkT100_EcuVariant=v.id
+WHERE ($selection) AND b.fkT190_Text!=0 AND bvparent.CompareValue IS NOT NULL AND bvparent.CompareValue<>'' AND UPPER(bpt.identifier) IN ('REOFF','BLOFF')"
 $w=New-Object System.IO.StreamWriter((Join-Path $OutDir 'status.csv'),$false,$utf8)
 try { $w.WriteLine('dataset,status,rows,error'); foreach ($s in $status) { $w.WriteLine((@($s | ForEach-Object { Quote-Csv $_ }) -join ',')) } } finally { $w.Dispose() }

@@ -27,5 +27,8 @@ if not errorlevel 1 (
 )
 echo Python 3.8 or newer was not found on PATH. Use the existing Workbench Python interpreter.
 echo Example: "C:\Python38-32\python.exe" document_extract.py
+exit /b 1
 :done
+set "XC90_RC=%ERRORLEVEL%"
 pause
+exit /b %XC90_RC%

@@ -23,7 +23,7 @@ def inspect(path):
                 reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig'),newline=''));records=list(reader)
                 if not reader.fieldnames or len(set(reader.fieldnames))!=len(reader.fieldnames) or any(None in r or any(v is None for v in r.values()) for r in records):raise ValueError('Malformed CSV: '+name)
                 counts[name[:-4]]=len(records)
-                if name[:-4] in ('variants','configs','parameters'):selected_data[name[:-4]]=records
+                if name[:-4] in ('variants','configs','parameters','document_catalog','document_count','document_applicability','document_applicability_count','profile_descriptions'):selected_data[name[:-4]]=records
                 if name=='status.csv': statuses=records
             seen=set();ok=0
             for row in statuses:
@@ -42,6 +42,20 @@ def inspect(path):
             for row in coverage(selected_data,str(m.get('variant_ids') or '')):
                 notes.append('Selected variant {variant_id}: {name}; {parameters} definition rows; {configs} configs (research only)'.format(**row))
                 if not row['parameters'] or not row['configs']: notes.append('WARNING: selected variant '+row['variant_id']+' has incomplete definition/config coverage')
+            if m.get('service_catalog_requested'):
+                docs={r['document_id'] for r in selected_data.get('document_catalog',[])}
+                apps=selected_data.get('document_applicability',[]); covered={r['document_id'] for r in apps}
+                for name,col,actual in [('document_count','document_count',len(docs)),('document_applicability_count','row_count',len(apps))]:
+                    rows=selected_data.get(name,[])
+                    if len(rows)==1:
+                        expected=int(rows[0][col]);notes.append('%s: %d exported / %d expected'%(name,actual,expected))
+                        if actual!=expected:errors.append(name+': export coverage differs from database count')
+                    else:notes.append('WARNING: '+name+' not available for independent coverage check')
+                if docs-covered:errors.append('%d catalog documents without exported applicability rows'%len(docs-covered))
+                if covered-docs:errors.append('%d applicability document IDs outside catalog'%len(covered-docs))
+                if 'profile_descriptions' in selected_data:
+                    descriptions={r['profile_id'] for r in selected_data['profile_descriptions'] if r.get('full_title') or r.get('engine_desc') or r.get('transmission_desc')}
+                    notes.append('%d profile IDs without exported descriptions'%len({r['profile_id'] for r in apps}-descriptions))
             return dict(kind='VIDA SQL research',verified=True,complete=not errors,notes=notes,errors=errors)
         rows=latest_rows(z);session=json.loads(read_member(z,'session.json',1024*1024));context=session.get('test_context',{});app=context.get('application','unknown');notes.append('Application: '+str(app));notes.append('Latest source files: %d'%len(rows));suffixes=set();driver=False;vida=False
         for source,row in sorted(rows.items()):

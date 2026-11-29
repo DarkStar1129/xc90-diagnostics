@@ -1,4 +1,4 @@
-"""Collector 0.5.3 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+"""Collector 0.5.5 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
 import os, re, sys, subprocess, threading, queue, datetime
 from pathlib import Path
 
@@ -7,11 +7,16 @@ ROOT=Path(__file__).resolve().parent
 SERVER=('Local SQL instance','text',r'.\VIDA')
 OUTPUT=('New output file (optional)','save','')
 TASKS={
+ 'Discover service dependencies':('document_extract.py',{'source':('Service ZIP','file','')},'Offline discovery of referenced graphics and documents. No SQL.'),
+ 'Extract referenced illustrations':('document_extract.py',{'server':SERVER,'source':('Verified service ZIP','file',''),'output':OUTPUT},'Explicitly retrieve discovered graphics only, maximum 12; no recursive extraction.'),
+ 'Verify completed worksheet':('guided_research.py',{'source':('Completed CSV','file','')},'Check worksheet format and reference values; not decoding validation.'),
+ 'Service title search':('guided_research.py',{'server':SERVER,'term':('Title keyword','text','blower'),'profile':('Exact profile ID (optional)','text',''),'output':OUTPUT},'Local SQLCMD title search; up to 500 matching document references, no contents.'),
+ 'Guided measurement worksheet':('guided_research.py',{'source':('SQL research ZIP','file',''),'module':('Module','choice:ECM,TCM,DEM,CCM,REM,BCM,SAS,PDM,IAM,ICM,DIM,UEM,SRS,PSM,DDM,AUD,MMM','CCM'),'workshop':('Historical workshop ID','text',''),'output':OUTPUT},'Offline research worksheet; existing VIDA read-only display only. No live approval.'),
  'Build unified session':('unified_session.py',{'source':('Original capture ZIP','file',''),'recordings':('Workbench JSONs (multiple)','multi',''),'output':OUTPUT},'Private bundle; explicitly associate recordings with capture. Not sanitized.'),
  'Check unified session':('unified_session.py',{'source':('Unified session ZIP','file','')},'Verify bundle hashes and review completeness.'),
  'Live capture':('collector.py',{'workbench':('Workbench folder (optional)','dir',''),'driver':('Driver log folder (optional)','dir',''),'interval':('Checkpoint seconds','text','30'),'minutes':('Maximum minutes','text','60'),'history':('Include recent history','bool',False)},'Graphical capture controls use the existing collector process. No vehicle commands.'),
- 'VIDA SQL research':('vida_research.py',{'server':SERVER,'backend':('Backend','choice:powershell,sqlcmd','powershell'),'ids':('Numeric variant IDs','text','2015,1323,416,1604,573,1267,1722'),'body':('Include 17 body candidates','bool',True),'service':('Include XC90 2007 service metadata','bool',True),'skip':('Exclude diagnostic history','bool',False),'bypass':('Allow reviewed bundled script (process only)','bool',False),'output':OUTPUT},'Disconnect vehicle; close VIDA and Workbench. SQL Server must remain running. Review vida_export.ps1 before allowing it.'),
- 'Service documents':('document_extract.py',{'server':SERVER,'vcc':('VCC references (comma separated)','text',''),'graphic':('Graphic IDs (comma separated)','text',''),'output':OUTPUT},'Explicit targets only; model/year filtering is not exact engine applicability. Private content.'),
+ 'VIDA SQL research':('vida_research.py',{'server':SERVER,'backend':('Backend','choice:sqlcmd,powershell','sqlcmd'),'ids':('Numeric variant IDs','text','2015,1323,416,1604,573,1267,1722'),'body':('Include 17 body candidates','bool',True),'service':('Include XC90 2007 service metadata','bool',True),'skip':('Exclude diagnostic history','bool',False),'bypass':('Allow reviewed bundled script (process only)','bool',False),'output':OUTPUT},'Disconnect vehicle; close VIDA and Workbench; leave SQL Server running. SQLCMD needs no script permission. PowerShell requires review and explicit process-only permission in this GUI.'),
+ 'Service documents':('document_extract.py',{'server':SERVER,'vcc':('VCC references (comma separated)','text',''),'graphic':('Graphic IDs (comma separated)','text',''),'profile':('Exact profile ID (optional)','text',''),'output':OUTPUT},'Explicit targets only; model/year filtering is not exact engine applicability. Private content.'),
  'Check capture / SQL archive':('archive_check.py',{'source':('Archive ZIP','file','')},'Verify archive integrity and report capture gaps.'),
  'Check service archive':('document_extract.py',{'source':('Service ZIP','file','')},'Verify targeted service document archive offline.'),
  'Trace index':('trace_index.py',{'source':('Mongoose TXT or ZIP','file',''),'compare':('Optional comparison file','file',''),'output':OUTPUT},'Build scoped replay fixture or compare trace counts.'),
@@ -64,6 +69,19 @@ def build_args(task,values,root=ROOT,exe=sys.executable):
         for p in multi('recordings',4):cmd+=['--recording',p]
         if not str(v['output']).strip():raise ValueError('New output file required')
     elif task=='Check unified session':cmd+=['--check',one('source',True)]
+    elif task=='Service title search':
+        from guided_research import search_sql
+        profile=str(v['profile']).strip();search_sql(str(v['term']),profile or None);cmd+=local()+['--search',str(v['term'])]
+        if profile:cmd+=['--profile-id',profile]
+        if not str(v['output']).strip():raise ValueError('New output file required')
+    elif task=='Guided measurement worksheet':
+        from guided_research import MODULES
+        if v['module'] not in MODULES or not re.fullmatch(r'\d{1,12}',str(v['workshop'])):raise ValueError('Explicit historical workshop ID required')
+        cmd+=['--archive',one('source',True),'--module',v['module'],'--workshop',str(v['workshop'])]
+        if not str(v['output']).strip():raise ValueError('New output file required')
+    elif task=='Discover service dependencies':cmd+=['--dependencies',one('source',True)]
+    elif task=='Extract referenced illustrations':cmd+=local()+['--graphics-from',one('source',True)]
+    elif task=='Verify completed worksheet':cmd+=['--verify-worksheet',one('source',True)]
     elif task=='Service documents':
         from document_extract import VCC,GRAPHIC
         cmd+=local();n=0
@@ -74,6 +92,9 @@ def build_args(task,values,root=ROOT,exe=sys.executable):
                 if not pattern.fullmatch(s):raise ValueError('Invalid '+k+' reference')
                 cmd+=['--'+k,s];n+=1
         if not 1<=n<=12:raise ValueError('Select 1–12 explicit references')
+        if str(v['profile']).strip():
+            if not re.fullmatch(r'[0-9a-fA-F]{16}',str(v['profile']).strip()):raise ValueError('Invalid exact profile ID')
+            cmd+=['--profile-id',str(v['profile']).strip()]
     elif task=='Check service archive':cmd+=['--check',one('source',True)]
     elif task=='Check capture / SQL archive':cmd+=[one('source',True)]
     elif task=='Trace index':
@@ -99,6 +120,12 @@ def build_args(task,values,root=ROOT,exe=sys.executable):
     return cmd
 
 
+def validate_sql_launch(values):
+    """GUI launch guard only; presets may still save PowerShell without consent."""
+    if values.get('backend', 'sqlcmd') == 'powershell' and not values.get('bypass', False):
+        raise ValueError('PowerShell requires explicit process-only permission in this GUI. Select SQLCMD (no PowerShell script), or review vida_export.ps1 and tick Allow reviewed bundled script (process only). No system policy change is needed.')
+
+
 def open_center(root):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox, simpledialog
@@ -107,7 +134,7 @@ def open_center(root):
     cfgpath=cs.path_for(ROOT)
     try:cfg=cs.load(cfgpath)
     except (ValueError,OSError):cfg={"presets":{},"history":[],"theme":"Light"}
-    root.title('XC90 Diagnostic Research Center 0.5.3');root.geometry('980x720');root.minsize(750,550)
+    root.title('XC90 Diagnostic Research Center 0.5.5');root.geometry('980x720');root.minsize(750,550)
     top=ttk.Frame(root,padding=12);top.pack(fill='both',expand=True)
     ttk.Label(top,text='XC90 Diagnostic Research Center',font=('TkDefaultFont',16,'bold')).pack(anchor='w')
     ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',foreground='#405b73').pack(anchor='w',pady=(0,8))
@@ -125,7 +152,9 @@ def open_center(root):
     def choose(k,kind):
         if kind=='multi':p=filedialog.askopenfilenames(parent=root);s='|'.join(p)
         elif kind=='dir':s=filedialog.askdirectory(parent=root)
-        elif kind=='save':s=filedialog.asksaveasfilename(parent=root)
+        elif kind=='save':
+            ext='.zip' if task.get() in ('VIDA SQL research','Service documents','Build unified session') else '.csv' if task.get() in ('Service title search','Guided measurement worksheet') else ''
+            s=filedialog.asksaveasfilename(parent=root,defaultextension=ext)
         else:s=filedialog.askopenfilename(parent=root)
         if s:vars[k].set(s)
     def render(*_):
@@ -194,9 +223,11 @@ def open_center(root):
     def run():
         if pending[0]:return
         try:
-            t=task.get();cmd=build_args(t,{k:v.get() for k,v in vars.items()})
-            if t in ('Live capture','VIDA SQL research','Service documents','Environment health') and os.name!='nt':raise ValueError('This operation requires the Windows diagnostic machine')
-            if t in ('VIDA SQL research','Service documents'):
+            t=task.get();values={k:v.get() for k,v in vars.items()}
+            if t=='VIDA SQL research':validate_sql_launch(values)
+            cmd=build_args(t,values)
+            if t in ('Live capture','VIDA SQL research','Service documents','Service title search','Extract referenced illustrations','Environment health') and os.name!='nt':raise ValueError('This operation requires the Windows diagnostic machine')
+            if t in ('VIDA SQL research','Service documents','Service title search','Extract referenced illustrations'):
                 if not messagebox.askyesno('Local SQL research','Vehicle disconnected, VIDA and Workbench closed? SQL output is private. Continue?',parent=root):return
             if '--allow-bundled-script' in cmd and not messagebox.askyesno('PowerShell permission','Have you reviewed vida_export.ps1? Allow process-only execution policy bypass?',parent=root):return
             if 'output' in vars and '--output' in cmd:Path(cmd[cmd.index('--output')+1]).parent.mkdir(parents=True,exist_ok=True)
@@ -215,7 +246,7 @@ def open_center(root):
             else:
                 remember(task.get(),value if kind=='done' else 2)
                 active[0]=None;pending[0]=False;selector.configure(state='readonly');button.configure(state='normal')
-                msg=('Process exit '+str(value)+': review output for partial exports / warnings' if kind=='done' else 'Launch failed: '+str(value));status.set(msg);append('\n'+msg+'\n')
+                msg=(('Completed (exit 0); review reported completeness' if value==0 else 'Partial or incomplete result (exit 2); review output' if value==2 else 'Task failed (exit %s); review output'%value) if kind=='done' else 'Launch failed: '+str(value));status.set(msg);append('\n'+msg+'\n')
         root.after(100,drain)
     def close():
         if pending[0]:messagebox.showinfo('Task running','Finish the current task first. Live capture: use Finish capture in its window.',parent=root);return

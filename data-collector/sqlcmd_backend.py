@@ -45,6 +45,23 @@ def run_query(exe,server,db,sql,columns):
         if output.stat().st_size>64*1024*1024: raise ValueError('SQLCMD output too large')
         return parse_rows(output.read_text(encoding='utf-16'),len(columns))
 
+PAGED={'document_catalog','document_profiles','document_applicability','profile_descriptions'}
+
+def paged_rows(runner,exe,server,db,sql,columns,page_size=2000):
+    m=re.fullmatch(r'SELECT DISTINCT TOP (\d+) (.+) ORDER BY (.+)',sql)
+    if not m:raise ValueError('Unexpected paged template')
+    cap,base,order=int(m[1]),'SELECT DISTINCT '+m[2],m[3]
+    total=0
+    while True:
+        query=('SELECT TOP %d * FROM (SELECT q.*,ROW_NUMBER() OVER (ORDER BY %s) AS xc90_page_row FROM (%s) q) n WHERE xc90_page_row>%d AND xc90_page_row<=%d ORDER BY xc90_page_row'%(page_size,order,base,total,total+page_size))
+        rows=runner(exe,server,db,query,columns+['xc90_page_row'])
+        rows.sort(key=lambda r:int(r[-1]))
+        for row in rows:
+            if len(row)!=len(columns)+1 or int(row[-1])!=total+1:raise ValueError('Noncontiguous page')
+            if total>=cap:raise ValueError('Paged export exceeded configured row cap; scope incomplete')
+            total+=1;yield row[:-1]
+        if len(rows)<page_size:break
+
 def export(directory,server,variant_ids='',skip_history=False,runner=run_query,service_catalog=False):
     if not re.fullmatch(r'(?:\.|localhost|\(local\))(?:\\[A-Za-z0-9_]+)?',server,re.I): raise ValueError('Local SQL instance required')
     if variant_ids and not re.fullmatch(r'\d{1,9}(?:,\d{1,9}){0,49}',variant_ids): raise ValueError('Invalid variant IDs')
@@ -66,10 +83,12 @@ def export(directory,server,variant_ids='',skip_history=False,runner=run_query,s
         if name in HISTORY and where is None: continue
         sql=q['sql'].replace('$selection',selection).replace('$where',where or '1=0')
         try:
-            rows=runner(exe,server,q['db'],sql,q['columns'])
+            rows=paged_rows(runner,exe,server,q['db'],sql,q['columns']) if name in PAGED else runner(exe,server,q['db'],sql,q['columns'])
+            count=0
             with (directory/(name+'.csv')).open('w',encoding='utf-8-sig',newline='') as f:
-                w=csv.writer(f);w.writerow(q['columns']);w.writerows(rows)
-            status.append((name,'ok',len(rows),''));print('%s : %d rows'%(name,len(rows)))
+                w=csv.writer(f);w.writerow(q['columns'])
+                for row in rows:w.writerow(row);count+=1
+            status.append((name,'ok',count,''));print('%s : %d rows'%(name,count))
         except (OSError,ValueError,subprocess.SubprocessError) as exc:
             path=directory/(name+'.csv')
             if path.exists(): path.unlink()

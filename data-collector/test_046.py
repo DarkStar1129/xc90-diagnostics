@@ -14,7 +14,7 @@ class Research046(unittest.TestCase):
                 self.assertIn(q['name'],DATASETS);self.assertIn(q['sql'],ps);self.assertTrue(q['sql'].startswith('SELECT '));self.assertNotIn('XmlContent',q['sql']);self.assertNotIn('imageData',q['sql'])
         for q in qs:
             if q['name'] in ('status_identifiers','fault_counters'):self.assertIn('$where',q['sql'])
-            if q['name'] in ('document_catalog','document_profiles'):self.assertIn("='XC90'",q['sql']);self.assertIn("='2007'",q['sql']);self.assertIn('TOP 5000',q['sql'])
+            if q['name'] in ('document_catalog','document_profiles'):self.assertIn("='XC90'",q['sql']);self.assertIn("='2007'",q['sql']);self.assertIn('TOP 20000',q['sql'])
     def test_service_opt_in_partial(self):
         def runner(exe,server,db,sql,cols):
             if cols==['Id']:return [['30']]

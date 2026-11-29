@@ -1,0 +1,1 @@
+417 unittest tests passed (414 inherited + 3 new). Linux Xvfb desktop smoke exercised all four tabs, field table 1041 groups, exact-profile table 2 rows, actual service dependencies. Actual SQLCMD archive verified/imported; two service docs imported in temporary SQLite. Python 3.8 AST checks. Physical Windows 7 not tested.
