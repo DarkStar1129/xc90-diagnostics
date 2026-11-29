@@ -20,7 +20,7 @@ class Collector041Tests(unittest.TestCase):
             return [['1']*len(columns)]
         with tempfile.TemporaryDirectory() as td,patch('sqlcmd_backend.shutil.which',return_value='sqlcmd.exe'):
             p=Path(td);s.export(p,r'.\VIDA','2015,1323',False,runner)
-            with (p/'status.csv').open(encoding='utf-8-sig') as f: self.assertEqual(len(list(csv.DictReader(f))),22)
+            with (p/'status.csv').open(encoding='utf-8-sig') as f: self.assertEqual(len(list(csv.DictReader(f))),24)
             m=package(p,p/'research.zip',r'.\VIDA','2015,1323',False,'sqlcmd')
             self.assertEqual(m['backend'],'sqlcmd');self.assertIn('ecu_info.csv',m['files']);self.assertIn('enum_values.csv',m['files'])
             with self.assertRaises(ValueError): s.export(p,'remote','2015',False,runner)

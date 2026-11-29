@@ -35,7 +35,7 @@ def parse_rows(text,n):
     return rows
 
 def run_query(exe,server,db,sql,columns):
-    if db not in ('master','CarCom','DiagSwdlSession','servicerep_en-US','imagerepository'): raise ValueError('Unexpected database')
+    if db not in ('master','CarCom','DiagSwdlSession','servicerep_en-US','imagerepository','basedata'): raise ValueError('Unexpected database')
     with tempfile.TemporaryDirectory(prefix='xc90-sqlcmd-') as td:
         p=Path(td); query=p/'query.sql'; output=p/'result.txt'
         query.write_text(wire_query(sql,columns),encoding='ascii')

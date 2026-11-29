@@ -118,14 +118,14 @@ def get_item(path,bundle,kind,reference):
     if not row:raise ValueError('Item not found')
     m=json.loads(row[0]);m['text']=row[1];return m,row[2]
 
-def open_library(root,path):
+def open_library(root,path,initial_query=""):
     import tkinter as tk
     from tkinter import ttk,messagebox,filedialog
     from .workspace_ui import table
     import base64
     win=tk.Toplevel(root);win.title('XC90 — private service library');win.geometry('1000x730');win.minsize(720,500)
     ttk.Label(win,text='Private local reference library — verify engine, transmission, market and chassis applicability in VIDA. Plain text is not a complete repair procedure.',wraplength=900).pack(anchor='w',padx=8,pady=6)
-    bar=ttk.Frame(win);bar.pack(fill='x',padx=8);q=tk.StringVar();ttk.Label(bar,text='Search title / text / VCC').pack(side='left');ttk.Entry(bar,textvariable=q,width=35).pack(side='left',padx=5);summary=tk.StringVar();ttk.Label(win,textvariable=summary).pack(anchor='w',padx=8)
+    bar=ttk.Frame(win);bar.pack(fill='x',padx=8);q=tk.StringVar(value=initial_query);ttk.Label(bar,text='Search title / text / VCC').pack(side='left');ttk.Entry(bar,textvariable=q,width=35).pack(side='left',padx=5);summary=tk.StringVar();ttk.Label(win,textvariable=summary).pack(anchor='w',padx=8)
     tree=table(win,('Reference','Title / type','Archive','Status'),(130,370,100,150)); detail=tk.Text(win,height=18,wrap='word');detail.pack(fill='both',expand=True,padx=8,pady=5);detail.configure(state='disabled');rows=[]
     def refresh(*_):
         try: rows[:]=search(path,q.get())

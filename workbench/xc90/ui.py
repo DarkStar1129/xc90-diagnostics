@@ -2,6 +2,7 @@
 import queue
 import time
 import json
+import sqlite3
 import struct
 import threading
 from collections import defaultdict, deque
@@ -204,6 +205,7 @@ class Application:
         self.recording_summary = tk.StringVar(value="Duration: until stopped | conditions: Unknown | Export JSON after recording")
         self.banner = tk.StringVar(value="SIMULATOR SELECTED — fictional data; no vehicle connection")
         self.build()
+        self.restore_theme()
         self.refresh()
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.root.after(100, self.pump)
@@ -218,7 +220,10 @@ class Application:
         style.configure("Treeview.Heading", font=("Segoe UI", 10, "bold"))
         body = ttk.Frame(self.root, padding=10)
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text="XC90  /  WORKBENCH", font=("Segoe UI", 20, "bold")).pack(anchor="w")
+        header = ttk.Frame(body); header.pack(fill="x")
+        ttk.Label(header, text="XC90  /  WORKBENCH", font=("Segoe UI", 20, "bold")).pack(side="left")
+        self.hub_button = ttk.Button(header,text="Integrated workspace",command=self.hub_open); self.hub_button.pack(side="right")
+        self.theme_button = ttk.Button(header,text="Light / Dark",command=self.toggle_theme);self.theme_button.pack(side="right",padx=6)
         ttk.Label(body, text="2007 · 3.2 AWD     |     29-bit CAN / 500 kbit/s | Prototype " + VERSION).pack(anchor="w")
         self.banner_label = tk.Label(body, textvariable=self.banner, anchor="w", padx=10, pady=8,
                                      bg="#fff0c2", fg="#664600", font=("Segoe UI", 11, "bold"))
@@ -555,6 +560,7 @@ class Application:
         enable(self.service_library_button, idle and not self.connected)
         enable(self.maintenance_button, idle and not self.connected)
         enable(self.reliability_button, idle and not self.connected)
+        enable(self.hub_button, idle and not self.connected)
         enable(self.tcm_evidence_button, idle)
         enable(self.saved_graph_button, idle)
         enable(self.setup_button, idle)
@@ -1217,6 +1223,25 @@ class Application:
         from .event_ui import open_events
         from .knowledge import default_path
         open_events(self.root,default_path())
+
+    def restore_theme(self):
+        from .integrated import preference, apply_theme
+        from .knowledge import default_path
+        try: apply_theme(self.root,preference(default_path()))
+        except (OSError,ValueError,sqlite3.Error): pass
+
+    def toggle_theme(self):
+        from .integrated import preference, apply_theme
+        from .knowledge import default_path
+        try:
+            path=default_path();theme='Dark' if preference(path)=='Light' else 'Light';preference(path,theme);apply_theme(self.root,theme)
+        except (OSError,ValueError,sqlite3.Error) as exc:messagebox.showerror('Theme',str(exc))
+
+    def hub_open(self):
+        if self.busy or self.connected or self.closing:return
+        from .integrated import open_hub
+        from .knowledge import default_path
+        open_hub(self,default_path())
 
     def reliability_open(self):
         if self.busy or self.connected: return

@@ -1,0 +1,4 @@
+Collector 0.5.1 validation
+Linux unittest discovery: 49 passed (44 inherited, 5 new).
+New tests: startup input ordering, command validation, preset persistence and permission exclusion, archive browser, malformed archive refusal.
+Tk/Xvfb smoke: graphical research center opened; synthetic child with real Collector class executed baseline, checkpoint and q/final; generated archive passed offline integrity checker. No physical vehicle or SQL Server accessed. Physical Windows 7 and delayed screenshot not tested. SQL query definitions unchanged.

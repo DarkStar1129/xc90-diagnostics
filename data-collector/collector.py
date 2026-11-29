@@ -1,4 +1,4 @@
-"""XC90 Diagnostic Data Collector 0.5.0. Python 3.8+; standard library only."""
+"""XC90 Diagnostic Data Collector 0.5.3. Python 3.8+; standard library only."""
 import argparse
 import datetime as dt
 import hashlib
@@ -16,7 +16,7 @@ import threading
 import time
 import zipfile
 
-VERSION = '0.5.0'
+VERSION = '0.5.3'
 MB = 1024 * 1024
 MAX_FILE = 32 * MB
 MAX_TOTAL = 192 * MB
@@ -360,6 +360,7 @@ def main():
     parser.add_argument('--minutes', type=int, default=60, help='Automatic stop after N minutes (1-180)')
     parser.add_argument('--include-history', action='store_true', help='Include recently modified existing logs instead of only new/changed files')
     parser.add_argument('--age-hours', type=int, default=24, help='Initial history window (0-168 hours)')
+    parser.add_argument('--gui-events', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not 10 <= args.interval <= 600 or not 1 <= args.minutes <= 180 or not 0 <= args.age_hours <= 168:
         parser.error('interval 10-600, minutes 1-180, age-hours 0-168 required')
@@ -417,6 +418,8 @@ def main():
     print('\nStart diagnostic software AFTER the baseline checkpoint. Existing unchanged files are skipped unless --include-history.\nCommands: m <label> = checkpoint; s <label> = screenshot; c <off|idle|unknown> <notes> = change state; p <module>|<name>|<value>|<unit> = parameter observation; q = stop; h = help.\nAutomatic capture every {} seconds; stop after {} minutes.\n'.format(args.interval, args.minutes))
     try:
         collector.capture('baseline')
+        if args.gui_events:
+            print('XC90_GUI_BASELINE '+json.dumps(str(archive)),flush=True)
         threading.Thread(target=reader, daemon=True).start()
         start = time.monotonic()
         next_poll = start + args.interval
@@ -464,6 +467,8 @@ def main():
                 print('m <label>; s <label>; c off|idle|unknown <notes>; p MODULE|name|value|unit; q. Save manual files to {}'.format(intake))
             else:
                 print('Unknown command. Use h for help.')
+            if args.gui_events and command is not None:
+                print('XC90_GUI_READY',flush=True)
     except KeyboardInterrupt:
         print('\nStopping...')
     finally:

@@ -12,7 +12,7 @@ GRAPHIC=re.compile(r'0900c8af[0-9a-f]{8}',re.I)
 LOCAL=re.compile(r'(?:\.|localhost|\(local\))(?:\\[A-Za-z0-9_]+)?',re.I)
 DIGITS='(SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)'
 NUMBERS='(SELECT a.n+10*b.n+100*c.n AS n FROM '+DIGITS+' a CROSS JOIN '+DIGITS+' b CROSS JOIN '+DIGITS+' c)'
-PROFILE="EXISTS (SELECT 1 FROM DocumentProfile dp JOIN VehicleModel m ON m.Id=dp.fkVehicleModel JOIN ModelYear y ON y.Id=dp.fkModelYear WHERE dp.fkDocument=d.Id AND UPPER(LTRIM(RTRIM(m.Name)))='XC90' AND LTRIM(RTRIM(CONVERT(nvarchar(40),y.Name)))='2007')"
+PROFILE="EXISTS (SELECT 1 FROM DocumentProfile dp JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE dp.fkDocument=d.Id AND UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007')"
 
 def fetch_blob(query,table,field,where,length):
     if not 0<length<=MAX_ITEM: raise ValueError('Binary size outside supported range')
@@ -59,7 +59,7 @@ def collect(server,refs,graphics,output,runner=run_query,exe=None):
             except (OSError,ValueError,TypeError,IndexError,RuntimeError, subprocess.SubprocessError) as exc:
                 entry['error']=str(exc)[:1000]
             items.append(entry); print('%s %s: %s'%(kind,ref,entry['status']))
-    manifest={'format':FORMAT,'collector_version':'0.5.0','created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'items':items}
+    manifest={'format':FORMAT,'collector_version':'0.5.3','created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'items':items}
     with zipfile.ZipFile(output,'x',zipfile.ZIP_DEFLATED) as z:
         z.writestr('manifest.json',json.dumps(manifest,ensure_ascii=True,indent=2))
         for name,blob in files.items():z.writestr(name,blob)

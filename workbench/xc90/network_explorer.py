@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import closing
 from .knowledge import connect,seed
 # Conceptual display groups. Unknown/mixed wiring kept separate; not a factory diagram.
-MODULES=(('ECM','Engine control','Powertrain','10'),('TCM','Transmission','Powertrain','18'),('BCM','Brake control','Powertrain','01'),('DEM','AWD / Haldex','Powertrain','1A'),('SAS','Steering angle','Powertrain','32'),('CEM','Central electronics','Gateway','40 50'),('CCM','Climate control','Body / cabin','29'),('REM','Rear electronics','Body / cabin','46'),('UEM','Upper electronics','Body / cabin','47'),('DIM','Instrument cluster','Body / cabin','51'),('PDM','Passenger door','Body / cabin','45'),('DDM','Driver door','Body / cabin',''),('PSM','Power seat','Body / cabin','2E'),('SRS','Restraints','Other / unverified grouping','58'),('IAM','Integrated audio','Other / unverified grouping','75'),('AUD','Audio','Other / unverified grouping',''))
+MODULES=(('ECM','Engine control','Powertrain','10'),('TCM','Transmission','Powertrain','18'),('BCM','Brake control','Powertrain','01'),('DEM','AWD / Haldex','Powertrain','1A'),('SAS','Steering angle','Powertrain','32'),('CEM','Central electronics','Gateway','40 50'),('CCM','Climate control','Body / cabin','29'),('REM','Rear electronics','Body / cabin','46'),('UEM','Upper electronics','Body / cabin','47'),('DIM','Instrument cluster','Body / cabin','51'),('PDM','Passenger door','Body / cabin','45'),('DDM','Driver door','Body / cabin',''),('PSM','Power seat','Body / cabin','2E'),('SRS','Restraints','Other / unverified grouping','58'),('IAM','Integrated audio','Other / unverified grouping','75'),('AUD','Audio','Other / unverified grouping',''),('ICM','Infotainment control','Other / unverified grouping','54'),('MMM','Multimedia','Other / unverified grouping','66'))
 
 def snapshots(path):
     with closing(connect(path)) as db:
@@ -65,6 +65,20 @@ def open_network(parent,path):
     def investigate():
         from .investigation import open_investigation
         open_investigation(win,path,chosen[0])
-    ttk.Button(win,text='Investigate selected module in SQL history (separate evidence)',command=investigate).pack(anchor='w',padx=10,pady=6)
+    def measurements():
+        from .workspace_ui import open_workspace
+        open_workspace(win,path,chosen[0])
+    def sql_identity():
+        from .sql_intelligence import open_intelligence
+        open_intelligence(win,path,chosen[0])
+    def documents(private=False):
+        from .integrated import TOPICS
+        from .service_catalog import open_catalog
+        from .service_library import open_library
+        (open_library if private else open_catalog)(win,path,TOPICS[chosen[0]])
+    bar=ttk.Frame(win);bar.pack(fill='x',padx=10,pady=6)
+    for label,fn in [('SQL identities',sql_identity),('SQL fault history',investigate),('Module measurements',measurements),('Search service catalog',documents),('Search private library',lambda:documents(True))]:
+        ttk.Button(bar,text=label,command=fn).pack(side='left',padx=3)
+    ttk.Label(win,text='Measurements use module association; service searches are editable topic hints, not verified applicability.').pack(anchor='w',padx=10)
     combo.bind('<<ComboboxSelected>>',draw);canvas.bind('<Configure>',draw);draw()
     return win

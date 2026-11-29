@@ -1,3 +1,7 @@
+XC90 Workbench 0.1.41
+Read RELEASE_039.md. Launch_Workbench.bat; stay disconnected.
+Header > Integrated workspace.
+
 XC90 Workbench 0.1.38
 Read RELEASE_038.md. Launch_Workbench.bat; stay disconnected.
 Session Review > Diagnostic reliability / analytics.

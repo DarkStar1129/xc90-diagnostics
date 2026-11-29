@@ -23,6 +23,6 @@ class Center050(unittest.TestCase):
             with self.assertRaises(ValueError):build_args('Live capture',v)
     def test_all_modes(self):
         with tempfile.TemporaryDirectory() as d:
-            p=Path(d)/'test.zip';p.touch();v={'source':str(p),'archives':str(p),'vcc':'VCC-123-1'}
+            p=Path(d)/'test.zip';p.touch();v={'source':str(p),'archives':str(p),'vcc':'VCC-123-1','output':str(Path(d)/'new.zip')}
             for mode in TASKS:
                 cmd=build_args(mode,v);self.assertTrue(Path(cmd[2]).is_file());self.assertEqual(cmd[1],'-u')

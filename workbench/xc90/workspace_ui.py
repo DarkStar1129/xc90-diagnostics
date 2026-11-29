@@ -15,11 +15,14 @@ def table(parent, columns, widths):
     tree.configure(yscrollcommand=v.set,xscrollcommand=h.set);tree.grid(row=0,column=0,sticky='nsew');v.grid(row=0,column=1,sticky='ns');h.grid(row=1,column=0,sticky='ew');frame.rowconfigure(0,weight=1);frame.columnconfigure(0,weight=1)
     return tree
 
-def open_workspace(root,path):
+def open_workspace(root,path,module=None):
     try: rows=w.catalog(path)
     except (OSError,ValueError,sqlite3.Error) as exc: messagebox.showerror('Research workspace',str(exc));return
+    if module is not None:
+        from .integrated import module_matches
+        rows=module_matches(rows,module)
     win=tk.Toplevel(root);win.title('XC90 | Offline diagnostic workspace');win.geometry('1000x650');win.minsize(760,480)
-    ttk.Label(win,text='DIAGNOSTIC RESEARCH  /  OFFLINE ONLY',font=('Segoe UI',13,'bold')).pack(anchor='w',padx=12,pady=(12,2))
+    ttk.Label(win,text='DIAGNOSTIC RESEARCH  /  OFFLINE ONLY'+(' / '+module if module else ''),font=('Segoe UI',13,'bold')).pack(anchor='w',padx=12,pady=(12,2))
     ttk.Label(win,text='Database matches are provisional; favorites never enable live reads. Recorded values are historical.').pack(anchor='w',padx=12,pady=(0,8))
     tabs=ttk.Notebook(win);tabs.pack(fill='both',expand=True,padx=12,pady=(0,12))
     lib=ttk.Frame(tabs,padding=8);dash=ttk.Frame(tabs,padding=8);tabs.add(lib,text='Measurement library');tabs.add(dash,text='Recorded comparison')

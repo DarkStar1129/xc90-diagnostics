@@ -1,3 +1,6 @@
+XC90 Diagnostic Data Collector 0.5.3 — Integrated capture management
+Read RELEASE_051.md. Start START_RESEARCH_CENTER.bat. All previous batch tools remain available.
+
 XC90 Diagnostic Data Collector 0.5.0 — Graphical research center
 Read RELEASE_050.md. Start START_RESEARCH_CENTER.bat. Existing batch tools remain available.
 
@@ -152,3 +155,6 @@ Windows 7 execution of this release and screenshot still need validation.
 Separate START_VIDA_RESEARCH.bat launcher for local read-only SQL exports.
 See VIDA_DATABASE_RESEARCH.md for the first-run steps and troubleshooting.
 No car or adapter needed. Existing live capture behavior retained.
+
+
+Latest release: 0.5.3. See RELEASE_053.md for new workflows and limitations.

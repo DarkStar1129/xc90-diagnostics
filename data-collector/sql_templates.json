@@ -249,9 +249,11 @@
       "fault_id",
       "readout_id",
       "identifier",
-      "value"
+      "value",
+      "name",
+      "description"
     ],
-    "sql": "SELECT d.Id AS fault_id,r.Id AS readout_id,s.statusidentifierid AS identifier,s.statusidentifiervalue AS value FROM StatusIdentifier s JOIN Dtc d ON d.Id=s.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
+    "sql": "SELECT d.Id AS fault_id,r.Id AS readout_id,s.statusidentifierid AS identifier,s.statusidentifiervalue AS value,s.statusidentifiername AS name,s.statusidentifiertext AS description FROM StatusIdentifier s JOIN Dtc d ON d.Id=s.fkDtc JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
     "history": true
   },
   {
@@ -261,9 +263,10 @@
       "fault_id",
       "readout_id",
       "counter_name",
-      "value"
+      "value",
+      "text_id"
     ],
-    "sql": "SELECT d.Id AS fault_id,r.Id AS readout_id,c.countername AS counter_name,c.countervalue AS value FROM FaultCounter c JOIN Dtc d ON d.Id=c.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
+    "sql": "SELECT d.Id AS fault_id,r.Id AS readout_id,c.countername AS counter_name,c.countervalue AS value,c.countertextid AS text_id FROM FaultCounter c JOIN Dtc d ON d.Id=c.fkDtc JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
     "history": true
   },
   {
@@ -301,22 +304,22 @@
   },
   {
     "name": "vehicle_models",
-    "db": "servicerep_en-US",
+    "db": "basedata",
     "columns": [
       "model_id",
       "name"
     ],
-    "sql": "SELECT Id AS model_id,Name AS name FROM VehicleModel",
+    "sql": "SELECT Id AS model_id,Description AS name FROM VehicleModel",
     "service": true
   },
   {
     "name": "model_years",
-    "db": "servicerep_en-US",
+    "db": "basedata",
     "columns": [
       "year_id",
       "name"
     ],
-    "sql": "SELECT Id AS year_id,Name AS name FROM ModelYear",
+    "sql": "SELECT Id AS year_id,Description AS name FROM ModelYear",
     "service": true
   },
   {
@@ -328,7 +331,7 @@
       "title",
       "path"
     ],
-    "sql": "SELECT DISTINCT TOP 5000 d.Id AS document_id,d.vccNumber AS vcc_number,d.title AS title,d.path AS path FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN VehicleModel m ON m.Id=dp.fkVehicleModel JOIN ModelYear y ON y.Id=dp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Name)))='XC90' AND LTRIM(RTRIM(CONVERT(nvarchar(40),y.Name)))='2007' ORDER BY document_id",
+    "sql": "SELECT DISTINCT TOP 5000 d.Id AS document_id,d.vccNumber AS vcc_number,d.title AS title,d.path AS path FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id",
     "service": true
   },
   {
@@ -339,7 +342,7 @@
       "model_id",
       "year_id"
     ],
-    "sql": "SELECT DISTINCT TOP 5000 d.Id AS document_id,m.Id AS model_id,y.Id AS year_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN VehicleModel m ON m.Id=dp.fkVehicleModel JOIN ModelYear y ON y.Id=dp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Name)))='XC90' AND LTRIM(RTRIM(CONVERT(nvarchar(40),y.Name)))='2007' ORDER BY document_id,model_id,year_id",
+    "sql": "SELECT DISTINCT TOP 5000 d.Id AS document_id,m.Id AS model_id,y.Id AS year_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id,model_id,year_id",
     "service": true
   },
   {
@@ -348,7 +351,75 @@
     "columns": [
       "document_count"
     ],
-    "sql": "SELECT COUNT(DISTINCT d.Id) AS document_count FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN VehicleModel m ON m.Id=dp.fkVehicleModel JOIN ModelYear y ON y.Id=dp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Name)))='XC90' AND LTRIM(RTRIM(CONVERT(nvarchar(40),y.Name)))='2007'",
+    "sql": "SELECT COUNT(DISTINCT d.Id) AS document_count FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007'",
     "service": true
+  },
+  {
+    "name": "block_type_coverage",
+    "db": "CarCom",
+    "columns": [
+      "variant_id",
+      "parent_type",
+      "child_type",
+      "rows_found"
+    ],
+    "sql": "SELECT v.id AS variant_id,bpt.identifier AS parent_type,b.fkT142_BlockType AS child_type,COUNT_BIG(*) AS rows_found FROM T100_EcuVariant v JOIN T144_BlockChild bc ON bc.fkT100_EcuVariant=v.id JOIN T141_Block b ON b.id=bc.fkT141_Block_Child JOIN T141_Block bp ON bp.id=bc.fkT141_Block_Parent JOIN T142_BlockType bpt ON bpt.id=bp.fkT142_BlockType WHERE ($selection) GROUP BY v.id,bpt.identifier,b.fkT142_BlockType"
+  },
+  {
+    "name": "alternate_layouts",
+    "db": "CarCom",
+    "columns": [
+      "variant_id",
+      "block_id",
+      "parent_block_id",
+      "parenttype",
+      "child_type",
+      "bit_offset",
+      "bits",
+      "datatype",
+      "name",
+      "sort_order",
+      "excluded",
+      "composite"
+    ],
+    "sql": "SELECT TOP 20000 v.id AS variant_id,b.id AS block_id,bp.id AS parent_block_id,bpt.identifier AS parenttype,b.fkT142_BlockType AS child_type,b.offset AS bit_offset,b.length AS bits,dt.name AS datatype,dbo.GetTextFromLang(b.fkT190_Text,'en-US') AS name,bc.SortOrder AS sort_order,b.exclude AS excluded,b.composite AS composite FROM T100_EcuVariant v JOIN T144_BlockChild bc ON bc.fkT100_EcuVariant=v.id JOIN T141_Block b ON b.id=bc.fkT141_Block_Child JOIN T141_Block bp ON bp.id=bc.fkT141_Block_Parent JOIN T142_BlockType bpt ON bpt.id=bp.fkT142_BlockType LEFT JOIN T143_BlockDataType dt ON dt.id=b.fkT143_BlockDataType WHERE ($selection) AND UPPER(bpt.identifier) IN ('REOFF','BLOFF','RTOFF','COMP','DTC') ORDER BY v.id,bp.id,b.id,bc.SortOrder"
+  },
+  {
+    "name": "profile_join_check",
+    "db": "servicerep_en-US",
+    "service": true,
+    "columns": [
+      "linked_rows",
+      "matched_rows"
+    ],
+    "sql": "SELECT COUNT_BIG(*) AS linked_rows,COUNT_BIG(vp.Id) AS matched_rows FROM DocumentProfile dp LEFT JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT"
+  },
+  {
+    "name": "basedata_profile_schema",
+    "db": "basedata",
+    "service": true,
+    "columns": [
+      "TABLE_NAME",
+      "COLUMN_NAME",
+      "DATA_TYPE"
+    ],
+    "sql": "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME IN ('VehicleProfile','VehicleProfileDescriptions','VehicleModel','ModelYear')"
+  },
+  {
+    "name": "document_applicability",
+    "db": "servicerep_en-US",
+    "service": true,
+    "columns": [
+      "document_id",
+      "profile_id",
+      "model_id",
+      "year_id",
+      "engine_id",
+      "transmission_id",
+      "chassis_from",
+      "chassis_to",
+      "market_id"
+    ],
+    "sql": "SELECT DISTINCT TOP 5000 d.Id AS document_id,vp.Id AS profile_id,m.Id AS model_id,y.Id AS year_id,vp.fkEngine AS engine_id,vp.fkTransmission AS transmission_id,vp.ChassisNoFrom AS chassis_from,vp.ChassisNoTo AS chassis_to,vp.fkPartnerGroup AS market_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN basedata.dbo.VehicleProfile vp ON vp.Id COLLATE DATABASE_DEFAULT=dp.profileId COLLATE DATABASE_DEFAULT JOIN basedata.dbo.VehicleModel m ON m.Id=vp.fkVehicleModel JOIN basedata.dbo.ModelYear y ON y.Id=vp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Description)))='XC90' AND LTRIM(RTRIM(y.Description))='2007' ORDER BY document_id,profile_id"
   }
 ]

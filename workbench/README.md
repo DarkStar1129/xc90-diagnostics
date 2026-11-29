@@ -1,3 +1,7 @@
+# XC90 Workbench 0.1.41 — Integrated diagnostic workspace
+
+See RELEASE_039.md. Launch Workbench and choose Integrated workspace in the header.
+
 # XC90 Workbench 0.1.38 — Diagnostic reliability and analytics
 
 See RELEASE_038.md for the new offline workspace and testing instructions.
@@ -258,3 +262,6 @@ Offline commands (from the extracted folder):
 standard default path. No vehicle, DLL, or network access by the library.
 No new live reads, replay, automatic GUI text extraction or decoder changes.
 See NEXT_TEST_SESSION.md for the next cold and idle test sequence.
+
+
+Latest release: 0.1.41. See RELEASE_041.md for new workflows and limitations.

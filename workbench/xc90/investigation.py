@@ -47,7 +47,7 @@ def records(data):
         out.append(dict(fault=f,readout=r,code=f['ecu']+'-'+f['hex_value'],frames=selected,
                         flags=[] if ambiguous else flags[k],details=[] if ambiguous else details[k],
                         status_identifiers=[] if ambiguous else si[k],fault_counters=[] if ambiguous else fc[k],
-                        ambiguous=ambiguous,frame_conflict=conflict))
+                        ambiguous=ambiguous,frame_conflict=conflict,followup_warnings=data.get('followup_warnings',[])))
     return out
 
 
@@ -60,7 +60,10 @@ def history(rows,record):
 def load_imports(path):
     with closing(connect(path)) as db:
         db.execute(SCHEMA);db.execute(NOTES);db.commit()
-        return [(d,json.loads(m),json.loads(v)) for d,m,v in db.execute('SELECT digest,manifest,datasets FROM vida_db_imports ORDER BY rowid DESC')]
+        from .sql_intelligence import attach
+        rows=[(d,json.loads(m),attach(db,d,json.loads(v))) for d,m,v in db.execute('SELECT digest,manifest,datasets FROM vida_db_imports ORDER BY rowid DESC').fetchall()]
+        db.commit()
+        return rows
 
 
 def note(path,digest,record,value=None):
@@ -91,6 +94,7 @@ def frame_warning(frame):
 def report(digest,manifest,rows,record,user_note=''):
     f=record['fault'];r=record['readout'];lines=['XC90 WORKBENCH — HISTORICAL FAULT INVESTIGATION','Import SHA-256: '+digest,'Archive created: '+str(manifest.get('created_utc','unknown')),'Vehicle association not verified. No current health or repair verdict inferred.','',record['code']+' — '+f['description'],'Readout '+f['readout_id']+' | fault '+f['fault_id']+' | workshop '+r.get('workshop_id','unknown'),'Captured: '+r.get('captured_at','unknown'),'VIDA status: '+(f['status'] or 'Not reported'),'Raw permanent_status: '+(f['permanent_status'] or 'Not reported'),'Stored mileage field: '+(f['mileage_km'] or 'Not reported')+' km (raw, may be invalid)']
     if record['ambiguous']: lines.append('AMBIGUOUS RECORD LINKAGE — related rows withheld.')
+    for warning in record.get('followup_warnings',[]): lines.append('FOLLOW-UP REVIEW: '+warning)
     if record['frame_conflict']: lines.append('FREEZE FRAME CONFLICT — linked and legacy datasets disagree; values withheld.')
     for title,part in [('Raw status metadata',record['details']),('Raw flags',record['flags']),('Raw status identifiers (mapping not verified)',record.get('status_identifiers',[])),('Raw fault counters (mapping not verified)',record.get('fault_counters',[]))]:
         lines+=['',title]

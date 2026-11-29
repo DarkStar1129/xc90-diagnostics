@@ -1,3 +1,6 @@
+## 0.1.39
+Integrated workspace, repair dashboard, module measurement filters, service search hints, light/dark preference, descriptive profile export and offline classic CAN inventory. No live changes.
+
 ## 0.1.38
 Offline timeline/gauges, repair-linked recordings, structured parts, tracked backups and isolated fake-driver replay. No live changes.
 

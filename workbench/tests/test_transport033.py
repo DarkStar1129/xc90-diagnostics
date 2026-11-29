@@ -33,7 +33,7 @@ class ReplayTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             rows=snapshots(Path(d)/'research.sqlite3');self.assertEqual(len(rows),4)
             for data in rows:
-                modules={r['module']:r for r in module_rows(data)};self.assertEqual(len(modules),16);self.assertNotIn('online',str(modules['ECM']['state']).lower())
+                modules={r['module']:r for r in module_rows(data)};self.assertEqual(len(modules),18);self.assertNotIn('online',str(modules['ECM']['state']).lower())
                 if data.get('partial'):self.assertNotIn('No faults',detail(modules['AUD']))
             off=next(r for r in rows if 'Nov 28 off' in r['source']);m={x['module']:x for x in module_rows(off)};self.assertEqual(m['CCM']['state'],'Parameter replies observed');self.assertEqual(m['AUD']['state'],'Not established')
     def test_body_candidate_metadata_only(self):

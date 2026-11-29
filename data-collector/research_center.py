@@ -1,4 +1,4 @@
-"""Collector 0.5.0 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+"""Collector 0.5.3 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
 import os, re, sys, subprocess, threading, queue, datetime
 from pathlib import Path
 
@@ -7,8 +7,10 @@ ROOT=Path(__file__).resolve().parent
 SERVER=('Local SQL instance','text',r'.\VIDA')
 OUTPUT=('New output file (optional)','save','')
 TASKS={
- 'Live capture':('collector.py',{'workbench':('Workbench folder (optional)','dir',''),'driver':('Driver log folder (optional)','dir',''),'interval':('Checkpoint seconds','text','30'),'minutes':('Maximum minutes','text','60'),'history':('Include recent history','bool',False)},'Opens the original interactive Windows console. Enter q there to finalize. No vehicle commands.'),
- 'VIDA SQL research':('vida_research.py',{'server':SERVER,'backend':('Backend','choice:powershell,sqlcmd','powershell'),'ids':('Numeric variant IDs','text','2015,1323,416,1604,573'),'body':('Include 17 body candidates','bool',True),'service':('Include XC90 2007 service metadata','bool',True),'skip':('Exclude diagnostic history','bool',False),'bypass':('Allow reviewed bundled script (process only)','bool',False),'output':OUTPUT},'Disconnect vehicle; close VIDA and Workbench. SQL Server must remain running. Review vida_export.ps1 before allowing it.'),
+ 'Build unified session':('unified_session.py',{'source':('Original capture ZIP','file',''),'recordings':('Workbench JSONs (multiple)','multi',''),'output':OUTPUT},'Private bundle; explicitly associate recordings with capture. Not sanitized.'),
+ 'Check unified session':('unified_session.py',{'source':('Unified session ZIP','file','')},'Verify bundle hashes and review completeness.'),
+ 'Live capture':('collector.py',{'workbench':('Workbench folder (optional)','dir',''),'driver':('Driver log folder (optional)','dir',''),'interval':('Checkpoint seconds','text','30'),'minutes':('Maximum minutes','text','60'),'history':('Include recent history','bool',False)},'Graphical capture controls use the existing collector process. No vehicle commands.'),
+ 'VIDA SQL research':('vida_research.py',{'server':SERVER,'backend':('Backend','choice:powershell,sqlcmd','powershell'),'ids':('Numeric variant IDs','text','2015,1323,416,1604,573,1267,1722'),'body':('Include 17 body candidates','bool',True),'service':('Include XC90 2007 service metadata','bool',True),'skip':('Exclude diagnostic history','bool',False),'bypass':('Allow reviewed bundled script (process only)','bool',False),'output':OUTPUT},'Disconnect vehicle; close VIDA and Workbench. SQL Server must remain running. Review vida_export.ps1 before allowing it.'),
  'Service documents':('document_extract.py',{'server':SERVER,'vcc':('VCC references (comma separated)','text',''),'graphic':('Graphic IDs (comma separated)','text',''),'output':OUTPUT},'Explicit targets only; model/year filtering is not exact engine applicability. Private content.'),
  'Check capture / SQL archive':('archive_check.py',{'source':('Archive ZIP','file','')},'Verify archive integrity and report capture gaps.'),
  'Check service archive':('document_extract.py',{'source':('Service ZIP','file','')},'Verify targeted service document archive offline.'),
@@ -57,6 +59,11 @@ def build_args(task,values,root=ROOT,exe=sys.executable):
         for k,flag in [('body','--body-candidates'),('service','--service-catalog'),('skip','--skip-history')]:
             if v[k]:cmd.append(flag)
         if backend=='powershell' and v['bypass']:cmd.append('--allow-bundled-script')
+    elif task=='Build unified session':
+        cmd+=[one('source',True)]
+        for p in multi('recordings',4):cmd+=['--recording',p]
+        if not str(v['output']).strip():raise ValueError('New output file required')
+    elif task=='Check unified session':cmd+=['--check',one('source',True)]
     elif task=='Service documents':
         from document_extract import VCC,GRAPHIC
         cmd+=local();n=0
@@ -94,8 +101,13 @@ def build_args(task,values,root=ROOT,exe=sys.executable):
 
 def open_center(root):
     import tkinter as tk
-    from tkinter import ttk, filedialog, messagebox
-    root.title('XC90 Diagnostic Research Center 0.5.0');root.geometry('980x720');root.minsize(750,550)
+    from tkinter import ttk, filedialog, messagebox, simpledialog
+    import center_state as cs
+    from capture_gui import open_capture,list_archives,verify_archive
+    cfgpath=cs.path_for(ROOT)
+    try:cfg=cs.load(cfgpath)
+    except (ValueError,OSError):cfg={"presets":{},"history":[],"theme":"Light"}
+    root.title('XC90 Diagnostic Research Center 0.5.3');root.geometry('980x720');root.minsize(750,550)
     top=ttk.Frame(root,padding=12);top.pack(fill='both',expand=True)
     ttk.Label(top,text='XC90 Diagnostic Research Center',font=('TkDefaultFont',16,'bold')).pack(anchor='w')
     ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',foreground='#405b73').pack(anchor='w',pady=(0,8))
@@ -140,6 +152,45 @@ def open_center(root):
                 events.put(('text',decoder.decode(data)))
             events.put(('text',decoder.decode(b'',final=True)));p.stdout.close();events.put(('done',p.wait()))
         except Exception as e:events.put(('error',str(e)))
+    def remember(t,code):
+        try:cs.save(cfgpath,cs.record(cfg,t,code))
+        except (OSError,ValueError) as e:append('Could not save task history: '+str(e)+'\n')
+    def capture_finished(code):
+        events.put(('done',code))
+    def save_preset():
+        if pending[0] or task.get()!='VIDA SQL research':return
+        name=simpledialog.askstring('Save SQL preset','Preset name (bypass and output path excluded):',parent=root)
+        if name is None:return
+        try:
+            values={k:v.get() for k,v in vars.items()};build_args(task.get(),dict(values,output='',bypass=False));cs.save(cfgpath,cs.preset(cfg,name,values))
+        except (ValueError,OSError) as e:messagebox.showerror('Preset',str(e),parent=root)
+    def load_preset():
+        if pending[0]:return
+        name=simpledialog.askstring('Load preset','Available: '+', '.join(sorted(cfg['presets'])),parent=root)
+        if name not in cfg['presets']:return
+        task.set('VIDA SQL research');render()
+        for k,v in cfg['presets'][name].items():
+            if k in cs.KEYS and k in vars:vars[k].set(v)
+        vars['bypass'].set(False)
+    def show_history():
+        w=tk.Toplevel(root);w.title('Local task history');t=tk.Text(w,width=75,height=20);t.pack(fill='both',expand=True);t.insert('end','\n'.join(str(x) for x in cfg['history']) or 'No tasks');t.configure(state='disabled')
+    def browse_archives():
+        if pending[0]:return
+        files=list_archives(ROOT/'Sessions');w=tk.Toplevel(root);w.title('Private capture archives');lst=tk.Listbox(w,width=85,height=15);lst.pack(fill='both',expand=True)
+        for p in files:lst.insert('end',p.name)
+        def select():
+            if pending[0]:return
+            if not lst.curselection():return
+            task.set('Check capture / SQL archive');render();vars['source'].set(str(files[lst.curselection()[0]]));w.destroy()
+        ttk.Button(w,text='Select for verification',command=select).pack()
+    def theme():
+        dark=cfg.get('theme')=='Dark';bg='#202832' if dark else '#f3f5f7';fg='#e7edf4' if dark else '#182838';field='#111923' if dark else '#ffffff';style=ttk.Style(root)
+        if 'clam' in style.theme_names():style.theme_use('clam')
+        style.configure('.',background=bg,foreground=fg,fieldbackground=field);style.configure('TEntry',fieldbackground=field,foreground=fg);style.configure('TCombobox',fieldbackground=field,foreground=fg);style.map('TCombobox',fieldbackground=[('readonly',field)],foreground=[('readonly',fg)]);log.configure(bg=field,fg=fg,insertbackground=fg);root.configure(bg=bg);root.option_add('*Text.background',field);root.option_add('*Text.foreground',fg)
+    def toggle_theme():
+        cfg['theme']='Light' if cfg.get('theme')=='Dark' else 'Dark';theme()
+        try:cs.save(cfgpath,cfg)
+        except OSError as e:append(str(e)+'\n')
     def run():
         if pending[0]:return
         try:
@@ -151,10 +202,8 @@ def open_center(root):
             if 'output' in vars and '--output' in cmd:Path(cmd[cmd.index('--output')+1]).parent.mkdir(parents=True,exist_ok=True)
             append('\n--- '+t+' ---\n');pending[0]=True;selector.configure(state='disabled');button.configure(state='disabled');status.set('Running '+t+'…')
             if t=='Live capture':
-                active[0]=subprocess.Popen(cmd,cwd=str(ROOT),creationflags=subprocess.CREATE_NEW_CONSOLE,shell=False)
-                append('Interactive capture console opened. Use q in that console to finish.\n')
-                def wait_live(p):events.put(('done',p.wait()))
-                threading.Thread(target=wait_live,args=(active[0],),daemon=True).start()
+                open_capture(root,cmd,capture_finished)
+                append('Graphical capture window opened. Finish there to finalize.\n')
             else:threading.Thread(target=worker,args=(cmd,),daemon=True).start()
         except (ValueError,OSError) as e:
             pending[0]=False;selector.configure(state='readonly');button.configure(state='normal');status.set('Ready');messagebox.showerror('Cannot start',str(e),parent=root)
@@ -164,12 +213,16 @@ def open_center(root):
             except queue.Empty:break
             if kind=='text':append(value)
             else:
+                remember(task.get(),value if kind=='done' else 2)
                 active[0]=None;pending[0]=False;selector.configure(state='readonly');button.configure(state='normal')
                 msg=('Process exit '+str(value)+': review output for partial exports / warnings' if kind=='done' else 'Launch failed: '+str(value));status.set(msg);append('\n'+msg+'\n')
         root.after(100,drain)
     def close():
-        if pending[0]:messagebox.showinfo('Task running','Finish the current task first. Live capture: type q in its console.',parent=root);return
+        if pending[0]:messagebox.showinfo('Task running','Finish the current task first. Live capture: use Finish capture in its window.',parent=root);return
         root.destroy()
+    nav=ttk.Frame(top);nav.pack(fill='x')
+    for label,fn in [('Save SQL preset',save_preset),('Load preset',load_preset),('Task history',show_history),('Session archives',browse_archives),('Light / Dark',toggle_theme)]:ttk.Button(nav,text=label,command=fn).pack(side='left',padx=2)
+    theme()
     button=ttk.Button(bar,text='Run selected task',command=run);button.pack(side='right');selector.bind('<<ComboboxSelected>>',render);root.protocol('WM_DELETE_WINDOW',close);render();root.after(100,drain);return root
 
 if __name__=='__main__':

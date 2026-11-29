@@ -44,6 +44,12 @@ REQUIRED={
  'document_catalog':('document_id', 'vcc_number', 'title', 'path'),
  'document_profiles':('document_id', 'model_id', 'year_id'),
  'document_count':('document_count',),
+ 'block_type_coverage':('variant_id', 'parent_type', 'child_type', 'rows_found'),
+ 'alternate_layouts':('variant_id', 'block_id', 'parent_block_id', 'parenttype', 'child_type', 'bit_offset', 'bits', 'datatype', 'name', 'sort_order', 'excluded', 'composite'),
+ 'profile_join_check':('linked_rows', 'matched_rows'),
+ 'basedata_profile_schema':('TABLE_NAME', 'COLUMN_NAME', 'DATA_TYPE'),
+ 'document_applicability':('document_id', 'profile_id', 'model_id', 'year_id', 'engine_id', 'transmission_id', 'chassis_from', 'chassis_to', 'market_id'),
+
 }
 
 def load(path):
@@ -67,7 +73,8 @@ def load(path):
             rows=[]
             for row in reader:
                 if None in row or any(v is None for v in row.values()): raise ValueError('Malformed CSV: '+name)
-                rows.append({k:row[k] for k in REQUIRED[key]})
+                optional={'status_identifiers':('name','description'),'fault_counters':('text_id',)}.get(key,())
+                rows.append({k:row[k] for k in REQUIRED[key]+tuple(k for k in optional if k in row)})
             datasets[key]=rows
         status={}
         for row in datasets['status']:
