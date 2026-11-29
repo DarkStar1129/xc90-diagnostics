@@ -1,7 +1,7 @@
 # Local, fixed SELECT queries only. Windows PowerShell 2 compatible.
 # Schema references: VolvoDiagToolkit scripts/carcom-module.ps1 (MIT);
 # volvo-vida-claude .claude/commands/vida_readout.md (MIT). Independently adapted.
-param([Parameter(Mandatory=$true)][string]$OutDir,[string]$Server='.\VIDA',[string]$VariantIds='', [switch]$SkipHistory)
+param([Parameter(Mandatory=$true)][string]$OutDir,[string]$Server='.\VIDA',[string]$VariantIds='', [switch]$SkipHistory,[switch]$ServiceCatalog)
 $ErrorActionPreference='Stop'
 if ($Server -notmatch '^(\.|localhost|\(local\))(\\[A-Za-z0-9_]+)?$') { throw 'Only local SQL Server instances are permitted' }
 if ($VariantIds -and $VariantIds -notmatch '^\d{1,9}(,\d{1,9}){0,49}$') { throw 'Specify up to 50 numeric variant IDs' }
@@ -12,7 +12,7 @@ function Query($db,$sql) {
     # Windows PowerShell can treat builder property names as dictionary keys.
     # Use documented ADO.NET connection-string keywords instead.
     # $Server is validated above; database names are fixed by the exporter.
-    if (@('master','CarCom','DiagSwdlSession') -notcontains $db) { throw 'Unexpected database name' }
+    if (@('master','CarCom','DiagSwdlSession','servicerep_en-US','imagerepository') -notcontains $db) { throw 'Unexpected database name' }
     $cs="Data Source=$Server;Initial Catalog=$db;Integrated Security=SSPI;Connect Timeout=5;"
     $conn=New-Object System.Data.SqlClient.SqlConnection($cs)
     try { $conn.Open(); $cmd=$conn.CreateCommand(); $cmd.CommandText=$sql; $cmd.CommandTimeout=90
@@ -38,6 +38,9 @@ Export-Query 'variants' 'CarCom' @'
 SELECT v.id AS variant_id,v.identifier AS diagnum,e.name AS ecu_name
 FROM T100_EcuVariant v JOIN T101_Ecu e ON e.id=v.fkT101_Ecu ORDER BY v.id
 '@
+Export-Query 'body_configs' 'CarCom' @'
+SELECT DISTINCT v.id AS variant_id,v.identifier AS diagnum,e.name AS ecu_name,c.id AS config_id,c.commAddress AS comm_address,c.canAddress AS can_address,c.addressSize AS address_size FROM T100_EcuVariant v JOIN T101_Ecu e ON e.id=v.fkT101_Ecu LEFT JOIN T120_Config_EcuVariant vc ON vc.fkT100_EcuVariant=v.id LEFT JOIN T121_Config c ON c.id=vc.fkT121_Config WHERE LOWER(e.name) IN ('central electronic module (d2)','central electronic module (ggd)','central electronic module (p1/p2 ggd)','climate control unit','combined instrument','rear electronic module','upper electronic module','driver door module','passenger door module','power seat module','power seat module, left','power seat module, right','audio module','integrated audio module (iam)','airbag','airbag (ggd)','multimedia module')
+'@
 # Exact observed diagnostic part numbers only; no nearest/richest fallback.
 $selection="REPLACE(LTRIM(RTRIM(v.identifier)),' ','') IN ('30788964AA','30774456AB','30667559AA','30759356AB','31327408A','30710733AC','31394163AA')"
 if ($VariantIds) { $selection="($selection OR v.id IN ($VariantIds))" }
@@ -56,6 +59,8 @@ SELECT DISTINCT v.id AS variant_id,b.id AS block_id,bvparent.CompareValue AS ide
 FROM T100_EcuVariant v JOIN T144_BlockChild bc ON bc.fkT100_EcuVariant=v.id JOIN T141_Block b ON b.id=bc.fkT141_Block_Child AND b.fkT142_BlockType=8 JOIN T141_Block bp ON bp.id=bc.fkT141_Block_Parent JOIN T142_BlockType bpt ON bpt.id=bp.fkT142_BlockType JOIN T150_BlockValue bvparent ON bvparent.fkT141_Block=bp.id JOIN T150_BlockValue bv ON bv.fkT141_Block=b.id
 WHERE ($selection) AND UPPER(bpt.identifier)='REID' AND bv.fkT190_Text_Value IS NOT NULL AND bv.fkT190_Text_Value<>0 AND bv.CompareValue IS NOT NULL ORDER BY v.id,b.id
 "@
+Export-Query 'config_details' 'CarCom' "SELECT DISTINCT v.id AS variant_id,c.id AS config_id,c.fkT123_Bus AS bus_id,c.fkT122_Protocol AS protocol_id,c.busRate AS bus_rate,c.physicalAddress AS physical_address,c.functionalAddress AS functional_address,c.canIdTX AS can_tx,c.canIdRX AS can_rx,c.priority AS priority,c.fkT121_Config_Gateway AS gateway_config_id FROM T100_EcuVariant v JOIN T120_Config_EcuVariant vc ON vc.fkT100_EcuVariant=v.id JOIN T121_Config c ON c.id=vc.fkT121_Config WHERE $selection"
+Export-Query 'parameter_layout' 'CarCom' "SELECT DISTINCT v.id AS variant_id,b.id AS block_id,bp.id AS parent_block_id,bvparent.CompareValue AS identifier,bc.SortOrder AS sort_order,b.exclude AS excluded,b.composite AS composite,meta.showAsFreezeFrame AS freeze_frame_flag FROM T100_EcuVariant v JOIN T144_BlockChild bc ON bc.fkT100_EcuVariant=v.id JOIN T141_Block b ON b.id=bc.fkT141_Block_Child AND b.fkT142_BlockType=8 JOIN T141_Block bp ON bp.id=bc.fkT141_Block_Parent JOIN T142_BlockType bpt ON bpt.id=bp.fkT142_BlockType JOIN T150_BlockValue bvparent ON bvparent.fkT141_Block=bp.id LEFT JOIN T148_BlockMetaPARA meta ON meta.fkT141_Block=b.id AND meta.fkT100_EcuVariant=v.id WHERE ($selection) AND UPPER(bpt.identifier)='REID' AND b.fkT190_Text<>0 AND bvparent.CompareValue IS NOT NULL AND bvparent.CompareValue<>''"
 if (-not $SkipHistory) {
     # Capture one bounded readout cohort for all history queries, even if another scan starts.
     try { $cohort=Query 'DiagSwdlSession' 'SELECT TOP 100 Id FROM DtcReadout ORDER BY Id DESC'; $ids=@($cohort.Rows | ForEach-Object { [int]$_['Id'] }); if ($ids.Count -eq 0) { $where='1=0' } else { $where='r.Id IN ('+($ids -join ',')+')' }
@@ -63,8 +68,24 @@ if (-not $SkipHistory) {
         Export-Query 'faults' 'DiagSwdlSession' "SELECT d.Id AS fault_id,r.Id AS readout_id,e.EcuIdentifier AS ecu,d.HexValue AS hex_value,d.Status AS status,d.Text AS description,d.permanentStatus AS permanent_status,d.MileageKilometres AS mileage_km FROM Dtc d JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId LEFT JOIN EcuInfo e ON e.Id=d.fkEcuInfoId WHERE $where ORDER BY r.Id,d.Id"
         Export-Query 'ecu_info' 'DiagSwdlSession' "SELECT DISTINCT e.Id AS ecu_info_id,e.fkWorkshopSessionId AS workshop_id,e.EcuIdentifier AS ecu,e.DiagNo AS diagnum,e.PartNo AS partnum,e.EcuVariantId AS variant_id,e.EcuAddress AS ecu_address,e.EcuStatus AS ecu_status FROM EcuInfo e JOIN DtcReadout r ON r.fkWorkshopSessionId=e.fkWorkshopSessionId WHERE $where ORDER BY e.Id"
         Export-Query 'fault_details' 'DiagSwdlSession' "SELECT d.Id AS fault_id,r.Id AS readout_id,d.symptomId AS symptom_id,d.IsActive AS is_active,d.timeFirstSet AS time_first_set,d.CalculateUsingCounters AS calculate_using_counters FROM Dtc d JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where ORDER BY r.Id,d.Id"
+        Export-Query 'freeze_frame_index' 'DiagSwdlSession' "SELECT f.Id AS frame_id,d.Id AS fault_id,r.Id AS readout_id,f.paramId AS parameter_id,f.blockId AS block_id FROM FreezeFrameParam f JOIN Dtc d ON d.Id=f.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where"
+        Export-Query 'fault_flags' 'DiagSwdlSession' "SELECT d.Id AS fault_id,r.Id AS readout_id,d.ShowAlways AS show_always,d.OkIfIntermittent AS ok_if_intermittent,d.IsActive AS is_active,d.CalculateUsingCounters AS calculate_using_counters FROM Dtc d JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where"
+        Export-Query 'linked_frames' 'DiagSwdlSession' "SELECT f.Id AS frame_id,d.Id AS fault_id,r.Id AS readout_id,f.paramId AS parameter_id,f.blockId AS block_id,f.name AS name,f.value AS value FROM FreezeFrameParam f JOIN Dtc d ON d.Id=f.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where"
+        Export-Query 'counter_schema' 'DiagSwdlSession' "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE LOWER(TABLE_NAME) LIKE '%counter%' OR LOWER(TABLE_NAME) LIKE '%symptom%' OR LOWER(COLUMN_NAME) LIKE '%counter%'"
+        Export-Query 'status_identifiers' 'DiagSwdlSession' "SELECT d.Id AS fault_id,r.Id AS readout_id,s.statusidentifierid AS identifier,s.statusidentifiervalue AS value FROM StatusIdentifier s JOIN Dtc d ON d.Id=s.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where"
+        Export-Query 'fault_counters' 'DiagSwdlSession' "SELECT d.Id AS fault_id,r.Id AS readout_id,c.countername AS counter_name,c.countervalue AS value FROM FaultCounter c JOIN Dtc d ON d.Id=c.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where"
+        Export-Query 'status_schema' 'DiagSwdlSession' "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE LOWER(TABLE_NAME) IN ('statusidentifier','faultcounter')"
         Export-Query 'freeze_frames' 'DiagSwdlSession' "SELECT d.Id AS fault_id,r.Id AS readout_id,f.name AS name,f.value AS value FROM FreezeFrameParam f JOIN Dtc d ON d.Id=f.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where ORDER BY r.Id,d.Id,f.name"
     } catch { [void]$status.Add(@('history','error','0',$_.Exception.Message)) }
 } else { [void]$status.Add(@('history','skipped','0','Requested by operator')) }
+if ($ServiceCatalog) {
+    Export-Query 'service_schema' 'servicerep_en-US' "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME IN ('Document','DocumentProfile','VehicleModel','ModelYear')"
+    Export-Query 'image_schema' 'imagerepository' "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME IN ('LocalizedGraphics','Graphic','Graphics')"
+    Export-Query 'vehicle_models' 'servicerep_en-US' "SELECT Id AS model_id,Name AS name FROM VehicleModel"
+    Export-Query 'model_years' 'servicerep_en-US' "SELECT Id AS year_id,Name AS name FROM ModelYear"
+    Export-Query 'document_catalog' 'servicerep_en-US' "SELECT DISTINCT TOP 5000 d.Id AS document_id,d.vccNumber AS vcc_number,d.title AS title,d.path AS path FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN VehicleModel m ON m.Id=dp.fkVehicleModel JOIN ModelYear y ON y.Id=dp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Name)))='XC90' AND LTRIM(RTRIM(CONVERT(nvarchar(40),y.Name)))='2007' ORDER BY document_id"
+    Export-Query 'document_profiles' 'servicerep_en-US' "SELECT DISTINCT TOP 5000 d.Id AS document_id,m.Id AS model_id,y.Id AS year_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN VehicleModel m ON m.Id=dp.fkVehicleModel JOIN ModelYear y ON y.Id=dp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Name)))='XC90' AND LTRIM(RTRIM(CONVERT(nvarchar(40),y.Name)))='2007' ORDER BY document_id,model_id,year_id"
+    Export-Query 'document_count' 'servicerep_en-US' "SELECT COUNT(DISTINCT d.Id) AS document_count FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN VehicleModel m ON m.Id=dp.fkVehicleModel JOIN ModelYear y ON y.Id=dp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Name)))='XC90' AND LTRIM(RTRIM(CONVERT(nvarchar(40),y.Name)))='2007'"
+}
 $w=New-Object System.IO.StreamWriter((Join-Path $OutDir 'status.csv'),$false,$utf8)
 try { $w.WriteLine('dataset,status,rows,error'); foreach ($s in $status) { $w.WriteLine((@($s | ForEach-Object { Quote-Csv $_ }) -join ',')) } } finally { $w.Dispose() }

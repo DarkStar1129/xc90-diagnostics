@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 SELECTION="REPLACE(LTRIM(RTRIM(v.identifier)),' ','') IN ('30788964AA','30774456AB','30667559AA','30759356AB','31327408A','30710733AC','31394163AA')"
-HISTORY={'readouts','faults','freeze_frames','ecu_info','fault_details'}
+HISTORY={'readouts','faults','freeze_frames','ecu_info','fault_details','freeze_frame_index','fault_flags','linked_frames','counter_schema','status_identifiers','fault_counters','status_schema'}
 
 def wire_query(sql,columns):
     # Hex encoding avoids SQLCMD delimiter, newline, localization and NULL ambiguity.
@@ -35,7 +35,7 @@ def parse_rows(text,n):
     return rows
 
 def run_query(exe,server,db,sql,columns):
-    if db not in ('master','CarCom','DiagSwdlSession'): raise ValueError('Unexpected database')
+    if db not in ('master','CarCom','DiagSwdlSession','servicerep_en-US','imagerepository'): raise ValueError('Unexpected database')
     with tempfile.TemporaryDirectory(prefix='xc90-sqlcmd-') as td:
         p=Path(td); query=p/'query.sql'; output=p/'result.txt'
         query.write_text(wire_query(sql,columns),encoding='ascii')
@@ -45,7 +45,7 @@ def run_query(exe,server,db,sql,columns):
         if output.stat().st_size>64*1024*1024: raise ValueError('SQLCMD output too large')
         return parse_rows(output.read_text(encoding='utf-16'),len(columns))
 
-def export(directory,server,variant_ids='',skip_history=False,runner=run_query):
+def export(directory,server,variant_ids='',skip_history=False,runner=run_query,service_catalog=False):
     if not re.fullmatch(r'(?:\.|localhost|\(local\))(?:\\[A-Za-z0-9_]+)?',server,re.I): raise ValueError('Local SQL instance required')
     if variant_ids and not re.fullmatch(r'\d{1,9}(?:,\d{1,9}){0,49}',variant_ids): raise ValueError('Invalid variant IDs')
     exe=shutil.which('sqlcmd')
@@ -62,6 +62,7 @@ def export(directory,server,variant_ids='',skip_history=False,runner=run_query):
         except (OSError,ValueError,subprocess.SubprocessError) as exc: status.append(('history','error',0,str(exc)))
     for q in templates:
         name=q['name']
+        if q.get('service') and not service_catalog: continue
         if name in HISTORY and where is None: continue
         sql=q['sql'].replace('$selection',selection).replace('$where',where or '1=0')
         try:

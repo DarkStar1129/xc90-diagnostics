@@ -1,0 +1,1 @@
+33 tests passed. Mock SQLCMD and static parity; old real archives validated and aggregate-only summaries generated. New Windows SQL and environment checks pending.

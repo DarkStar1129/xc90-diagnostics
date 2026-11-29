@@ -145,5 +145,210 @@
       "name",
       "value"
     ]
+  },
+  {
+    "name": "body_configs",
+    "db": "CarCom",
+    "sql": "SELECT DISTINCT v.id AS variant_id,v.identifier AS diagnum,e.name AS ecu_name,c.id AS config_id,c.commAddress AS comm_address,c.canAddress AS can_address,c.addressSize AS address_size FROM T100_EcuVariant v JOIN T101_Ecu e ON e.id=v.fkT101_Ecu LEFT JOIN T120_Config_EcuVariant vc ON vc.fkT100_EcuVariant=v.id LEFT JOIN T121_Config c ON c.id=vc.fkT121_Config WHERE LOWER(e.name) IN ('central electronic module (d2)','central electronic module (ggd)','central electronic module (p1/p2 ggd)','climate control unit','combined instrument','rear electronic module','upper electronic module','driver door module','passenger door module','power seat module','power seat module, left','power seat module, right','audio module','integrated audio module (iam)','airbag','airbag (ggd)','multimedia module')",
+    "columns": [
+      "variant_id",
+      "diagnum",
+      "ecu_name",
+      "config_id",
+      "comm_address",
+      "can_address",
+      "address_size"
+    ]
+  },
+  {
+    "name": "freeze_frame_index",
+    "db": "DiagSwdlSession",
+    "sql": "SELECT f.Id AS frame_id,d.Id AS fault_id,r.Id AS readout_id,f.paramId AS parameter_id,f.blockId AS block_id FROM FreezeFrameParam f JOIN Dtc d ON d.Id=f.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
+    "columns": [
+      "frame_id",
+      "fault_id",
+      "readout_id",
+      "parameter_id",
+      "block_id"
+    ]
+  },
+  {
+    "name": "config_details",
+    "db": "CarCom",
+    "sql": "SELECT DISTINCT v.id AS variant_id,c.id AS config_id,c.fkT123_Bus AS bus_id,c.fkT122_Protocol AS protocol_id,c.busRate AS bus_rate,c.physicalAddress AS physical_address,c.functionalAddress AS functional_address,c.canIdTX AS can_tx,c.canIdRX AS can_rx,c.priority AS priority,c.fkT121_Config_Gateway AS gateway_config_id FROM T100_EcuVariant v JOIN T120_Config_EcuVariant vc ON vc.fkT100_EcuVariant=v.id JOIN T121_Config c ON c.id=vc.fkT121_Config WHERE $selection",
+    "columns": [
+      "variant_id",
+      "config_id",
+      "bus_id",
+      "protocol_id",
+      "bus_rate",
+      "physical_address",
+      "functional_address",
+      "can_tx",
+      "can_rx",
+      "priority",
+      "gateway_config_id"
+    ]
+  },
+  {
+    "name": "parameter_layout",
+    "db": "CarCom",
+    "sql": "SELECT DISTINCT v.id AS variant_id,b.id AS block_id,bp.id AS parent_block_id,bvparent.CompareValue AS identifier,bc.SortOrder AS sort_order,b.exclude AS excluded,b.composite AS composite,meta.showAsFreezeFrame AS freeze_frame_flag FROM T100_EcuVariant v JOIN T144_BlockChild bc ON bc.fkT100_EcuVariant=v.id JOIN T141_Block b ON b.id=bc.fkT141_Block_Child AND b.fkT142_BlockType=8 JOIN T141_Block bp ON bp.id=bc.fkT141_Block_Parent JOIN T142_BlockType bpt ON bpt.id=bp.fkT142_BlockType JOIN T150_BlockValue bvparent ON bvparent.fkT141_Block=bp.id LEFT JOIN T148_BlockMetaPARA meta ON meta.fkT141_Block=b.id AND meta.fkT100_EcuVariant=v.id WHERE ($selection) AND UPPER(bpt.identifier)='REID' AND b.fkT190_Text<>0 AND bvparent.CompareValue IS NOT NULL AND bvparent.CompareValue<>''",
+    "columns": [
+      "variant_id",
+      "block_id",
+      "parent_block_id",
+      "identifier",
+      "sort_order",
+      "excluded",
+      "composite",
+      "freeze_frame_flag"
+    ]
+  },
+  {
+    "name": "fault_flags",
+    "db": "DiagSwdlSession",
+    "sql": "SELECT d.Id AS fault_id,r.Id AS readout_id,d.ShowAlways AS show_always,d.OkIfIntermittent AS ok_if_intermittent,d.IsActive AS is_active,d.CalculateUsingCounters AS calculate_using_counters FROM Dtc d JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
+    "columns": [
+      "fault_id",
+      "readout_id",
+      "show_always",
+      "ok_if_intermittent",
+      "is_active",
+      "calculate_using_counters"
+    ]
+  },
+  {
+    "name": "linked_frames",
+    "db": "DiagSwdlSession",
+    "sql": "SELECT f.Id AS frame_id,d.Id AS fault_id,r.Id AS readout_id,f.paramId AS parameter_id,f.blockId AS block_id,f.name AS name,f.value AS value FROM FreezeFrameParam f JOIN Dtc d ON d.Id=f.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
+    "columns": [
+      "frame_id",
+      "fault_id",
+      "readout_id",
+      "parameter_id",
+      "block_id",
+      "name",
+      "value"
+    ]
+  },
+  {
+    "name": "counter_schema",
+    "db": "DiagSwdlSession",
+    "sql": "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE LOWER(TABLE_NAME) LIKE '%counter%' OR LOWER(TABLE_NAME) LIKE '%symptom%' OR LOWER(COLUMN_NAME) LIKE '%counter%'",
+    "columns": [
+      "TABLE_NAME",
+      "COLUMN_NAME",
+      "DATA_TYPE"
+    ]
+  },
+  {
+    "name": "status_identifiers",
+    "db": "DiagSwdlSession",
+    "columns": [
+      "fault_id",
+      "readout_id",
+      "identifier",
+      "value"
+    ],
+    "sql": "SELECT d.Id AS fault_id,r.Id AS readout_id,s.statusidentifierid AS identifier,s.statusidentifiervalue AS value FROM StatusIdentifier s JOIN Dtc d ON d.Id=s.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
+    "history": true
+  },
+  {
+    "name": "fault_counters",
+    "db": "DiagSwdlSession",
+    "columns": [
+      "fault_id",
+      "readout_id",
+      "counter_name",
+      "value"
+    ],
+    "sql": "SELECT d.Id AS fault_id,r.Id AS readout_id,c.countername AS counter_name,c.countervalue AS value FROM FaultCounter c JOIN Dtc d ON d.Id=c.fkDtcId JOIN DtcReadout r ON r.Id=d.fkDtcReadoutId WHERE $where",
+    "history": true
+  },
+  {
+    "name": "status_schema",
+    "db": "DiagSwdlSession",
+    "columns": [
+      "TABLE_NAME",
+      "COLUMN_NAME",
+      "DATA_TYPE"
+    ],
+    "sql": "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE LOWER(TABLE_NAME) IN ('statusidentifier','faultcounter')",
+    "history": true
+  },
+  {
+    "name": "service_schema",
+    "db": "servicerep_en-US",
+    "columns": [
+      "TABLE_NAME",
+      "COLUMN_NAME",
+      "DATA_TYPE"
+    ],
+    "sql": "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME IN ('Document','DocumentProfile','VehicleModel','ModelYear')",
+    "service": true
+  },
+  {
+    "name": "image_schema",
+    "db": "imagerepository",
+    "columns": [
+      "TABLE_NAME",
+      "COLUMN_NAME",
+      "DATA_TYPE"
+    ],
+    "sql": "SELECT TABLE_NAME,COLUMN_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME IN ('LocalizedGraphics','Graphic','Graphics')",
+    "service": true
+  },
+  {
+    "name": "vehicle_models",
+    "db": "servicerep_en-US",
+    "columns": [
+      "model_id",
+      "name"
+    ],
+    "sql": "SELECT Id AS model_id,Name AS name FROM VehicleModel",
+    "service": true
+  },
+  {
+    "name": "model_years",
+    "db": "servicerep_en-US",
+    "columns": [
+      "year_id",
+      "name"
+    ],
+    "sql": "SELECT Id AS year_id,Name AS name FROM ModelYear",
+    "service": true
+  },
+  {
+    "name": "document_catalog",
+    "db": "servicerep_en-US",
+    "columns": [
+      "document_id",
+      "vcc_number",
+      "title",
+      "path"
+    ],
+    "sql": "SELECT DISTINCT TOP 5000 d.Id AS document_id,d.vccNumber AS vcc_number,d.title AS title,d.path AS path FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN VehicleModel m ON m.Id=dp.fkVehicleModel JOIN ModelYear y ON y.Id=dp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Name)))='XC90' AND LTRIM(RTRIM(CONVERT(nvarchar(40),y.Name)))='2007' ORDER BY document_id",
+    "service": true
+  },
+  {
+    "name": "document_profiles",
+    "db": "servicerep_en-US",
+    "columns": [
+      "document_id",
+      "model_id",
+      "year_id"
+    ],
+    "sql": "SELECT DISTINCT TOP 5000 d.Id AS document_id,m.Id AS model_id,y.Id AS year_id FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN VehicleModel m ON m.Id=dp.fkVehicleModel JOIN ModelYear y ON y.Id=dp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Name)))='XC90' AND LTRIM(RTRIM(CONVERT(nvarchar(40),y.Name)))='2007' ORDER BY document_id,model_id,year_id",
+    "service": true
+  },
+  {
+    "name": "document_count",
+    "db": "servicerep_en-US",
+    "columns": [
+      "document_count"
+    ],
+    "sql": "SELECT COUNT(DISTINCT d.Id) AS document_count FROM Document d JOIN DocumentProfile dp ON dp.fkDocument=d.Id JOIN VehicleModel m ON m.Id=dp.fkVehicleModel JOIN ModelYear y ON y.Id=dp.fkModelYear WHERE UPPER(LTRIM(RTRIM(m.Name)))='XC90' AND LTRIM(RTRIM(CONVERT(nvarchar(40),y.Name)))='2007'",
+    "service": true
   }
 ]

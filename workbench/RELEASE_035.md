@@ -1,0 +1,15 @@
+# Workbench 0.1.35 — Recorded dashboards and event analysis
+
+## Start here
+Extract to a new directory. Retain 0.1.34. Close Workbench and back up `%LOCALAPPDATA%\XC90 Workbench\research.sqlite3`. Launch via Launch_Workbench.bat. No vehicle connection is required or expected for new research functions.
+
+Session Review > Recorded dashboards / event analysis:
+- Choose one of three bundled recordings, or Open JSON to load a saved Workbench export (32 MiB maximum). Only known OBD measurements and adapter voltage are used; imported ECU responder addresses are kept separate. The older bundled profiles lack responder addresses. A missing reading is not zero.
+- Engine, electrical, fuel, temperature and transmission-context presets; save custom measurement selections in the existing SQLite database. Latest recorded numeric tiles with sample counts and plot selection. Missing measurements listed; ATF is not included in these standard-OBD recordings.
+- Overlay two bundled recordings using a common session-relative time axis, original sample points and identical signal/unit/responder keys. A user-loaded A recording may not overlay a bundled B profile if responder identity differs.
+- Set signal, comparison direction, threshold, clear threshold, minimum dwell, maximum gap, pre/post window. Analyze thresholds. Defaults are example research thresholds, not Volvo limits. Large gaps reset dwell; hysteresis requires observed clearance. No interpolation. Dwell is evidence between samples, not proof of continuous state.
+- Add manual marker + analyze snaps to next available sample; event windows preserve original unsmoothed data and report truncation at capture boundaries. Export a new JSON (no overwrite). Maximum 100 events and 500,000 retained sample references. Only saved/replayed measurements, not an armed live recorder. No automatic communication/DTC event triggers yet.
+- New service catalog searches imported 0.4.6 metadata by VCC/title/path. Model/year filtering is not exact engine, transmission, chassis or market applicability; document bodies/images not imported. Fault investigation shows raw status identifiers and counters, joined within original archive and readout/fault pair. No inferred interpretation or live request approval.
+
+## Verification
+383 automated tests passed (377 inherited + 6 new). Linux Tk smoke of event and service catalog windows; actual prior SQL archive and synthetic new-format archive imported, counter linkage checked. Three real Workbench JSON exports loaded (75, 101, 77 samples respectively); illustrative adapter voltage below 12 V / clear 12.2 V / dwell 2 s / max gap 5 s / pre 30 s / post 60 s gives one event in each engine-off profile, zero in idle. Both engine-off pre-windows truncated. Windows 7 GUI and actual new SQL extraction remain untested. All existing live transport/session/allowlists preserved. No live polling hooks or new vehicle commands. No third-party source copied. Architecture ideas: Havne condition files, Volvo-vida-claude service and counter research, DDFE/CAN-Gauge dashboards.

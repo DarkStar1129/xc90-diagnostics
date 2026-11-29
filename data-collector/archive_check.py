@@ -2,7 +2,7 @@
 import argparse,csv,hashlib,io,json,re,zipfile
 from pathlib import Path
 from capture_archive import latest_rows,reconstruct,read_member,MAX_TOTAL
-from vida_research import DATASETS,MAX_BYTES
+from vida_research import DATASETS,MAX_BYTES,coverage
 
 
 def inspect(path):
@@ -15,7 +15,7 @@ def inspect(path):
         if 'manifest.json' in names:
             m=json.loads(read_member(z,'manifest.json',1024*1024));h=m.get('files',{})
             if m.get('format')!='xc90-vida-research-1' or not isinstance(h,dict) or set(names)!=set(h)|{'manifest.json'} or 'status.csv' not in h or sum(i.file_size for i in infos)>MAX_BYTES+1024*1024:raise ValueError('Invalid research manifest')
-            counts={}
+            counts={}; selected_data={}
             for name,digest in h.items():
                 if name not in {k+'.csv' for k in DATASETS}:raise ValueError('Unexpected SQL dataset')
                 raw=read_member(z,name,MAX_BYTES)
@@ -23,6 +23,7 @@ def inspect(path):
                 reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig'),newline=''));records=list(reader)
                 if not reader.fieldnames or len(set(reader.fieldnames))!=len(reader.fieldnames) or any(None in r or any(v is None for v in r.values()) for r in records):raise ValueError('Malformed CSV: '+name)
                 counts[name[:-4]]=len(records)
+                if name[:-4] in ('variants','configs','parameters'):selected_data[name[:-4]]=records
                 if name=='status.csv': statuses=records
             seen=set();ok=0
             for row in statuses:
@@ -38,6 +39,9 @@ def inspect(path):
             if not ok:errors.append('No successful datasets; archive is diagnostic evidence only.')
             for key in ('variants','configs','parameters'):
                 if not counts.get(key):notes.append('WARNING: no '+key+' rows')
+            for row in coverage(selected_data,str(m.get('variant_ids') or '')):
+                notes.append('Selected variant {variant_id}: {name}; {parameters} definition rows; {configs} configs (research only)'.format(**row))
+                if not row['parameters'] or not row['configs']: notes.append('WARNING: selected variant '+row['variant_id']+' has incomplete definition/config coverage')
             return dict(kind='VIDA SQL research',verified=True,complete=not errors,notes=notes,errors=errors)
         rows=latest_rows(z);session=json.loads(read_member(z,'session.json',1024*1024));context=session.get('test_context',{});app=context.get('application','unknown');notes.append('Application: '+str(app));notes.append('Latest source files: %d'%len(rows));suffixes=set();driver=False;vida=False
         for source,row in sorted(rows.items()):

@@ -1,3 +1,14 @@
+XC90 Diagnostic Data Collector 0.4.6 — Service intelligence
+Read RELEASE_046.md. START_SERVICE_RESEARCH.bat (offline VIDA), CHECK_ENVIRONMENT.bat, SHARING_SUMMARY.bat.
+
+XC90 Diagnostic Data Collector 0.4.5 — Expanded SQL research
+See RELEASE_045.md. Double-click START_EXPANDED_RESEARCH.bat for the 22 explicit variant IDs.
+
+XC90 Diagnostic Data Collector 0.4.4 - structured trace and expanded SQL research
+See RELEASE_044.md for INDEX_TRACE.bat and REVIEW_BODY_VARIANTS.bat.
+Keep 0.4.2 as fallback.
+
+--- Prior release notes ---
 XC90 Diagnostic Data Collector 0.4.2 - Archive preflight
 
 Live collection and SQL extraction are unchanged except the version label.

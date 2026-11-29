@@ -1,5 +1,12 @@
-XC90 Workbench 0.1.31
-Extract into a NEW folder; keep 0.1.29. Run Launch_Workbench.bat.
-Read README.md and NEXT_TEST_SESSION.md.
-New: Session Review > Import VIDA SQL research ZIP / VIDA SQL research history / Search SQL metadata.
-Read VIDA_DATABASE_INTELLIGENCE.md. No car needed.
+XC90 Workbench 0.1.35
+Read RELEASE_035.md. Run Launch_Workbench.bat; stay disconnected. Session Review > Recorded dashboards / event analysis or Service document catalog.
+
+XC90 Workbench 0.1.34 — Fault investigation
+See RELEASE_034.md for new SQL fault viewer, notes and printable reports.
+
+XC90 Workbench 0.1.33 - offline transport laboratory and network explorer
+Extract into a NEW folder; keep 0.1.32. Close Workbench before backing up
+%LOCALAPPDATA%\XC90 Workbench\research.sqlite3 (if present).
+Run Launch_Workbench.bat. Remain disconnected for new features.
+Session review -> Vehicle network explorer / J2534 transport laboratory.
+See RELEASE_033.md for the workflow and limitations. No new live commands.

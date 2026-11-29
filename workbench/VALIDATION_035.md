@@ -1,0 +1,1 @@
+383 tests passed. Actual SQL import, synthetic new schema import and linked counter checks; Linux Tk smoke passed for event and service catalog windows. Historical saved export loading verified. Windows 7 testing pending.

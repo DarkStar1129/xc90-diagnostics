@@ -1,0 +1,6 @@
+29 automated tests passed (25 inherited, 4 added; inherited mock expected dataset count updated).
+Old successful VIDA archive passed archive preflight. New queries are based on
+columns confirmed in the actual CarCom and DiagSwdlSession schema export.
+Both backend query templates checked for consistency; SQLCMD mock verifies history
+skip and expanded archive packaging. Actual PowerShell/SQLCMD execution of new
+queries on Windows 7 SQL Server 2008 R2 remains pending. No new vehicle access.

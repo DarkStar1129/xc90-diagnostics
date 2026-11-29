@@ -1,3 +1,16 @@
+## 0.1.35
+Recorded dashboards, custom presets, offline threshold event windows, service catalog, raw counter import.
+
+# XC90 Workbench 0.1.34 — Intelligent Fault Investigation
+
+See RELEASE_034.md for the new offline fault investigation interface and Collector 0.4.5 support.
+
+# 0.1.33
+- Offline historical network explorer with clickable modules.
+- Scoped recorded J2534 fake driver and synthetic failure scenarios.
+- Collector 0.4.4 optional body/freeze-frame metadata import.
+- No new live requests or native driver changes.
+
 # 0.1.32
 - Offline measurement browser, system filters, persistent favorites and provisional sample previews.
 - Recorded profile comparison, timestamp-based scatter plots and CSV export.

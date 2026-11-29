@@ -24,4 +24,4 @@ class ResearchTests(unittest.TestCase):
         self.assertIn('Data Source=$Server;Initial Catalog=$db;Integrated Security=SSPI;Connect Timeout=5;',s)
         self.assertNotIn('$cs.DataSource',s)
         self.assertNotIn('SqlConnectionStringBuilder',s)
-        self.assertIn("@('master','CarCom','DiagSwdlSession') -notcontains $db",s)
+        self.assertIn("@('master','CarCom','DiagSwdlSession','servicerep_en-US','imagerepository') -notcontains $db",s)

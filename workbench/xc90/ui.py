@@ -29,7 +29,7 @@ from .volvo_uds import MODULES
 from .tcm_temperature import latest as latest_temperature
 
 
-COVERAGE = """XC90 WORKBENCH 0.1.32 — READ-ONLY DIAGNOSTICS
+COVERAGE = """XC90 WORKBENCH 0.1.34 — READ-ONLY DIAGNOSTICS
 
 0.1.29: Session review -> Import VIDA evidence / Nov 27 baseline. Offline only;
 raw candidate identifiers do not authorize new live reads.
@@ -455,6 +455,18 @@ class Application:
         self.replay_button.pack(side="left",padx=5)
         self.workspace_button = ttk.Button(row,text="Research workspace",command=self.workspace_open)
         self.workspace_button.pack(side="left",padx=5)
+        row = ttk.Frame(review); row.pack(fill="x", pady=(0, 8))
+        self.network_button = ttk.Button(row,text="Vehicle network explorer",command=self.network_open)
+        self.network_button.pack(side="left")
+        self.simulation_button = ttk.Button(row,text="J2534 transport laboratory",command=self.simulation_open)
+        self.simulation_button.pack(side="left",padx=5)
+        self.investigation_button = ttk.Button(row,text="Fault investigation",command=self.investigation_open)
+        self.investigation_button.pack(side="left",padx=5)
+        row = ttk.Frame(review); row.pack(fill="x", pady=(0, 8))
+        self.events_button = ttk.Button(row,text="Recorded dashboards / event analysis",command=self.events_open)
+        self.events_button.pack(side="left")
+        self.service_button = ttk.Button(row,text="Service document catalog",command=self.service_open)
+        self.service_button.pack(side="left",padx=5)
         ttk.Label(review, textvariable=self.review_origin, wraplength=740).pack(anchor="w", pady=(0, 8))
         box = ttk.Frame(review)
         box.pack(fill="both", expand=True)
@@ -528,6 +540,11 @@ class Application:
         enable(self.definition_audit_button, idle and not self.connected)
         enable(self.replay_button, idle and not self.connected)
         enable(self.workspace_button, idle and not self.connected)
+        enable(self.network_button, idle and not self.connected)
+        enable(self.simulation_button, idle and not self.connected)
+        enable(self.investigation_button, idle and not self.connected)
+        enable(self.events_button, idle and not self.connected)
+        enable(self.service_button, idle and not self.connected)
         enable(self.tcm_evidence_button, idle)
         enable(self.saved_graph_button, idle)
         enable(self.setup_button, idle)
@@ -1184,6 +1201,35 @@ class Application:
         except (OSError,ValueError,sqlite3.Error) as exc:
             messagebox.showerror("Definition audit",str(exc)); return
         self.show_review(content,"OFFLINE PROVISIONAL DEFINITION AUDIT",(str(default_path()),))
+
+    def events_open(self):
+        if self.busy or self.connected: return
+        from .event_ui import open_events
+        from .knowledge import default_path
+        open_events(self.root,default_path())
+
+    def service_open(self):
+        if self.busy or self.connected: return
+        from .service_catalog import open_catalog
+        from .knowledge import default_path
+        open_catalog(self.root,default_path())
+
+    def network_open(self):
+        if self.busy or self.connected: return
+        from .network_explorer import open_network
+        from .knowledge import default_path
+        open_network(self.root,default_path())
+
+    def investigation_open(self):
+        if self.busy or self.connected: return
+        from .investigation import open_investigation
+        from .knowledge import default_path
+        open_investigation(self.root,default_path())
+
+    def simulation_open(self):
+        if self.busy or self.connected: return
+        from .simulation_ui import open_simulator
+        open_simulator(self.root)
 
     def workspace_open(self):
         if self.busy or self.connected: return

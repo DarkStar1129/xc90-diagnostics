@@ -1,3 +1,17 @@
+# XC90 Workbench 0.1.35 — Recorded dashboards and event analysis
+
+See RELEASE_035.md for current release instructions.
+
+# XC90 Workbench 0.1.34 — Intelligent Fault Investigation
+
+See RELEASE_034.md for the new offline fault investigation interface and Collector 0.4.5 support.
+
+# XC90 Workbench 0.1.33
+
+See [RELEASE_033.md](RELEASE_033.md) for the new network explorer, transport laboratory and SQL import. Keep previous release as fallback.
+
+## Prior release documentation
+
 # 0.1.32 — Offline diagnostic workspace
 
 Extract to a new folder. Close older Workbench and back up research.sqlite3 before starting. Launch_Workbench.bat; stay disconnected. Open Session review > Research workspace. Import your existing successful VIDA SQL research ZIP first if not already imported. The private SQL export is not bundled.

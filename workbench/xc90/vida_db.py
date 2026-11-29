@@ -26,7 +26,25 @@ REQUIRED={
  'status':('dataset','status','rows','error'),
  'ecu_info':('ecu_info_id','workshop_id','ecu','diagnum','partnum','variant_id','ecu_address','ecu_status'),
  'enum_values':('variant_id','block_id','identifier','compare_value','operator','label'),
- 'fault_details':('fault_id','readout_id','symptom_id','is_active','time_first_set','calculate_using_counters')}
+ 'fault_details':('fault_id','readout_id','symptom_id','is_active','time_first_set','calculate_using_counters'),
+ 'body_configs':('variant_id','diagnum','ecu_name','config_id','comm_address','can_address','address_size'),
+ 'freeze_frame_index':('frame_id','fault_id','readout_id','parameter_id','block_id'),
+ 'config_details':('variant_id', 'config_id', 'bus_id', 'protocol_id', 'bus_rate', 'physical_address', 'functional_address', 'can_tx', 'can_rx', 'priority', 'gateway_config_id'),
+ 'parameter_layout':('variant_id', 'block_id', 'parent_block_id', 'identifier', 'sort_order', 'excluded', 'composite', 'freeze_frame_flag'),
+ 'fault_flags':('fault_id', 'readout_id', 'show_always', 'ok_if_intermittent', 'is_active', 'calculate_using_counters'),
+ 'linked_frames':('frame_id', 'fault_id', 'readout_id', 'parameter_id', 'block_id', 'name', 'value'),
+ 'counter_schema':('TABLE_NAME', 'COLUMN_NAME', 'DATA_TYPE'),
+ 'status_identifiers':('fault_id', 'readout_id', 'identifier', 'value'),
+ 'fault_counters':('fault_id', 'readout_id', 'counter_name', 'value'),
+ 'status_schema':('TABLE_NAME', 'COLUMN_NAME', 'DATA_TYPE'),
+ 'service_schema':('TABLE_NAME', 'COLUMN_NAME', 'DATA_TYPE'),
+ 'image_schema':('TABLE_NAME', 'COLUMN_NAME', 'DATA_TYPE'),
+ 'vehicle_models':('model_id', 'name'),
+ 'model_years':('year_id', 'name'),
+ 'document_catalog':('document_id', 'vcc_number', 'title', 'path'),
+ 'document_profiles':('document_id', 'model_id', 'year_id'),
+ 'document_count':('document_count',),
+}
 
 def load(path):
     with zipfile.ZipFile(path) as z:
@@ -156,6 +174,14 @@ def render(db,manifest,data,matches):
     for r in data.get('ecu_info',[]):
         lines.append('{ecu} | diagnostic {diagnum} | part {partnum} | variant {variant_id} | raw address {ecu_address} | workshop {workshop_id} | status {ecu_status}'.format(**r))
     if not data.get('ecu_info'): lines.append('No ECU history metadata in this import (optional 0.4.1 dataset).')
+    from .body_variants import candidates
+    body, conflicts = candidates(data)
+    lines.append('Body variant catalog candidates: %d (not vehicle-confirmed)' % len(body))
+    for b in body:
+        if b['state'] == 'Exact evidence candidate':
+            lines.append('  {module} | variant {variant_id} | {diagnum} | {evidence}'.format(**b))
+    for warning in conflicts: lines.append('  REVIEW: '+warning)
+    lines.append('Freeze-frame index rows: %d (raw linkage metadata)' % len(data.get('freeze_frame_index',[])))
     lines.append('Enumerated value rows: %d (raw labels/operators; search metadata to review)'%len(data.get('enum_values',[])))
     lines+=['','EXPORTED FAULT HISTORY (unverified vehicle association)']
     readouts={r['readout_id']:r for r in data.get('readouts',[])}
@@ -197,7 +223,7 @@ def search(path,query):
         db.execute(SCHEMA)
         for digest,raw in db.execute('SELECT digest,datasets FROM vida_db_imports ORDER BY rowid DESC'):
             data=json.loads(raw); variants={v['variant_id']:v for v in data.get('variants',[])}
-            for k in ('variants','configs','parameters','enum_values','ecu_info'):
+            for k in ('variants','configs','parameters','enum_values','ecu_info','body_configs','config_details','parameter_layout','counter_schema'):
                 for r in data.get(k,[]):
                     v=variants.get(r.get('variant_id',''),{}); values=' | '.join(str(x) for x in r.values())
                     context=' '.join(v.values())
