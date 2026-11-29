@@ -467,6 +467,11 @@ class Application:
         self.events_button.pack(side="left")
         self.service_button = ttk.Button(row,text="Service document catalog",command=self.service_open)
         self.service_button.pack(side="left",padx=5)
+        self.service_library_button = ttk.Button(row,text="Private service library",command=self.service_library_open)
+        self.service_library_button.pack(side="left",padx=5)
+        row = ttk.Frame(review); row.pack(fill="x", pady=(0, 8))
+        self.maintenance_button = ttk.Button(row,text="Maintenance and reliability center",command=self.maintenance_open)
+        self.maintenance_button.pack(side="left")
         ttk.Label(review, textvariable=self.review_origin, wraplength=740).pack(anchor="w", pady=(0, 8))
         box = ttk.Frame(review)
         box.pack(fill="both", expand=True)
@@ -545,6 +550,8 @@ class Application:
         enable(self.investigation_button, idle and not self.connected)
         enable(self.events_button, idle and not self.connected)
         enable(self.service_button, idle and not self.connected)
+        enable(self.service_library_button, idle and not self.connected)
+        enable(self.maintenance_button, idle and not self.connected)
         enable(self.tcm_evidence_button, idle)
         enable(self.saved_graph_button, idle)
         enable(self.setup_button, idle)
@@ -1207,6 +1214,18 @@ class Application:
         from .event_ui import open_events
         from .knowledge import default_path
         open_events(self.root,default_path())
+
+    def maintenance_open(self):
+        if self.busy or self.connected: return
+        from .maintenance_ui import open_center
+        from .knowledge import default_path
+        open_center(self.root,default_path())
+
+    def service_library_open(self):
+        if self.busy or self.connected: return
+        from .service_library import open_library
+        from .knowledge import default_path
+        open_library(self.root,default_path())
 
     def service_open(self):
         if self.busy or self.connected: return

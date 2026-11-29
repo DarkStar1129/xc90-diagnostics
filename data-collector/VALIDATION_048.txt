@@ -1,0 +1,6 @@
+0.4.8 validation
+39 unittest tests passed (36 inherited + 3 new), Linux.
+Python 3.8 grammar parsed all Python files, not physical Win7 execution.
+New tests: exact archive duplicate detection, SQL count changes, identity/address gating, missing definition, aggregate privacy, invalid archive and service bundle.
+Real archives: earlier successful and failed SQL ZIPs, two November 28 VIDA captures, two byte-identical November 27 capture ZIPs. Duplicate identified, 17 body lookup candidates from successful SQL and captures. Two historical observation snapshots: 324 per-snapshot distinct request keys, 95 metadata matched, 229 lacking same-target identity. Do not count these as 324 unique measurements. No decode/live approval implied. Failed SQL export produced 95 unresolved identity/address observations. Original archives unchanged.
+Prior SQL query templates and PowerShell exporter unchanged. No new Windows/vehicle/SQL tests; existing unvalidated queries remain pending.

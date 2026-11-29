@@ -1,5 +1,9 @@
-XC90 Diagnostic Data Collector 0.4.6 — Service intelligence
-Read RELEASE_046.md. START_SERVICE_RESEARCH.bat (offline VIDA), CHECK_ENVIRONMENT.bat, SHARING_SUMMARY.bat.
+XC90 Diagnostic Data Collector 0.4.8 — Research coverage and quality
+Read RELEASE_048.md. REVIEW_COVERAGE.bat compares existing archives offline.
+
+XC90 Diagnostic Data Collector 0.4.7 — Targeted service documents
+Read RELEASE_047.md. EXTRACT_SERVICE_DOCUMENTS.bat --vcc VCC-123-1 (example only).
+See RELEASE_046.md for existing service metadata research. START_SERVICE_RESEARCH.bat (offline VIDA), CHECK_ENVIRONMENT.bat, SHARING_SUMMARY.bat.
 
 XC90 Diagnostic Data Collector 0.4.5 — Expanded SQL research
 See RELEASE_045.md. Double-click START_EXPANDED_RESEARCH.bat for the 22 explicit variant IDs.

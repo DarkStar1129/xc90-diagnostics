@@ -1,0 +1,15 @@
+# Workbench 0.1.37 — Maintenance and reliability center
+
+Windows 7 SP1 / 32-bit Python 3.8.10 target. Extract to a new directory. Keep 0.1.36. Close older Workbench and copy the existing research database before launch (include WAL/SHM if present; use a clean shutdown or SQLite backup instead of copying a live file).
+
+Launch_Workbench.bat, stay disconnected, then Session Review > Maintenance and reliability center. New record creates a planned repair or completed service; Edit changes fields. Use YYYY-MM-DD dates, whole miles, USD cost to cents, and optional manual due date and mileage. Enter the current odometer and click Refresh / assess due. A date OR mileage at its threshold is due; unknown mileage is not zero; completed records do not become due automatically. Make a new planned record for recurring service. No factory service intervals are inferred. Search covers title/system/parts/notes; parts are free-text per repair, not a separate structured parts inventory.
+
+Evidence links selects exact existing imported snapshots, fault records or service-document references. Assign Before, After or Reference. These are manual associations, not proof that records belong to the same car or that a repair succeeded. Use the existing Recorded dashboards / comparison views to compare measurements; linked repair records do not automatically calculate a health score. Notes and parts can contain private information. Print HTML report creates a new printable file, escaped as plain text.
+
+CSV template/import: export the exact blank template, map your existing spreadsheet into those columns, then save as UTF-8 CSV. Unknown fields may remain blank; title/status required. All rows validate before transactional insert; exact duplicate records skipped. Existing spreadsheet not included or automatically imported. No automatic deletion or overwrite of existing records.
+
+## Database protection
+
+Create verified backup uses the SQLite backup API, checks schema, integrity and foreign keys, and verifies the new copy. Verify database / backup is read-only. Recover to new file copies a selected verified backup into a NEW .sqlite3; it does not overwrite or activate the active database. Retain the original and close all Workbench windows before any manual replacement. To activate a recovered copy: close Workbench; make a separate safety copy of the current database and any sidecars; ensure no process uses the DB, then move the old DB and its sidecars out of the active directory, and copy the recovered standalone file to `%LOCALAPPDATA%\XC90 Workbench\research.sqlite3`. Keep the old files for rollback. Reopen and verify your data. For an uncertain WAL state, do not manually replace; use verified backup first. Backups are not encrypted; store on private media. Verification detects corruption, not malicious modification/authenticity. No automatic retention or scheduling.
+
+New tables are additive under existing schema v1. No live diagnostic logic or requests changed. Linux tests/smoke only; physical Windows 7 acceptance pending.

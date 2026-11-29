@@ -1,6 +1,10 @@
-# XC90 Workbench 0.1.35 — Recorded dashboards and event analysis
+# XC90 Workbench 0.1.37 — Maintenance and reliability center
 
-See RELEASE_035.md for current release instructions.
+See RELEASE_037.md for the new maintenance center, CSV import, repair evidence links and verified backup/recovery.
+
+# XC90 Workbench 0.1.36 — Private service library
+
+See RELEASE_036.md for current release instructions; RELEASE_035.md covers the retained recorded dashboard.
 
 # XC90 Workbench 0.1.34 — Intelligent Fault Investigation
 

@@ -1,0 +1,6 @@
+Collector 0.4.7 validation
+Linux unittest discovery: 36 tests passed (33 inherited + 3 new).
+New tests cover binary chunks in reverse order, invalid lengths, missing and duplicate chunks, explicit local/ID restrictions, XC90 model/year filtering, partial archive, duplicate reference selection, no overwrite, and offline integrity report.
+Mock SQLCMD -> actual service ZIP -> Workbench import and search passed with synthetic compressed XML.
+No changes to existing SQL templates, PowerShell export, or SQLCMD general extraction code.
+No actual Windows 7, SQLCMD binary chunk query, ServiceRep or graphics database execution tested.

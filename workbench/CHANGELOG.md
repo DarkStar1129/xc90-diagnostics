@@ -1,3 +1,9 @@
+## 0.1.37
+Maintenance records, user-defined due dates/mileage, repair evidence links, CSV template/import, printable HTML and verified SQLite backup/recovery to new files. No live changes.
+
+## 0.1.36
+Private service-document ZIP import, bounded XML decoding, searchable local text, VCC/graphic references, graphic preview and original-file export, catalog command copy. No live diagnostic changes.
+
 ## 0.1.35
 Recorded dashboards, custom presets, offline threshold event windows, service catalog, raw counter import.
 

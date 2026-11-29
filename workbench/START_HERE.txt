@@ -1,3 +1,11 @@
+XC90 Workbench 0.1.37
+Read RELEASE_037.md. Launch_Workbench.bat; stay disconnected.
+Session Review > Maintenance and reliability center.
+
+XC90 Workbench 0.1.36
+Read RELEASE_036.md. Launch_Workbench.bat; stay disconnected.
+Session Review > Private service library. For diagnostic SQL metadata use the existing VIDA SQL import.
+
 XC90 Workbench 0.1.35
 Read RELEASE_035.md. Run Launch_Workbench.bat; stay disconnected. Session Review > Recorded dashboards / event analysis or Service document catalog.
 
