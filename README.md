@@ -6,7 +6,7 @@ Three tools from the ongoing 2007 Volvo XC90 3.2 AWD diagnostics project. Each h
 | --- | --- | --- | --- |
 | XC90 Workbench | 0.1.32 | Windows diagnostics with Mongoose JLR, plus offline review, recordings, and VIDA research | [Workbench README](workbench/README.md) |
 | XC90 Diagnostic Data Collector | 0.4.2 | Capture session evidence, export research from a local VIDA installation, and check archive integrity | [Collector README](data-collector/README.txt) |
-| Mongoose JLR for CachyOS | 0.1.1 | Arch packaging overlay and USB preflight for the experimental upstream Linux J2534 library | [CachyOS README](cachyos-driver/README.md) |
+| Mongoose JLR for CachyOS | 0.2.1 | Arch packaging overlay, native Python J2534 SDK, and expanded adapter health diagnostics | [CachyOS README](cachyos-driver/README.md) |
 
 ## Getting started
 
@@ -23,7 +23,7 @@ Run these commands from the repository root using Python 3 on Linux:
 ```sh
 (cd workbench && python3 -m unittest discover -s tests)
 (cd data-collector && python3 -m unittest discover)
-(cd cachyos-driver && python3 -m unittest -v test_doctor)
+(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health)
 ```
 
 ## Progress
@@ -32,7 +32,7 @@ Run these commands from the repository root using Python 3 on Linux:
 | --- | --- |
 | Workbench | 0.1.33 with the proposed vehicle network interface |
 | Data Collector | Next release combining the proposed 0.4.3 work with expanded SQL research and body-module variant discovery |
-| CachyOS adapter tooling | 0.2.0 native Python J2534 SDK |
+| CachyOS adapter tooling | Validate the 0.2.1 package build and USB-only diagnostics on CachyOS |
 
 The starting point is a source snapshot of the three available release archives. Existing platform and hardware validation notes are in the component directories.
 

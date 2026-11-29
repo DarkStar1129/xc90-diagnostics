@@ -9,4 +9,6 @@ _Static_assert(offsetof(PASSTHRU_MSG, ExtraDataIndex) == 20, "Unexpected field o
 _Static_assert(sizeof(SCONFIG) == 8, "Unexpected SCONFIG ABI");
 _Static_assert(offsetof(SCONFIG_LIST, ConfigPtr) == 8, "Unexpected native x86_64 pointer offset");
 _Static_assert(sizeof(SCONFIG_LIST) == 16, "Unexpected native x86_64 list ABI");
+_Static_assert(offsetof(SBYTE_ARRAY, BytePtr) == 8, "Unexpected byte array pointer offset");
+_Static_assert(sizeof(SBYTE_ARRAY) == 16, "Unexpected byte array ABI");
 int main(void) { return 0; }

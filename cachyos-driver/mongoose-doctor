@@ -79,7 +79,7 @@ def main():
     devices = discover()
     lib = library_check()
     status = readiness(devices, lib)
-    report = {'version': '0.1.1', 'kernel': platform.release(), 'architecture': platform.machine(),
+    report = {'version': '0.2.1', 'kernel': platform.release(), 'architecture': platform.machine(),
               'expected_usb_id': ':'.join(EXPECTED), 'devices': devices, 'other_vendor_devices': vendor_candidates(), 'library': lib,
               'tools': {name: shutil.which(name) for name in ('mongoose-diag', 'mongoose-client', 'mongoose-socketcan')},
               'status': status, 'vehicle_communication_tested': False}

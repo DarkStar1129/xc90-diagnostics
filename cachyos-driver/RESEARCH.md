@@ -1,4 +1,4 @@
-# Driver research and evidence gates — 0.1.1
+# Driver research and evidence gates — 0.2.0
 
 ## Sources and scope
 - https://github.com/dgcarr/Mongoose-USB-2-OBDII-Linux-Driver — primary transport, fixed-width ABI, upstream LGPL-2.1-or-later; keep pinned commit unchanged.
@@ -19,10 +19,22 @@ Only the first six supplemental repositories' README files were examined; other 
 ## Evidence gates
 1. Build and verify package. Confirm actual USB VID/PID, USB revision, CDC-ACM binding, local permissions, 14 exported names. A USB revision is not necessarily a firmware version.
 2. Adapter-only identity, open/close, version and battery reading where possible without a vehicle. Compare against known-good Windows J2534 reports. Keep logs local; redact serials before sharing. No arbitrary raw command replay or firmware operations.
-3. Add offline ABI tests and mock library fixtures, separate driver process and explicit device selection. Compare error codes and lifecycle behavior with Windows using equivalent benign operations. No unsupported protocol claims from symbols alone.
+3. Add offline ABI tests and explicit device selection, then consider separate driver process isolation. No simulated adapter is planned. Compare error codes and lifecycle behavior with Windows using equivalent benign operations. No unsupported protocol claims from symbols alone.
 4. Review existing known-good VIDA diagnostics and determine actual P2 bus and addressing. Confirm adapter electrical behavior in an appropriate bench environment before CAN attachment. Raw 29-bit CAN and 29-bit ISO-TP are separate features. A bridge refusing outgoing frames is not proof of electrical listen-only operation. No blind bitrate sweeps.
 5. Controlled read-only vehicle validation, stationary with stable battery support. Stop on anomalous voltage, warnings, timeouts, new DTCs, bus errors or disconnection. Compare against known-good VIDA. No security access, programming, actuator commands, clearing codes, firmware or configuration changes.
 6. Native Workbench and Collector backend only after evidence supports individual functions. Secondary bus pin switching remains unimplemented; research must establish hardware support before code changes. Maintain Windows fallback.
 
 ## Actual local validation
 13 overlay unittest cases pass; shell syntax checked. Vendor inventory executed on both supplied ZIP files. Full upstream build and C ABI check against actual header pending on CachyOS. No hardware tests. No GitHub changes.
+
+## Toolbox 3 installer (additional local evidence)
+
+- Archive: `J2534Toolbox3Installer-1.msi_.zip`; MSI member `J2534Toolbox3Installer 1.msi`, 29,491,200 bytes, ZIP member timestamp 2024-09-13 13:24:38 (not an authenticated release date).
+- Archive SHA-256: `8701e0c5223c15adf7776c65b0f1de601dba9ed62faae2293b966b4fae781d1b`. MSI SHA-256: `7665360ac9ba16507d490e9a68600e6f4346aa9185896d2ebae18e7e5a0e5f94`.
+- Static MSI compound-file signature and embedded strings identify `J2534Toolbox 3 Installer`, product version `3.5.30.0`, manufacturer `J2534 LLC`, and a .NET Framework 4.0 prerequisite. The file table strings reference `DrewTech.Driver.J2534.dll` (adjacent version marker 1.2.0.0), `DrewTech.Driver.OBD2.dll` (1.3.2.0), `DrewTech.Toolbox.Components.DeviceCheck.dll`, `DrewTech.Toolbox.Components.Diagnostics.dll`, `J2534 Toolbox User Guide.chm` and Windows `libusb0.dll` / `libusb0.sys`.
+- These are static string observations, not an extracted MSI table, executed device test or verified digital signature. No proprietary code or installer is distributed. No new wire-protocol evidence or native Linux ABI follows from these filenames. The Toolbox can be used on the existing Windows machine to compare benign firmware/API/voltage information if supported by the installed utility, with OBD disconnected; avoid updates, programming and remote support features.
+- 0.2.0: 32 Python tests passed (19 SDK, 13 prior preflight); no simulated adapter included. Real native library compilation and adapter calls remain untested.
+
+## 0.2.1 health diagnostics
+
+The Toolbox component inventory motivated adapter health checks but is not evidence of its runtime behavior or additional native commands. This release uses only the existing native SDK open/version/READ_VBATT/close interface, plus Linux metadata and bounded subprocesses. No vendor binaries, fake adapter, wire changes, pin switching or CAN channel use in the health utility. Local validation: 56 Python tests (including 24 new health tests), covering selection, access, USB change detection, timeout/crash reporting, missing native library, argument bounds and stop-on-failure policy. Native build and physical tests remain pending.
