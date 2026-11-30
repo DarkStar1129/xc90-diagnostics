@@ -1,3 +1,9 @@
+XC90 Workbench 0.1.45
+READ RELEASE_045.md before launch. First experimental live emissions clear; not car-tested.
+Extract separately; back up local research.sqlite3. Launch_Workbench.bat.
+Stay disconnected for offline service research and evidence review.
+No live SRI reset, manufacturer-specific erase or key programming.
+
 XC90 Workbench 0.1.41
 Read RELEASE_039.md. Launch_Workbench.bat; stay disconnected.
 Header > Integrated workspace.

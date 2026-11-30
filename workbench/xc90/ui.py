@@ -9,7 +9,7 @@ from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import ttk, messagebox, filedialog, simpledialog
 
 from . import VERSION
 from .j2534 import J2534, discover_drivers
@@ -30,7 +30,7 @@ from .volvo_uds import MODULES
 from .tcm_temperature import latest as latest_temperature
 
 
-COVERAGE = """XC90 WORKBENCH 0.1.34 — READ-ONLY DIAGNOSTICS
+COVERAGE = """XC90 WORKBENCH — READ-ONLY DIAGNOSTIC COVERAGE (historical); see RELEASE_045 for separate experimental service path
 
 0.1.29: Session review -> Import VIDA evidence / Nov 27 baseline. Offline only;
 raw candidate identifiers do not authorize new live reads.
@@ -165,7 +165,7 @@ Retention: 20,000 samples/trace rows, 200 request summaries, 30 Volvo operations
 class Application:
     def __init__(self, root):
         self.root = root
-        self.root.title("XC90 Workbench " + VERSION + " | read-only prototype")
+        self.root.title("XC90 Workbench " + VERSION + " | diagnostic / experimental service prototype")
         width = min(1060, max(800, self.root.winfo_screenwidth() - 80))
         height = min(700, max(540, self.root.winfo_screenheight() - 100))
         self.root.geometry("%dx%d" % (width, height))
@@ -309,6 +309,8 @@ class Application:
         self.scan_button.pack(side="left")
         self.vin_button = ttk.Button(row, text="Read VIN", command=self.read_vin)
         self.vin_button.pack(side="left", padx=5)
+        self.clear_button = ttk.Button(row, text="Experimental emissions clear...", command=self.prepare_clear)
+        self.clear_button.pack(side="left", padx=5)
         ttk.Label(codes, text="Emissions-related OBD results only. An empty table is not a clean full-vehicle scan.",
                   wraplength=940).pack(anchor="w", pady=(0, 8))
         self.code_tree = self.tree(codes, ("ecu", "type", "code", "status"),
@@ -525,7 +527,7 @@ class Application:
             self.banner.set("SIMULATOR SELECTED — fictional data; no vehicle connection")
             self.banner_label.configure(bg="#fff0c2", fg="#664600")
         else:
-            self.banner.set("HARDWARE SELECTED — read-only engine diagnostics")
+            self.banner.set("HARDWARE SELECTED — reads plus separately confirmed experimental emissions clear")
             self.banner_label.configure(bg="#dcecf8", fg="#17466a")
         self.update_controls()
 
@@ -570,6 +572,7 @@ class Application:
             enable(widget, ready)
         for widget in (self.snapshot_button, self.log_button):
             enable(widget, ready and self.has_supported)
+        enable(self.clear_button, ready and self.session.source == "hardware" and not getattr(self.session.transport, "_service_clear_attempted", False))
         enable(self.stop_button, self.busy)
         enable(self.volvo_button, ready)
         enable(self.cem_button, ready and self.session.source == "hardware")
@@ -705,6 +708,20 @@ class Application:
                 row = session.sample_adapter_voltage()
                 self.post("voltage", (session, row, time.monotonic()))
             self.executor.submit(work)
+
+    def prepare_clear(self):
+        from .active_service import prepare, SCOPE
+        if not self.connected or self.busy or self.closing or self.session.source != "hardware": return
+        if not messagebox.askyesno("Experimental emissions clear — NOT vehicle validated",
+            SCOPE + "\n\nClears emissions diagnostic evidence and can reset readiness. This cannot clear Volvo-only faults. Do not use to conceal defects. Save full VIDA DTC/counter/freeze-frame evidence first. Close VIDA. Confirm parked in P, parking brake set, ignition II, engine off, stable supported battery, and faults investigated. Continue with read-only preflight?", parent=self.root): return
+        vin = simpledialog.askstring("Verify vehicle", "Enter VIN from your vehicle (17 characters):", parent=self.root)
+        if not vin: return
+        evidence = filedialog.askopenfilename(parent=self.root, title="Select saved pre-service VIDA diagnostic evidence (retain original)")
+        if not evidence: return
+        audit = filedialog.asksaveasfilename(parent=self.root, title="New private operation audit", defaultextension=".jsonl", initialfile="service-clear-audit.jsonl")
+        if not audit: return
+        session=self.session
+        self.run("Prepare emissions clear", lambda: prepare(session.transport, vin, evidence, audit, True, self.stop))
 
     def disconnect(self):
         self.run("Disconnect", self.session.close)
@@ -1477,6 +1494,25 @@ class Application:
             self.status.set("Operation failed; adapter closed. Export the report for troubleshooting.")
             if not self.closing:
                 messagebox.showerror(name + " failed", error)
+        elif name == "Prepare emissions clear":
+            from .active_service import execute, CONFIRM, SCOPE, append
+            self.status.set("Preflight saved; no clear sent.")
+            if not self.closing and not self.stop.is_set():
+                b=result.before
+                text=(SCOPE+"\n\nStored: "+str(b['stored'])+"\nPending: "+str(b['pending'])+"\nReadiness: "+str(b['monitor'])+"\nAdapter / ECM voltage: "+str(b['adapter_v'])+" / "+str(b['ecm_v'])+" V\n\nThis may erase diagnostic data and reset readiness. No permanent-code or all-responder verification. Confirm conditions remain safe. Type CLEAR EMISSIONS to attempt exactly once.")
+                answer=simpledialog.askstring("Final confirmation — experimental",text,parent=self.root)
+                if answer==CONFIRM and not self.closing and self.connected and self.session.transport is result.transport:
+                    session=self.session
+                    self.run("Experimental emissions clear",lambda:execute(result,session.transport,answer,self.stop))
+                    return
+            try: append(result.log,'cancelled',{'note':'No clear sent'})
+            except OSError: pass
+        elif name == "Experimental emissions clear":
+            self.code_tree.delete(*self.code_tree.get_children())
+            self.session.codes={};self.session.monitors={}
+            self.monitor_label.set("Previous generic scan invalidated. Read engine codes again.")
+            self.status.set(result['status']+" | Audit saved separately; read engine codes again.")
+            messagebox.showinfo("Experimental service result",result['status']+"\n\n"+result['scope']+"\n\nPrivate audit: "+result['audit'],parent=self.root)
         elif name == "Connect":
             self.connected = True
             info = result["adapter"]

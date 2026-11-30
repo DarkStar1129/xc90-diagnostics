@@ -1,0 +1,12 @@
+Collector 0.5.7 validation
+68 automated tests passed: 65 inherited + 3 new.
+22 GUI forms rendered in Linux Xvfb.
+Actual latest SQLCMD archive verified; 7714/7714 catalog and 9300/9300
+applicability records, no unresolved exported profile descriptions.
+Actual DIM worksheet: 11 service-related rows in 7 groups, observations blank.
+Cross-application synthetic J2534 service audit + original report + optional
+post report bundle created by Collector; verified independently in Workbench.
+Invalid audit order and bad ZIP manifest rejected. No live vehicle requests.
+SQL queries and backends unchanged; no new SQL execution tests required.
+Python 3.8 syntax and ZIP manifest verification performed during packaging.
+Physical Windows 7 GUI acceptance pending. Raw source files remain private.

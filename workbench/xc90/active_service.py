@@ -1,0 +1,122 @@
+"""One-shot experimental generic emissions clear. No arbitrary write interface.
+The ordinary read allowlists remain unchanged. No SRI or manufacturer writes.
+"""
+import hashlib, json, math, os, re, time
+from pathlib import Path
+from .obd import decode_pid, decode_dtcs, decode_monitor, decode_vin
+from .volvo_uds import decode_response
+from .session import stamp
+
+RESPONSE=0x18DAF110
+SCOPE='Functional generic emissions broadcast; only ECM responder 18DAF110 is configured for verification. Other emissions ECUs may act. Not all-module Volvo clearing.'
+CONFIRM='CLEAR EMISSIONS'
+MAX_EVIDENCE=32*1024*1024
+MIN_V,MAX_V=12.2,14.8  # conservative project limits, not manufacturer specifications
+
+
+def voltage(t):
+    v=t.voltage()
+    if not isinstance(v,(int,float)) or isinstance(v,bool) or not math.isfinite(v) or not MIN_V<=v<=MAX_V:
+        raise ValueError('Adapter supply outside project limits 12.2–14.8 V or unavailable; no clear authorized')
+    return v
+
+
+def guard(t):
+    if (t.source!='hardware' or t.can_bits!=29 or t.baud!=500000 or t.channel is None or
+        t.request_id!=0x18DB33F1 or t.filter_pairs!=[(RESPONSE,0x18DA10F1)]):
+        raise ValueError('Requires open hardware XC90 29-bit/500k profile with recorded ECM filter')
+    if getattr(t,'_service_clear_attempted',False):raise ValueError('Clear already attempted on this connection; no automatic or same-connection retry')
+
+
+def check_stop(stop):
+    if stop is not None and stop.is_set():raise ValueError('Operation stopped; no further requests')
+
+
+def sample(t,vin,stop=None):
+    """Fresh independent reads, never cached dashboard values."""
+    raw={}
+    def read(p,uds=False):
+        check_stop(stop)
+        replies=t.uds_request(0x10,p,timeout=3,stop=stop) if uds else t.request(p,timeout=2)
+        if set(replies)!={RESPONSE}:raise ValueError('Missing or unexpected responder for '+p.hex())
+        b=replies[RESPONSE];raw[p.hex()]=b.hex();return b
+    v=voltage(t)
+    if decode_vin(read(b'\x09\x02'))!=vin:raise ValueError('Fresh VIN does not match typed vehicle VIN')
+    p=b'\x22\xf1\x10';diag=decode_response(0x10,p,read(p,True))['value']
+    if re.sub(r'\s+','',diag).upper()!='30788964AA':raise ValueError('ECM diagnostic identity differs from recorded XC90 variant')
+    stored=decode_dtcs(read(b'\x03'),3);pending=decode_dtcs(read(b'\x07'),7)
+    monitor=decode_monitor(read(b'\x01\x01'))
+    rpm=decode_pid(0x0c,read(b'\x01\x0c'))['value'];speed=decode_pid(0x0d,read(b'\x01\x0d'))['value']
+    ecu_v=decode_pid(0x42,read(b'\x01\x42'))['value']
+    if rpm!=0 or speed!=0:raise ValueError('Engine must be stopped and vehicle stationary')
+    if not MIN_V<=ecu_v<=MAX_V:raise ValueError('ECM supply outside project limits')
+    if monitor['reported_dtc_count']!=len(stored):raise ValueError('Stored DTC count differs from monitor report')
+    return {'utc':stamp(),'vin_sha256':hashlib.sha256(vin.encode('ascii')).hexdigest(),'diag':diag,
+            'adapter_v':v,'ecm_v':ecu_v,'rpm':rpm,'speed_kmh':speed,'stored':stored,'pending':pending,'monitor':monitor,'raw':raw}
+
+
+def digest_file(path):
+    p=Path(path)
+    with p.open('rb') as f:data=f.read(MAX_EVIDENCE+1)
+    if not data or len(data)>MAX_EVIDENCE:raise ValueError('External diagnostic evidence must be nonempty and at most 32 MiB')
+    return {'name':p.name,'size':len(data),'sha256':hashlib.sha256(data).hexdigest(),'note':'User-selected external pre-service report; contents not authenticated or completeness-checked. Retain original.'}
+
+
+def append(path,event,data,create=False):
+    with Path(path).open('x' if create else 'r+',encoding='utf-8') as f:
+        if not create:f.seek(0,os.SEEK_END)
+        f.write(json.dumps({'format':'xc90-active-service-1','event':event,'utc':stamp(),'data':data},allow_nan=False,sort_keys=True)+'\n');f.flush();os.fsync(f.fileno())
+
+
+class Prepared:
+    def __init__(self,t,vin,log,before,external):
+        self.transport=t;self.vin=vin;self.log=Path(log);self.before=before;self.external=external;self.when=time.monotonic();self.used=False;self.prepared_hash=hashlib.sha256(self.log.read_bytes()).hexdigest()
+
+
+def prepare(t,vin,external_path,log,attested=False,stop=None):
+    guard(t)
+    if attested is not True:raise ValueError('Confirm Park, parking brake, ignition II, engine off, supported battery and saved full VIDA evidence')
+    vin=vin.strip().upper()
+    if not re.fullmatch(r'[A-HJ-NPR-Z0-9]{17}',vin):raise ValueError('Enter exact 17-character vehicle VIN')
+    if Path(log).exists():raise FileExistsError('Select a NEW audit JSONL file')
+    external=digest_file(external_path)
+    before=sample(t,vin,stop)
+    if not before['stored'] and not before['pending']:raise ValueError('No generic DTCs observed; unnecessary clear refused')
+    check_stop(stop)
+    append(log,'prepared',{'scope':SCOPE,'before':before,'external':external,'conditions_user_confirmed':True,'limits_v':[MIN_V,MAX_V]},True)
+    return Prepared(t,vin,log,before,external)
+
+
+def execute(p,t,confirmation,stop=None):
+    """Never retries. If a native write raises, ECU effect is unknown."""
+    if not isinstance(p,Prepared) or p.used or p.transport is not t:raise ValueError('Invalid or consumed preparation')
+    p.used=True
+    if confirmation!=CONFIRM:raise ValueError('Explicit confirmation required')
+    guard(t)
+    if time.monotonic()-p.when>120:raise ValueError('Preparation expired; no clear sent')
+    if p.log.stat().st_size>1024*1024 or hashlib.sha256(p.log.read_bytes()).hexdigest()!=p.prepared_hash:raise ValueError('Prepared audit changed; no clear sent')
+    fresh=sample(t,p.vin,stop)
+    if any(fresh[k]!=p.before[k] for k in ('vin_sha256','diag','stored','pending','monitor')):raise ValueError('Diagnostic state changed; start a new reviewed preparation')
+    check_stop(stop)
+    if time.monotonic()-p.when>120:raise ValueError('Preparation expired during recheck')
+    # Durable evidence before the single possible write, then final safety observations.
+    append(p.log,'armed',fresh)
+    check_stop(stop);voltage(t)
+    result={'status':'Uncertain: write not verified','scope':SCOPE,'audit':str(p.log),'ack':None,'after':None}
+    try:
+        # The transport sets its attempt flag BEFORE entering the native write path.
+        replies=t._clear_emissions_once(stop=stop)
+        result['ack']={format(a,'X'):b.hex() for a,b in replies.items()}
+        ack=set(replies)=={RESPONSE} and replies[RESPONSE]==b'\x44'
+        append(p.log,'response',{'replies':result['ack'],'positive_ecm_reply':ack})
+        if stop is not None and stop.is_set():result['status']='Unknown: stopped after possible transmission; rescan manually'
+        else:
+            after=sample(t,p.vin,stop);result['after']=after
+            if ack:
+                result['status']='ECM acknowledged; stored/pending now empty' if not after['stored'] and not after['pending'] else 'ECM acknowledged; faults remain or returned'
+            else:result['status']='No exact positive ECM acknowledgment; operation outcome unverified'
+    except Exception as e:
+        result['status']='Unknown: possible transmission; do not retry automatically';result['error']=str(e)[:500]
+    try:append(p.log,'finished',result)
+    except OSError as e:result['status']='Audit finalization failed; possible transmission, preserve prepared/armed file and rescan';result['error']=str(e)[:500]
+    return result

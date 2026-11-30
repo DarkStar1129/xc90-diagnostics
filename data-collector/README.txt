@@ -1,5 +1,5 @@
-XC90 Diagnostic Data Collector 0.5.5 — Guided validation and service library
-Read RELEASE_051.md. Start START_RESEARCH_CENTER.bat. All previous batch tools remain available.
+XC90 Diagnostic Data Collector 0.5.7 — Service operation validation
+Read RELEASE_057.md. Start START_RESEARCH_CENTER.bat. All previous batch tools remain available.
 
 XC90 Diagnostic Data Collector 0.5.0 — Graphical research center
 Read RELEASE_050.md. Start START_RESEARCH_CENTER.bat. Existing batch tools remain available.
@@ -161,4 +161,4 @@ Latest release: 0.5.3. See RELEASE_053.md for new workflows and limitations.
 
 Latest release: 0.5.4. See RELEASE_054.md for workflows and limitations.
 
-Latest release: 0.5.5. See RELEASE_055.md.
+Latest release: 0.5.7. See RELEASE_057.md.

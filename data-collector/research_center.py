@@ -1,4 +1,4 @@
-"""Collector 0.5.5 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+"""Collector 0.5.7 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
 import os, re, sys, subprocess, threading, queue, datetime
 from pathlib import Path
 
@@ -7,6 +7,11 @@ ROOT=Path(__file__).resolve().parent
 SERVER=('Local SQL instance','text',r'.\VIDA')
 OUTPUT=('New output file (optional)','save','')
 TASKS={
+ 'Build active service bundle':('service_research.py',{'source':('Workbench operation audit JSONL','file',''),'external':('Original pre-service report','file',''),'after':('Optional post-service report','file',''),'output':OUTPUT},'Private ZIP; validates original pre-report hash, retains optional manually associated post-report. No vehicle commands.'),
+ 'DIM service reminder research':('service_research.py',{'source':('SQL research ZIP','file',''),'output':OUTPUT},'Offline DIM metadata and manual before/after reminder worksheet. No reset commands.'),
+ 'Review active service audit':('service_research.py',{'source':('Workbench active service JSONL or ZIP','file',''),'output':OUTPUT},'Offline structural and raw-field consistency review, not proof of origin or repair.'),
+ 'Service operation plan':('service_research.py',{'source':('SQL research ZIP','file',''),'operation':('Operation','choice:Engine DTC clear,Volvo module DTC clear,Service reminder reset','Service reminder reset'),'output':OUTPUT},'Offline procedure candidates and pre/post checklist; no reset or vehicle commands.'),
+ 'Compare service evidence':('service_research.py',{'source':('Before Workbench JSON','file',''),'after':('After Workbench JSON','file',''),'output':OUTPUT},'Compare matching generic fault responders in distinct hardware-labeled exports; not proof of service success.'),
  'Discover service dependencies':('document_extract.py',{'source':('Service ZIP','file','')},'Offline discovery of referenced graphics and documents. No SQL.'),
  'Extract referenced illustrations':('document_extract.py',{'server':SERVER,'source':('Verified service ZIP','file',''),'output':OUTPUT},'Explicitly retrieve discovered graphics only, maximum 12; no recursive extraction.'),
  'Verify completed worksheet':('guided_research.py',{'source':('Completed CSV','file','')},'Check worksheet format and reference values; not decoding validation.'),
@@ -64,6 +69,22 @@ def build_args(task,values,root=ROOT,exe=sys.executable):
         for k,flag in [('body','--body-candidates'),('service','--service-catalog'),('skip','--skip-history')]:
             if v[k]:cmd.append(flag)
         if backend=='powershell' and v['bypass']:cmd.append('--allow-bundled-script')
+    elif task=='Build active service bundle':
+        cmd+=['--bundle-audit',one('source',True),'--external',one('external',True)]
+        p=one('after')
+        if p:cmd+=['--post-report',p]
+        if not str(v['output']).strip():raise ValueError('New ZIP output required')
+    elif task in ('DIM service reminder research','Review active service audit'):
+        cmd+=['--sri' if task=='DIM service reminder research' else '--audit',one('source',True)]
+        if not str(v['output']).strip():raise ValueError('New JSON output required')
+    elif task=='Service operation plan':
+        from service_evidence import OPERATIONS
+        if v['operation'] not in OPERATIONS:raise ValueError('Unknown service operation')
+        cmd+=['--plan',one('source',True),'--operation',v['operation']]
+        if not str(v['output']).strip():raise ValueError('New JSON output required')
+    elif task=='Compare service evidence':
+        cmd+=['--before',one('source',True),'--after',one('after',True)]
+        if not str(v['output']).strip():raise ValueError('New JSON output required')
     elif task=='Build unified session':
         cmd+=[one('source',True)]
         for p in multi('recordings',4):cmd+=['--recording',p]
@@ -134,7 +155,7 @@ def open_center(root):
     cfgpath=cs.path_for(ROOT)
     try:cfg=cs.load(cfgpath)
     except (ValueError,OSError):cfg={"presets":{},"history":[],"theme":"Light"}
-    root.title('XC90 Diagnostic Research Center 0.5.5');root.geometry('980x720');root.minsize(750,550)
+    root.title('XC90 Diagnostic Research Center 0.5.7');root.geometry('980x720');root.minsize(750,550)
     top=ttk.Frame(root,padding=12);top.pack(fill='both',expand=True)
     ttk.Label(top,text='XC90 Diagnostic Research Center',font=('TkDefaultFont',16,'bold')).pack(anchor='w')
     ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',foreground='#405b73').pack(anchor='w',pady=(0,8))
@@ -153,7 +174,7 @@ def open_center(root):
         if kind=='multi':p=filedialog.askopenfilenames(parent=root);s='|'.join(p)
         elif kind=='dir':s=filedialog.askdirectory(parent=root)
         elif kind=='save':
-            ext='.zip' if task.get() in ('VIDA SQL research','Service documents','Build unified session') else '.csv' if task.get() in ('Service title search','Guided measurement worksheet') else ''
+            ext='.zip' if task.get() in ('VIDA SQL research','Service documents','Build unified session','Extract referenced illustrations','Build active service bundle') else '.csv' if task.get() in ('Service title search','Guided measurement worksheet') else '.json' if task.get() in ('Service operation plan','Compare service evidence','DIM service reminder research','Review active service audit') else ''
             s=filedialog.asksaveasfilename(parent=root,defaultextension=ext)
         else:s=filedialog.askopenfilename(parent=root)
         if s:vars[k].set(s)

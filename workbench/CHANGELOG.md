@@ -1,3 +1,11 @@
+## 0.1.45
+- Dedicated, guarded experimental generic emissions broadcast clear with fresh preflight and post-read audit.
+- Offline DIM SRI metadata and maintenance-linked audit / evidence bundle review.
+- No manufacturer-specific clear or reset. Physical Windows and vehicle verification pending.
+
+## 0.1.44
+Offline service operation simulation, user-reported external reset log, maintenance integration and next-service scheduling. No live changes.
+
 ## 0.1.39
 Integrated workspace, repair dashboard, module measurement filters, service search hints, light/dark preference, descriptive profile export and offline classic CAN inventory. No live changes.
 

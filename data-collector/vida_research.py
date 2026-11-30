@@ -16,7 +16,7 @@ def package(directory, output, server, variant_ids, skip_history, backend='power
             if total > MAX_BYTES: raise ValueError('Export exceeds 64 MiB; narrow research scope')
             files[p.name] = p.read_bytes()
     if 'status.csv' not in files: raise ValueError('No status file: PowerShell export did not complete')
-    manifest = {'format':'xc90-vida-research-1','collector_version':'0.5.5','created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(), 'server':server,'backend':backend,'variant_ids':variant_ids,'history_skipped':skip_history,'service_catalog_requested':service_catalog,'history_scope':'latest 100 readout IDs, may include other vehicles; not vehicle verified','files':{n:hashlib.sha256(b).hexdigest() for n,b in files.items()}}
+    manifest = {'format':'xc90-vida-research-1','collector_version':'0.5.7','created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(), 'server':server,'backend':backend,'variant_ids':variant_ids,'history_skipped':skip_history,'service_catalog_requested':service_catalog,'history_scope':'latest 100 readout IDs, may include other vehicles; not vehicle verified','files':{n:hashlib.sha256(b).hexdigest() for n,b in files.items()}}
     with zipfile.ZipFile(output,'x',zipfile.ZIP_DEFLATED) as z:
         for n,b in files.items(): z.writestr(n,b)
         z.writestr('manifest.json',json.dumps(manifest,indent=2))

@@ -8,7 +8,7 @@ import sys
 def main():
     if sys.version_info < (3, 8):
         sys.exit("Python 3.8 or newer required; Windows 7 target: Python 3.8.10 (32-bit).")
-    parser = argparse.ArgumentParser(description="XC90 Workbench: read-only J2534 prototype")
+    parser = argparse.ArgumentParser(description="XC90 Workbench: diagnostics and guarded experimental emissions clear")
     parser.add_argument("--list-drivers", action="store_true", help="List registered drivers; no DLL is loaded")
     parser.add_argument("--demo-report", metavar="PATH", help="Write a SIMULATED JSON report without hardware")
     parser.add_argument("--review-report", metavar="PATH", help="Review a saved Workbench JSON without loading a driver")

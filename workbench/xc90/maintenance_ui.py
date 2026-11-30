@@ -26,6 +26,10 @@ def open_center(root,path):
         if row:
             detail.insert('end','Due date: %s | Due miles: %s\n\nParts / consumables:\n%s\n\nNotes / verification:\n%s\n\nEvidence associations:\n'%(row['due_date'] or '—',row['due_mileage'] if row['due_mileage'] is not None else '—',row['parts'],row['notes']))
             for role,kind,key,label in m.links(path,row['id']):detail.insert('end',role+' | '+kind+' | '+label+'\n')
+            from .service_operations import history
+            ops=[r for r in history(path) if r['job_id']==row['id']]
+            if ops:detail.insert('end','\nExternal service-operation records (user reported):\n')
+            for op in ops:detail.insert('end',op['recorded_utc']+' | '+op['operation']+' | '+op['evidence']['method']+'\n')
         detail.configure(state='disabled')
     def refresh(*_):
         try:

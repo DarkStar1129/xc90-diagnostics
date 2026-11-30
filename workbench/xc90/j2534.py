@@ -1,7 +1,8 @@
 """Windows J2534-1 04.04 transport; standard OBD CAN (XC90 profile: 29-bit/500 kbit/s).
 
-The user explicitly opens the adapter. No flash, security, erase, reset,
-actuation, DLL registration, or driver-install functions here. The separate
+The user explicitly opens the adapter. No flash, security, manufacturer erase, reset,
+actuation, DLL registration, or driver-install functions here. The dedicated
+experimental generic emissions clear is gated by active_service. The separate
 body_live module binds captured diagnostic periodic-message calls for its CEM check.
 """
 import ctypes as C
@@ -291,6 +292,19 @@ class J2534:
         return self._exchange(payload, timeout, self.request_id,
                               {address for address, _ in self.filter_pairs}, matches)
 
+    def _clear_emissions_once(self, stop=None):
+        """Internal fixed service path only. Call through active_service's two-phase guard."""
+        if (self.channel is None or self.can_bits != 29 or self.baud != 500000 or
+                self.request_id != 0x18DB33F1 or self.filter_pairs != [(0x18DAF110, 0x18DA10F1)]):
+            raise DriverError("Unsupported clear profile")
+        if getattr(self, "_service_clear_attempted", False):
+            raise DriverError("Clear already attempted on this connection")
+        if stop is not None and stop.is_set():
+            raise DriverError("Operation stopped before clear")
+        self._service_clear_attempted = True
+        return self._exchange(b"\x04", 5.0, self.request_id, {0x18DAF110},
+                              matches, stop=stop, restrict_responder=True)
+
     def uds_request(self, target, payload, timeout=5.0, stop=None):
         volvo_uds.validate_request(target, payload)
         if self.channel is None:
@@ -344,7 +358,7 @@ class J2534:
         result = self._dll.PassThruWriteMsgs(self.channel, C.byref(outgoing), C.byref(count), 1000)
         record["write_result"], record["write_count"] = result, count.value
         self.trace("TX_RESULT", "J2534", "status=0x%02X count=%d" % (result, count.value))
-        self.check(result, "Send diagnostic read request")
+        self.check(result, "Send diagnostic request")
         if count.value != 1:
             raise DriverError("Adapter did not accept the complete request.")
         record["phase"] = "read responses"
