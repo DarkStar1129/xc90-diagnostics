@@ -26,6 +26,10 @@ Run these commands from the repository root using Python 3 on Linux:
 (cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health)
 ```
 
+## Working with AI assistants
+
+Claude and ChatGPT follow [AGENTS.md](AGENTS.md). Raw vehicle data stays in the git-ignored `private/` folder; assistants work from sanitized summaries produced by `tools/evidence/xc90_evidence.py`. See [docs/agents/README.md](docs/agents/README.md) for setup and [docs/agents/LINUX_NATIVE.md](docs/agents/LINUX_NATIVE.md) for the plan to run Workbench natively on CachyOS.
+
 ## Progress
 
 | Tool | Planned checkpoint |

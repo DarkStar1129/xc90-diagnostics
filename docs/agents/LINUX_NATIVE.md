@@ -1,0 +1,43 @@
+# Running Workbench natively on CachyOS / Arch
+
+Goal: use Workbench on CachyOS without Windows, while the Windows 7 workflow keeps working
+until Linux reaches parity. Based on the review of commit `c6fe496` (Workbench 0.1.45,
+Collector 0.5.7, CachyOS tooling 0.2.1).
+
+## Where things stand
+
+- **Offline features already run on Linux:** replay, report review and comparison, research
+  import, and the knowledge library. The Workbench, Collector and CachyOS test suites pass on
+  Python 3.13, apart from Tk-dependent tests when Tk isn't installed.
+- **Live diagnostics can't run on Linux yet.** The pinned native library (`dgcarr` commit
+  `d146b1e`) accepts only 11-bit ISO15765 (`src/j2534.cpp:229-231`, `src/can.cpp:93-94`), and
+  the XC90 profile uses 29-bit ISO15765 at 500 kbit/s. The SDK exposes no transmit. Pin-switched
+  low-speed CAN (needed for CEM/body reads) is unsupported.
+
+## Capability matrix
+
+| Capability | Windows backend | Linux SDK 0.2.1 / pinned library | Linux status |
+|---|---|---|---|
+| Offline replay, review, import | Python | n/a | Available |
+| Adapter discovery | Registry | `mongoose-doctor`, `mongoose-health report` | Available (mocked tests); real USB unverified |
+| Adapter version, voltage | `ReadVersion`, `READ_VBATT` | `read_version()`, `read_battery_mv()` | Available; adapter unverified |
+| Raw CAN receive | 29-bit with one transmit | Receive only | Receive only; Workbench raw capture unavailable |
+| ISO15765 29-bit request/response | `request()`, `uds_request()` | Not exposed; library is 11-bit only | **Unavailable**: needs native work |
+| Pin-switched CAN 125k (CEM) | `body_live` | No pin switching | **Unavailable** |
+| Emissions clear | Guarded, Windows only | n/a | **Unavailable by policy** |
+
+## Milestones
+
+Each is one or more single-purpose PRs (`workbench-change` skill), recorded in `HANDOFF.md`.
+
+| # | Milestone | Acceptance checks |
+|---|---|---|
+| M1 | **Offline Workbench on CachyOS.** Read-only research database for review paths; Tk-optional tests; XDG data path; backend capability declaration with an "offline only" banner; Collector/Workbench archive-format contract test | All suites pass on CachyOS with `tk`, and on 32-bit Python 3.8.10 on Windows 7. GUI starts under `xvfb-run` with no adapter. Database hash unchanged after search, library view and audit. Replay and synthetic import work |
+| M2 | **Integrity hardening.** Keep raw-capture frames when OBD restore fails; atomic exports; close watchdog for hung native calls; explicit Windows-only capability for the emissions clear | New tests for each; existing emissions-clear mocked tests unchanged and passing |
+| M3 | **Driver package and USB.** Clean `makepkg` build with checks; doctor uses the same absolute library path as the SDK; SDK installed outside version-specific `site-packages`; USB-only and adapter-only runs | Build/CTest/ABI/SDK logs kept; doctor, report, bench and watch JSON reviewed; failure drills (root, busy tty, unplug) behave |
+| M4 | **Visual refresh (Tk/ttk).** Font tokens (Atkinson Hyperlegible, then Segoe UI, then Noto Sans); status strip with HARDWARE/SIMULATION/REPLAY/OFFLINE badge; four main screens; scalable tables; keyboard shortcuts | Usable at 1366×768 and 1280×720 at 100% and 150% scale; keyboard-only walkthrough; Windows 7 screenshots |
+| M5 | **Linux adapter status in Workbench.** Lazily imported, subprocess-isolated backend for discovery, version and voltage only | Capability tests; no request/UDS/raw methods; Windows never imports the SDK |
+| M6 | **29-bit ISO-TP in the native library** (separate approval). Implement and verify against Windows captures of the same read-only requests, upstream if possible | Byte-for-byte comparison with Windows traces for one read-only request; no writes |
+| M7 | **First read-only live reads on Linux** (separate approval). Adapter voltage with OBD connected and no CAN channel, then one established read-only request at a time | Written test plan; single runs; traces kept; Windows/VIDA setup untouched |
+
+Until M6 and M7 are done, keep the Windows setup as the reference for any live work.

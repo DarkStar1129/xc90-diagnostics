@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./private/inbox/**)",
+      "Edit(./private/inbox/**)",
+      "Bash(git add -f:*)",
+      "Bash(git add --force:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)"
+    ]
+  }
+}
