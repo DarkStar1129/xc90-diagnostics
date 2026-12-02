@@ -1,19 +1,44 @@
-Mongoose JLR CachyOS edition 0.2.2 - test record (Claude, 2026-12-02)
-Environment: Ubuntu 24.04 container (not CachyOS), x86_64, Python 3.13.18, GCC 13.3.0, Clang 18.1.3, CMake 3.28.3.
-No Tk, no vcan kernel support, no adapter, no vehicle.
+Mongoose JLR CachyOS edition 0.2.2 - test record (Claude, 2026-12-02), implementation commit 0bd8b06
+Environment: Ubuntu 24.04 container (NOT CachyOS), x86_64, Python 3.13.18, GCC 13.3.0, Clang 18.1.3,
+CMake 3.28.3, makepkg/pacman 6.0.2 (Ubuntu package; CachyOS ships a newer pacman), systemd 255.
+No Tk, no vcan kernel support, no adapter, no vehicle. Upstream pin d146b1e (unchanged).
 
-python3 -m unittest test_doctor test_sdk test_health test_packaging   -> Ran 60 tests, OK
-  (v0.2.1 baseline: test_doctor test_sdk test_health -> Ran 56 tests, OK, reproduced)
-extracted mongoose-python-sdk-0.2.2.tar.gz: python3 -m unittest test_sdk test_health -> OK
-bash -n PKGBUILD -> OK
+Driver tooling (cachyos-driver/), 81 tests:
+  python3 -m unittest test_doctor test_sdk test_health test_packaging test_native
+    -> Ran 81, OK (skipped=5): the 5 test_native tests skip without MONGOOSE_TEST_LIBRARY
+  same with MONGOOSE_TEST_LIBRARY=<build>/libmongoose_j2534.so -> Ran 81, OK (no skips)
+    test_doctor 15, test_sdk 27, test_health 29, test_packaging 5, test_native 5
+  test_sdk + test_native against the GCC ASan+UBSan library (LD_PRELOAD libasan + libstdc++) -> OK, no reports
+  extracted mongoose-python-sdk-0.2.2.tar.gz: test_sdk test_health test_native (with library) -> OK
+  make-sdk-tarball.sh run 3 times -> byte-identical output
 
-Pinned upstream d146b1e, PKGBUILD cmake flags (-DMONGOOSE_LIBUSB=OFF -DMONGOOSE_HARDENING=ON -DBUILD_TESTING=ON):
-  GCC 13: 0 compiler warnings; ctest 16 passed, 3 skipped (socketcan_bridge, volvo_guide, socketcan_load: no vcan)
+Native (pinned upstream, PKGBUILD cmake options):
+  GCC 13: 0 warnings; ctest 16 passed, 3 skipped (socketcan_bridge, volvo_guide, socketcan_load: no vcan)
   GCC ASan+UBSan (-DMONGOOSE_SANITIZERS=ON): ctest 16 passed, 3 skipped, no sanitizer reports
   Clang 18 -Werror: ctest 16 passed, 3 skipped
-mongoose-abi-check.c with gcc and clang -std=c11 -Wall -Wextra -Werror -> builds and runs
-python -m mongoose_j2534 --library <build>/libmongoose_j2534.so exports -> 14 exports, ABI as expected
-SDK ctypes error paths against the real .so (plain and ASan+UBSan) -> expected statuses, no reports
+  (Clang sanitizer build not possible here: libclang_rt.asan missing; environment limit)
+  mongoose-abi-check.c, gcc and clang -std=c11 -Wall -Wextra -Werror against upstream header -> pass
+  python -m mongoose_j2534 --library <build>/libmongoose_j2534.so exports -> 14 exports, ABI as expected
 
-NOT run: makepkg, namcap, pacman install/remove, SocketCAN CTests, any adapter or vehicle test.
-Details: review/REVIEW-v0.2.1.md section 9.
+Packaging:
+  bash -n PKGBUILD -> ok; test_packaging (checksums, tarball == tree, versions, manifests, drop-in) -> ok
+  makepkg -d -f --holdver as an unprivileged user, Arch default CFLAGS/CXXFLAGS/LDFLAGS supplied by hand
+    -> exit 0; 0 compiler warnings; checksums validated; prepare() commit check; ctest 16 passed 3 skipped;
+       doctor 15 OK; SDK/health/native 61 OK (native ran against the built library); ABI check; exports 14;
+       3 packages built: mongoose-j2534-cachyos, -devtools, -socketcan
+    Deviations: -d (Arch dependency names do not exist on Ubuntu); the git source was seeded from a verified
+    local clone with origin set to the GitHub URL, and --holdver used, because the build user could not
+    read this container's proxy CA bundle. The prepare() commit check still ran.
+  pacman -U/-R into a throwaway root (-dd, no scriptlets/hooks): install ok; ownership correct;
+    removing the main package while -devtools/-socketcan are installed is refused; full removal leaves 0 files
+  systemd-analyze cat-config: the drop-in's Restart=no follows upstream's Restart=on-failure
+
+Repository-wide:
+  workbench: Ran 386, 6 errors, all "No module named 'tkinter'" (recorded baseline; GUI tests need Tk)
+  data-collector: Ran 88, OK; tools/evidence: Ran 13, OK; Python 3.8 grammar: ok; SDK 3.11 grammar: ok
+  scan-sensitive on all changed files and tarball members: only the documented synthetic VIN in HANDOFF.md
+
+NOT run (blockers):
+  CachyOS makepkg/namcap and a real pacman -U on CachyOS (no Arch environment); SocketCAN CTests (no vcan);
+  32-bit Windows execution; anything with the adapter or a vehicle; validating MJ-01 on a real
+  overflowing CAN channel (needs hardware and a busy bus). Python-upgrade acceptance (MJ-04) is pending.

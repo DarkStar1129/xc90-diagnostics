@@ -41,18 +41,19 @@ Windows acceptance are required before considering live activation.
 
 ## Recently done
 
-- 2026-12-02, Claude: independent review of CachyOS driver tooling v0.2.1 and v0.2.2 patch
-  (`cachyos-driver/review/REVIEW-v0.2.1.md`, `cachyos-driver/CLAUDE_HANDOFF_MONGOOSE_JLR.md`).
-  - Upstream pin `d146b1e` is upstream HEAD; built and CTested (GCC, Clang `-Werror`, ASan+UBSan). The
-    Python ABI was verified against the real `.so`.
-  - Fixed: the health worker imported the SDK from the current directory (MJ-02); no guard against SDK
-    tarball/tree drift (MJ-03, new `test_packaging.py`).
-  - **Proposed only** (touches `core.py`, so owner approval is needed): `read_can` drops frames returned
-    with ERR_BUFFER_OVERFLOW/ERR_INVALID_MSG (MJ-01), `review/proposed/0001-*.patch`.
-  - Vendor MSI 01.01.16.00 analysed statically: `monpj432.dll` is 32-bit only, identical to the DLL
-    upstream reverse-engineered, embeds firmware 1.1.16.0, and exports `PassThruFirmwareUpdate`.
-  - No hardware, makepkg or vehicle work. Branch committed locally, not pushed.
-
+- 2026-12-02, Claude: **CachyOS driver tooling 0.2.2** (reliability, packaging and safety corrections).
+  Branch `claude/gifted-dirac-74nn8r`, with a draft PR (not merged). Review commits `f42d53c`, `1407b36`,
+  `35e01b1`; implementation `0bd8b06`; docs follow. Details:
+  `cachyos-driver/CLAUDE_HANDOFF_MONGOOSE_JLR.md`.
+  - MJ-01 (owner-approved `core.py` change): `read_can` keeps frames on overflow (`ReadLossError.batch`)
+    and validates native counts.
+  - Health worker runs in `python -I`; doctor and health check the same absolute library.
+  - Split package: the default has no transmit tools and no service; `-devtools` and `-socketcan` are
+    optional, with `Restart=no`.
+  - Verified: 81 driver tests; upstream GCC, Clang `-Werror` and ASan+UBSan builds; `makepkg` of all three
+    packages (on Ubuntu with pacman 6.0.2, not CachyOS); throwaway-root install and remove.
+  - **Not verified:** CachyOS build and install, adapter, vehicle, Python-upgrade acceptance.
+  - v0.3.0 design only: `cachyos-driver/review/V0.3.0-DESIGN.md` (reuses upstream's step-script harness).
 - 2026-12-02, ChatGPT: recorded owner approval for generic/ECM clearing development only in
   PR #2; no application code changed, no new tests run, no live activation authorized.
 
@@ -142,7 +143,7 @@ Reported total = with-Tk total − 65 + 5.
 | Workbench, no Tk | same | 386 run, 6 errors, all `No module named 'tkinter'` |
 | Workbench, Windows 7 | `py -3.8-32 -m unittest discover -s tests` in `workbench\` | 446, OK |
 | Collector | `(cd data-collector && python3 -m unittest discover)` | 88, OK |
-| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging)` | 60, OK (0.2.2; 56 on 0.2.1 without `test_packaging`) |
+| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native)` | 81 run, OK; 5 native tests skip unless `MONGOOSE_TEST_LIBRARY` names a built `.so` (0.2.2) |
 | Evidence helper | `(cd tools/evidence && python3 -m unittest -v test_xc90_evidence)` | 13, OK |
 | Python 3.8 grammar | see `AGENTS.md` | ok |
 
@@ -161,10 +162,9 @@ format-valid synthetic VINs such as `YV1TEST0000000001`.
 
 ## Open questions for the owner
 
-0. CachyOS driver (see `cachyos-driver/CLAUDE_HANDOFF_MONGOOSE_JLR.md`): approve patch 0001 (`core.py`)?
-   Keep, relocate or remove upstream transmit-capable tools and the root `mongoose-socketcan@` unit from the
-   package (MJ-05)? Push the review branch?
-
+0. CachyOS driver 0.2.2: merge the draft PR after independent review? MJ-04: keep "rebuild after
+   Python upgrade" or add a strict Python upper bound? Next step: the v0.2.3 adapter-only acceptance on
+   CachyOS (README procedure; OBD disconnected).
 1. Approve changing the J2534 read strategy (~109 ms replies are mostly the 100 ms read
    timeout)? Not required now.
 2. Live activation and physical testing remain separate owner decisions after independent
@@ -196,6 +196,11 @@ All must hold before a physical trial; none is waived by a closed gate:
    confirms the result.
 
 ## Owner decisions
+
+- 2026-12-02 (CachyOS driver): approved pushing `claude/gifted-dirac-74nn8r`; approved the MJ-01 change
+  to `cachyos-driver/mongoose_j2534/core.py`; retained MJ-02/MJ-03; default package without transmit tools
+  or auto-restarting root services; 0.2.2 as a development release only; draft PR, no merge. No physical
+  or vehicle testing authorized in that session; never update adapter firmware because a version differs.
 
 - 2026-12-01: raw scans, screenshots and exports stay out of git.
 - Earlier restriction: no new vehicle-write development was approved; VIDA clearing captures

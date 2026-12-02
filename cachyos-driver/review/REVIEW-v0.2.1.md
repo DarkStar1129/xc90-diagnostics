@@ -4,6 +4,21 @@ Reviewer: Claude (Anthropic). Date: 2026-12-02. Repository `DarkStar1129/xc90-di
 `1bc08ce`, directory `cachyos-driver/`. Everything marked **verified** was executed and observed in this
 session; everything else is labelled as an assumption, a recommendation or a research question.
 
+## 0. Status after v0.2.2 (updated 2026-12-02, after owner approval)
+
+| Finding | Status in v0.2.2 | Evidence |
+|---|---|---|
+| MJ-01 frame loss on receive | **Fixed** (owner approved the `core.py` change). `ReadLossError.batch`, `ReadBatch.complete`, status/count contract validation, partial batches on `DataError` | `test_sdk` (MJ-01 cases); `test_native` against the built `.so`, plain and ASan+UBSan |
+| MJ-02 worker imports | **Fixed and extended.** `python -I` plus a bootstrap: ignores cwd, `PYTHON*` and user site; `LD_*` inherited but reported by name | `test_health` (cwd, PYTHONPATH, command, loader-env cases) |
+| MJ-03 tarball drift | **Fixed.** `make-sdk-tarball.sh` (reproducible), `test_packaging` | drift drill; three identical rebuilds |
+| MJ-04 Python upgrade | **Mitigated, acceptance pending.** Standard site-packages layout kept; wrappers print rebuild steps; alternatives documented | wrapper test; needs a CachyOS Python upgrade to accept |
+| MJ-05 transmit tools / root unit | **Fixed.** Split package: default, `-devtools`, `-socketcan`; `Restart=no` drop-in; nothing enabled | `makepkg` build of all three; pacman install/remove; systemd 255 shows the drop-in overriding Restart |
+| MJ-06 doctor library path | **Fixed.** Absolute default, `--library`, realpath and sha256 | `test_doctor` |
+| MJ-07, MJ-13, MJ-17 | **Fixed** | tests |
+| MJ-11, MJ-12, MJ-18 | Open (low); MJ-12 needs hardware drill H6 | — |
+
+Owner-revised roadmap: section 7. v0.3.0 design: [`V0.3.0-DESIGN.md`](V0.3.0-DESIGN.md).
+
 Contents: 1 Executive summary · 2 Baseline · 3 Engineering audit · 4 Windows driver research ·
 5 Upstream comparison · 6 Capability matrix · 7 Roadmap · 8 v0.3.0 comparison framework plan ·
 9 Test results · 10 Changes made and proposed · 11 Hardware test plan (adapter only).
@@ -330,29 +345,33 @@ HS/LS maps in `workbench/xc90/manufacturer_service.py:16-19`);
 
 ---
 
-## 7. Recommended roadmap
+## 7. Roadmap (owner-revised 2026-12-02; later versions provisional)
 
-Reorder so that reliability and evidence come before features. SocketCAN already exists upstream, and the
-XC90 is blocked mainly by the two protocol gaps.
+| Version | Milestone | Gate / acceptance | HW |
+|---|---|---|---|
+| 0.2.2 | Reliability, packaging and safety corrections (this release) | Section 0; tests in TEST-RESULTS.txt | no |
+| 0.2.3 | Native CachyOS acceptance and physical adapter validation | README acceptance procedure on CachyOS: makepkg log, install, steps 2–8; firmware recorded, **never updated** | adapter only |
+| 0.3.0 | Windows/Linux J2534 comparison on upstream's harness | `V0.3.0-DESIGN.md` §9 | adapter only |
+| 0.3.1 | Connection reliability and process isolation | Unplug, kill (MJ-12), reopen and KVM hand-over drills documented; still no automatic recovery | adapter only |
+| 0.4.0 | 29-bit ISO15765 research | USBPcap of VIDA's own read-only HS traffic (separate approval); filter layout decoded | vehicle, Windows side only |
+| 0.4.1 | 29-bit ISO15765 implementation and validation | Upstream-first native change; replay fixtures; byte-for-byte match with captures | adapter, then approved vehicle reads |
+| 0.4.2 | Volvo P2 high-speed diagnostic compatibility | One read-only request per module, matched to VIDA; per-module evidence | vehicle (approved) |
+| 0.5.0 / 0.5.1 | Secondary CAN and pin-switching research and implementation | Captures of CAN_PS pins 3/11 open; same evidence standard | vehicle (approved) |
+| 0.6.0 | Volvo P2 low-speed compatibility | as 0.4.2 | vehicle (approved) |
+| 0.7.0 / 0.8.0 | Native Collector and Workbench integration | LINUX_NATIVE M5 first (status-only backend; no request methods), then per-module reads | — |
+| 0.9.0 | KDE adapter management GUI | — | — |
+| 1.0.0 | Hardware-validated stable release | repeatable bench and vehicle evidence | yes |
 
-| Version | Milestone | Depends on | HW | Acceptance |
-|---|---|---|---|---|
-| **0.2.2** | This patch: MJ-02 and MJ-03 applied; MJ-01 and MJ-07 after owner approval | — | no | 60+ tests pass; `test_packaging` guards drift |
-| **0.2.3** | Packaging: MJ-04, MJ-05, MJ-06, MJ-13; first CachyOS `makepkg` + `namcap` | 0.2.2 | no | Clean `makepkg` (CTest, ABI, SDK); install/remove/reinstall logs; still works after a Python minor upgrade |
-| **0.2.4 (gate)** | Adapter-only bench on CachyOS (section 11, H1–H6) | 0.2.3 | **yes** | Reports reviewed; firmware and USB revision recorded; failure drills behave as documented |
-| **0.3.0** | Windows/Linux comparison of adapter-only behaviour on upstream's harness (section 8) | 0.2.4 | yes | Section 8 criteria |
-| **0.3.1** | Lifecycle and recovery: unplug, killed worker, reopen, KVM hand-over | 0.3.0 | yes | H6/H7 documented; no auto-recovery |
-| **0.4.0** | **29-bit ISO15765 research**: USBPcap capture of VIDA's own read-only HS reads (separate owner approval), decoded filter layout, upstream-first native patch | 0.3.x, owner approval | vehicle (VIDA side only) | Filter layout matches captures byte for byte; replay fixtures; no Linux vehicle transmit yet |
-| **0.5.0** | First Linux read-only exchange on the XC90 (one ECM OBD read), against Windows | 0.4.0, written test plan, owner approval | vehicle | Byte-for-byte match with the VIDA/Workbench trace |
-| **0.6.0** | CAN_PS / pin-switching research (LS bus) | 0.5.0 | vehicle | Same evidence standard as 0.4 |
-| 0.7.0 | Workbench Linux status backend (LINUX_NATIVE M5): discovery, version, voltage only | 0.3.x | no | Capability tests; no request methods |
-| 0.8.0 | Collector/Workbench read-only native reads, module by module | 0.5/0.6 | vehicle | Per-module evidence |
-| 0.9.0 | SocketCAN/Wireshark packaging review; KDE GUI | — | — | — |
-| 1.0.0 | Hardware-validated stable release | all | yes | Repeatable bench and vehicle evidence |
-
----
+Reviewer notes:
+- The SocketCAN bridge already exists upstream and is now packaged separately. Its remaining work is a
+  safety review, not development.
+- 0.3.0 can begin its hardware-independent parts (parser, redaction, allowlist) before 0.2.3 completes,
+  but must not claim acceptance before it.
 
 ## 8. v0.3.0 Windows/Linux comparison framework — implementation plan
+
+> Superseded in detail by [`V0.3.0-DESIGN.md`](V0.3.0-DESIGN.md), which adds the gaps found when reading
+> upstream's runner: no tty selector in `mongoose-client`, and a serial in the PnP metadata.
 
 **Principle:** compare the *same step script* run by both stacks. Upstream already provides this: the
 Windows side is `mongoose-reference.exe <monpj432.dll> --script F` (Win32; cross-compiled cleanly here with
@@ -434,24 +453,16 @@ CMake 3.28.3. No Tk, no `vcan` kernel support, no adapter.
 
 ---
 
-## 10. Changes made and proposed
+## 10. Changes made
 
-**Applied in this branch (v0.2.2):**
-- MJ-02: `mongoose_j2534/health.py` (`-P` plus pinned `PYTHONPATH`), with `test_health.py`.
-- MJ-03: new `test_packaging.py`; reproducible `mongoose-python-sdk-0.2.2.tar.gz` (replaces 0.2.1);
-  `PKGBUILD` (`pkgver=0.2.2`, tarball name from `${pkgver}`, two checksums);
-  `mongoose_j2534/__init__.py` and `mongoose-doctor` version strings.
-- Documentation: this report, `CLAUDE_HANDOFF_MONGOOSE_JLR.md`, a README changelog entry, `TEST-RESULTS.txt`
-  and `docs/agents/HANDOFF.md`.
+The original review commits (`f42d53c`, `1407b36`, `35e01b1`) carried MJ-02 and MJ-03, with MJ-01 as a
+proposed patch. After owner approval, the v0.2.2 implementation commit applies MJ-01 and adds MJ-05,
+MJ-06, MJ-07, MJ-13, MJ-17 and the MJ-04 mitigation. The applied patch is kept in `review/proposed/` as
+the record of what was approved. The file list and test record are in `CLAUDE_HANDOFF_MONGOOSE_JLR.md`.
 
-**Proposed, awaiting owner approval** (the repo's `workbench-change` skill requires approval for `core.py`):
-`review/proposed/0001-sdk-keep-frames-on-read-loss.patch` (MJ-01 + MJ-07, with tests). Apply it with
-`git apply cachyos-driver/review/proposed/0001-sdk-keep-frames-on-read-loss.patch`, regenerate the tarball,
-and update its checksum. `test_packaging` will fail until you do, which is intended.
+## 11. Adapter-only hardware test plan (v0.2.3; OBD side disconnected)
 
----
-
-## 11. Adapter-only hardware test plan (for 0.2.4; OBD side disconnected)
+> The exact CachyOS commands are in `README.md`, "Physical adapter acceptance procedure".
 
 Do these in order and stop at the first unexpected result. Keep the JSON locally and redact serials.
 
