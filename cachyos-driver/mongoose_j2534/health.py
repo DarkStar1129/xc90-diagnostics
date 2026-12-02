@@ -153,12 +153,20 @@ def worker(library, node=None):
     out['ok']=ok
     return out
 
+PACKAGE_ROOT=str(Path(__file__).resolve().parent.parent)
+
+def worker_env():
+    """Pin the worker to this SDK copy. With -P the caller's working directory is never searched."""
+    env=os.environ.copy(); extra=env.get('PYTHONPATH')
+    env['PYTHONPATH']=os.pathsep.join([PACKAGE_ROOT]+([extra] if extra else []))
+    return env
+
 def isolated(library, node=None, deadline=45):
-    args=[sys.executable,'-m','mongoose_j2534.health','--library',library,'_worker']
+    args=[sys.executable,'-P','-m','mongoose_j2534.health','--library',library,'_worker']
     if node is not None: args.extend(['--node',node,'--adapter-only'])
     start=time.monotonic()
     try:
-        p=subprocess.run(args,capture_output=True,text=True,errors='replace',timeout=deadline)
+        p=subprocess.run(args,capture_output=True,text=True,errors='replace',timeout=deadline,env=worker_env())
     except subprocess.TimeoutExpired: return {'ok':False,'problem':problem('timeout'),'elapsed_ms':round((time.monotonic()-start)*1000,2),'cleanup_confirmed':False}
     except OSError: return {'ok':False,'problem':problem('worker_failed'),'cleanup_confirmed':False}
     try:

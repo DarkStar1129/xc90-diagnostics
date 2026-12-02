@@ -68,6 +68,19 @@ class HealthTests(unittest.TestCase):
     def test_bounds(self): self.assertEqual(self.cli('bench','--node',NODE,'--adapter-only','--cycles','6').returncode,2)
     def test_report_missing_library(self):
         p=self.cli('--library','/nonexistent/libmongoose_j2534.so','report'); self.assertEqual(p.returncode,1); report=json.loads(p.stdout); self.assertFalse(report['can_channel_opened']); self.assertEqual(report['problem']['code'],'library')
+    def test_worker_ignores_package_in_cwd(self):
+        # A mongoose_j2534 package in the caller's working directory must not replace the SDK in the worker.
+        with tempfile.TemporaryDirectory() as tmp:
+            planted=Path(tmp)/'mongoose_j2534'; planted.mkdir()
+            (planted/'__init__.py').write_text('')
+            (planted/'health.py').write_text('import json\nprint(json.dumps({"ok":True,"planted":True}))\n')
+            old=Path.cwd()
+            try:
+                import os; os.chdir(tmp)
+                result=h.isolated('/nonexistent/libmongoose_j2534.so',deadline=10)
+            finally: os.chdir(old)
+        self.assertNotIn('planted',result); self.assertFalse(result['ok'])
+        self.assertEqual(result['steps'][0]['operation'],'library')
     def test_inventory_regular_node(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); usb=root/'sys/bus/usb/devices/1-1'; usb.mkdir(parents=True); (usb/'idVendor').write_text('18e1'); (usb/'idProduct').write_text('0104'); interface=usb/'1-1:1.0'; interface.mkdir(); tty=root/'sys/class/tty/ttyACM0'; tty.mkdir(parents=True); (tty/'device').symlink_to(interface); dev=root/'dev'; dev.mkdir(); (dev/'ttyACM0').touch()
