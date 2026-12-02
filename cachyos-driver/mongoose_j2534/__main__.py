@@ -6,6 +6,7 @@ import sys
 from . import Driver, J2534Error, __version__
 from .abi import validate_layout, SIGNATURES
 from .core import DEFAULT_LIBRARY
+from .health import acceptance
 
 
 def main(argv=None):
@@ -22,7 +23,7 @@ def main(argv=None):
         result = {'sdk_version': __version__, 'command': args.command, 'abi': validate_layout()}
         if args.command != 'abi':
             driver = Driver(args.library)
-            result.update(library=driver.library, exports=len(SIGNATURES))
+            result.update(library=driver.library, exports=len(SIGNATURES), acceptance=acceptance())
             if args.command == 'probe':
                 with driver.open(args.device) as dev:
                     result['version'] = asdict(dev.read_version())

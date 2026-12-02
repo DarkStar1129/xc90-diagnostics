@@ -21,10 +21,10 @@ sha256sums=('SKIP'
             'c083b6e766864eaebb1a429ef2c162c6d85bb806aca0a4ac0fde2cc1938d5fa8'
             'fe24cc73d76719030e5e031afd01c037445956af6919532b42a2c73a188b8b67'
             '36e6db56c80f78983d66c4cfeb7168b41f188865f79a887deca9354cefa407f0'
-            '725f444008d67f52d8ed2bbc08c8c32bf24487e42536f954be60bb6d0e42278f'
+            '3066811276497dc00e48d575f93f1878dc55ba4f2955b8f7e250a5370338575f'
             '6e258516d10bacf58dbe24a4285b4fd6b630d1085c1afa0d1883088fb7427bb0'
-            'a8a8165871a7fe84edb86c1bc87de647a175267ae287d8e23e9d3b7d42eda860'
-            '995866c364bd4575350cb65580c424be544d35ef7876bca34a9f94d3b4f9a1f4')
+            'b2a3475f39ccc4a3130541976042823dfc9a14be5f60dfaa7f93df1bcbf96dbe'
+            '4374ebc281bd2ad8d9659a9be651707aef3c57f0f8ce41663dd0e134967273d2')
 
 # Every file upstream `cmake --install` produces, assigned to exactly one package (paths below the root).
 _main_files=(
@@ -66,13 +66,17 @@ build() {
     cmake --build "$srcdir/build"
 }
 
-# Install upstream once into a staging root and refuse any file the manifests above do not assign,
-# or any manifest entry upstream did not install. Runs in check() and again before packaging.
+# Install upstream into a fresh staging root from the current build, and refuse any file the manifests above
+# do not assign, or any manifest entry upstream did not install. Runs in check() and again in every package
+# function. The staging root is always discarded first: makepkg keeps src/ between runs without -C, and a
+# reused staging root once packaged a stale library (review finding GPT-MJ-05).
 _stage() {
     local stage="$srcdir/stage" expected actual
-    if [[ ! -d "$stage" ]]; then
-        DESTDIR="$stage" cmake --install "$srcdir/build" >/dev/null || return 1
-    fi
+    rm -rf "$stage"
+    DESTDIR="$stage" cmake --install "$srcdir/build" >/dev/null || return 1
+    # The shared library carries no RPATH, so install copies it unchanged: it must be the bytes just built.
+    cmp -s "$srcdir/build/libmongoose_j2534.so.0.1.0" "$stage/usr/lib/libmongoose_j2534.so.0.1.0" || {
+        echo 'Staged library differs from the current build output' >&2; return 1; }
     expected=$(printf '%s\n' "${_main_files[@]}" "${_devtools_files[@]}" "${_socketcan_files[@]}" | sort)
     actual=$(cd "$stage" && find . \( -type f -o -type l \) | sed 's|^\./||' | sort)
     if [[ "$expected" != "$actual" ]]; then

@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Entry point installed by mongoose-j2534-cachyos."""
 import sys
 try:

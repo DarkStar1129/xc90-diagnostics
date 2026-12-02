@@ -11,6 +11,13 @@ validated vehicle diagnostic product. Target: x86_64 CachyOS with KDE, and event
 - Status: **no part of this overlay has been tested with a physical adapter.** XC90 compatibility is
   **not** established. The pinned library supports neither 29-bit ISO15765 (the XC90's high-speed
   modules) nor pin-switched CAN on pins 3/11 (its low-speed modules).
+- Scope: a general-purpose Mongoose J2534 driver and SDK, with a separate Volvo compatibility layer. No
+  vehicle definitions are hard-coded in the driver.
+  - P2 (2007 XC90) is the primary development and validation target.
+  - P1 (C30/S40/V50), P3 (upstream's XC60), P80, SPA and CMA are **research targets, not compatibility
+    claims**.
+  - Design: [review/MULTI-VOLVO-ARCHITECTURE.md](review/MULTI-VOLVO-ARCHITECTURE.md). Roadmap:
+    [review/REVIEW-v0.2.1.md](review/REVIEW-v0.2.1.md) §7.
 
 ## Packages
 
@@ -87,16 +94,24 @@ and keep its output. Do not retry in a loop, reflash or reset.
    mongoose-doctor --json > accept-01-doctor.json; echo "exit=$?"
    mongoose-health report > accept-02-report.json; echo "exit=$?"
    ```
-   Expect: `ready_for_bench`, `"ok": true`, driver `cdc_acm`, `ID_MM_DEVICE_IGNORE` 1, access true, an
-   empty `loader_environment.set`, and the **same library sha256** in both files. Record `revision`
-   (USB bcdDevice).
+   Expect:
+   - `ready_for_bench` and `"ok": true`;
+   - driver `cdc_acm`, `ID_MM_DEVICE_IGNORE` 1, access true;
+   - an empty `loader_environment.set` and **`"acceptance": {"eligible": true}`**. Results from a run that
+     is not eligible are development evidence only, never acceptance evidence;
+   - the **same library sha256** in both files.
+
+   Record `revision` (USB bcdDevice).
 4. One adapter-only cycle, using the exact node from step 3:
    ```sh
    mongoose-health bench --node /dev/ttyACM0 --adapter-only > accept-03-bench.json; echo "exit=$?"
    ```
    Expect: open, version, battery_mv and close all `ok`, and `cleanup_confirmed: true`. Firmware should
    read `1.1.16.0`. **Any other firmware: stop and record it. Do not update the firmware.** A battery
-   reading of 0 mV is normal with OBD disconnected.
+   reading of 0 mV is normal with OBD disconnected. The worker opens only the adapter the parent
+   selected: it re-checks the USB identity (including the re-enumeration counter and node ownership)
+   before open and again after it. On any change it stops with `changed`, and it never moves to another
+   adapter.
 5. Repeatability and USB stability:
    ```sh
    mongoose-health bench --node /dev/ttyACM0 --adapter-only --cycles 3 --deadline 45 > accept-04-repeat.json
@@ -169,17 +184,24 @@ except J2534Error as exc:
 ### Experimental receive API (not for the vehicle yet)
 
 `connect_can(bitrate=..., extended=..., acknowledge_bus_risk=True)` opens one raw CAN channel with a
-wildcard pass filter. `read_can(count, timeout_ms)` returns a `ReadBatch`:
-- `status` 0: complete;
-- 9: fewer than requested before the timeout;
-- 16: empty.
+wildcard pass filter. `read_can(count, timeout_ms)` returns a `ReadBatch` with these fields:
+- `status`: the native status, never rewritten. 0 means all requested, or everything queued for a zero
+  timeout; 9 means fewer than requested before the timeout; 16 means empty.
+- `native_count`: the count the native call reported.
+- `frames`: every message that passed validation, in native order.
+- `invalid`: `(native index, reason)` for each rejected message.
+- `problems`: SDK validation and data-loss reasons.
 
-`batch.complete` is true only for status 0.
+`batch.complete` is true only when the native status is 0, at least one message was returned, every
+message validated, and there was no loss or contract problem. `batch.data_lost` is true when a message was
+rejected or the driver reported loss.
 
-If the library reports lost or discarded frames (`ERR_BUFFER_OVERFLOW` or `ERR_INVALID_MSG`),
-`read_can` raises `ReadLossError` (a `J2534Error`). Its `.batch` holds the frames delivered before the
-loss, so treat the capture as incomplete. A result that breaks the native status/count contract raises
-`DataError`, and `.batch` holds the frames that passed validation, or `None` if the count was impossible.
+Exceptions: no batch attached to an exception ever claims to be complete.
+- `ReadLossError` (a `J2534Error`): the library reported lost or discarded frames (`ERR_BUFFER_OVERFLOW`,
+  `ERR_INVALID_MSG`). `.batch` holds what was delivered.
+- `DataError`: SDK validation failed. Either a message was malformed (the other messages are still in
+  `.batch.frames`, and the malformed ones are listed in `.batch.invalid`), or status and count
+  disagree. `.batch` is `None` if the reported count exceeded the buffer, in which case nothing was read.
 
 There is no transmit method. Opening a channel is **not** electrically silent: the controller may ACK and
 send error frames. Timestamps are a 32-bit device microsecond counter that starts at open and wraps after
@@ -195,11 +217,29 @@ behaviour are established.
   120 s per worker. Stops at the first failure or USB change. Refuses root and busy ports. If the worker
   times out or crashes, adapter cleanup is unconfirmed (`cleanup_confirmed: false`): unplug before testing
   again.
+  - The parent passes the selected adapter's identity to the worker (USB path, bus/device number,
+    revision, node, rdev, driver, owner/mode, access). The worker refuses a mismatch, re-checks
+    immediately before open, and checks again after open. If it changed, it closes and reports `changed`.
+  - A change in the instant between the last check and the native library's own `open(2)` cannot be
+    excluded from userspace. Upstream narrows it by re-checking VID/PID and taking `flock`+`TIOCEXCL`.
+    A re-enumeration in that window is caught by the check after open, but by then the adapter-management
+    open sequence has already been sent to whatever device was there.
 - `watch`: USB metadata polling only.
 
-The worker runs in Python isolated mode and imports only the parent's own SDK copy and the standard
-library. `LD_PRELOAD`, `LD_LIBRARY_PATH` and `LD_AUDIT` are inherited and listed (names only), because
-they change which native code loads; unset them for acceptance runs. Exit codes: 0 ok, 1 reported
+The installed `mongoose-health` and `mongoose-sdk` run as `/usr/bin/python3 -I`: `PYTHONPATH`, the user
+site directory and the current directory cannot supply the SDK. The worker is isolated the same way and
+imports only the parent's own SDK copy and the standard library. `LD_PRELOAD`, `LD_LIBRARY_PATH` and
+`LD_AUDIT` are inherited and listed (names only), because they change which native code loads.
+
+Every report has an `acceptance` block. It is `eligible: false`, with reasons, when:
+- the SDK is not the installed package copy;
+- the parent honoured Python import overrides;
+- any loader override is set.
+
+Development from the repository stays supported, explicitly:
+`python -m mongoose_j2534.health report` from `cachyos-driver/`, or
+`PYTHONPATH=/path/to/cachyos-driver python -m mongoose_j2534.health …`. Such runs are labelled
+development, not acceptance. Exit codes: 0 ok, 1 reported
 failure or change, 2 invalid arguments. Reports contain no serial or VIN fields, but paths and device
 descriptions may identify your machine.
 
@@ -216,6 +256,21 @@ and remove any `vcan` interface you created. Removal does not touch files you in
 `/usr/local` or `/etc`; inspect those separately. To roll back to 0.2.1, check out commit `1bc08ce`, build
 it and `pacman -U` the result. Upgrading from 0.2.1 to 0.2.2 moves the upstream tools out of the default
 package; install `-devtools` if you used them.
+
+## Release acceptance checklist
+
+Run before tagging any development release; record the results in `TEST-RESULTS.txt`.
+1. `python -m unittest -v test_doctor test_sdk test_health test_packaging test_native`, plus `test_native`
+   with `MONGOOSE_TEST_LIBRARY` pointing at a built library.
+2. `./make-sdk-tarball.sh`, then `git diff --exit-code mongoose-python-sdk-*.tar.gz`: the tarball is
+   reproducible and matches the tree. `test_packaging` checks that the tree, tarball, checksums,
+   versions and manifests agree.
+3. A clean build: `makepkg -C --syncdeps`. Then a **rebuild drill** without `-C`: put any bytes into
+   `src/stage/usr/lib/libmongoose_j2534.so.0.1.0`, run `makepkg -f`, and confirm with `bsdtar -xOf` that
+   the packaged library equals `src/build/libmongoose_j2534.so.0.1.0`. `_stage` always restages, and
+   verifies the staged library against the build.
+4. Install, check with `pacman -Ql`, and remove.
+5. Adapter acceptance: the procedure above, as a separate milestone.
 
 ## Tests
 

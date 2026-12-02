@@ -69,6 +69,21 @@ class PackagingTests(unittest.TestCase):
         self.assertIn('mongoose-socketcan@.service.d/10-cachyos-no-restart.conf', pkgbuild)
         self.assertNotRegex(pkgbuild, r'systemctl\s+(enable|start)|\binstall=')
 
+    def test_stage_is_rebuilt_from_current_build(self):
+        # GPT-MJ-05: a reused staging root packaged a stale library on `makepkg -f` without -C.
+        text = (HERE / 'PKGBUILD').read_text()
+        body = re.search(r'^_stage\(\) \{\n(.*?)^\}$', text, re.M | re.S).group(1)
+        lines = [line.strip() for line in body.splitlines() if line.strip() and not line.strip().startswith('#')]
+        self.assertTrue(lines[1].startswith('rm -rf "$stage"'), lines[:3])
+        self.assertTrue(lines[2].startswith('DESTDIR="$stage" cmake --install'), lines[:3])
+        self.assertIn('cmp -s "$srcdir/build/libmongoose_j2534.so.0.1.0" "$stage/usr/lib/libmongoose_j2534.so.0.1.0"', body)
+        self.assertNotIn('if [[ ! -d "$stage" ]]', body)
+        for function in ('check', 'package_mongoose-j2534-cachyos', 'package_mongoose-j2534-cachyos-devtools',
+                         'package_mongoose-j2534-cachyos-socketcan'):
+            with self.subTest(function=function):
+                fn = re.search(rf'^{re.escape(function)}\(\) \{{\n(.*?)^\}}$', text, re.M | re.S).group(1)
+                self.assertRegex(fn, r'(?m)^\s*_stage\s*$')
+
     def test_versions_agree(self):
         version, _, _ = pkgbuild()
         init = (HERE / 'mongoose_j2534/__init__.py').read_text()

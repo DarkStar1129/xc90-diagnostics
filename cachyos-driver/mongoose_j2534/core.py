@@ -51,15 +51,34 @@ class Frame:
 
 @dataclass(frozen=True)
 class ReadBatch:
-    """Frames from one ReadMsgs call. status 0: as many as requested, or all queued for a zero timeout;
-    9 (ERR_TIMEOUT): fewer than requested before the timeout; 16 (ERR_BUFFER_EMPTY): none."""
+    """Frames from one ReadMsgs call, with the native result and the SDK's own validation kept apart.
+
+    status: the native ReadMsgs status, never rewritten. 0: as many as requested, or everything queued for
+    a zero timeout; 9 (ERR_TIMEOUT): fewer than requested before the timeout; 16 (ERR_BUFFER_EMPTY): none;
+    10/18: frames lost or discarded by the driver.
+    native_count: the message count the native call reported (None if unknown).
+    invalid: ((native index, reason), ...) for messages the SDK rejected; every other message is in frames,
+    in native order.
+    problems: SDK validation failures and native data-loss conditions, as text.
+    """
     frames: tuple[Frame, ...]
     status: int
+    native_count: int | None = None
+    invalid: tuple[tuple[int, str], ...] = ()
+    problems: tuple[str, ...] = ()
+
+    @property
+    def data_lost(self):
+        """True if any delivered or reported message is missing from frames."""
+        return bool(self.invalid) or self.status in READ_LOSS_STATUSES
 
     @property
     def complete(self):
-        """True only for STATUS_NOERROR. A partial or empty read is never complete."""
-        return self.status == 0
+        """True only when the native call succeeded (0), reported a count, returned at least one message,
+        and every message passed validation with no loss and no contract problem. Partial (9), empty (16),
+        lossy (10/18) and SDK-rejected reads are never complete."""
+        return (self.status == 0 and self.native_count is not None and self.native_count > 0
+                and len(self.frames) == self.native_count and not self.invalid and not self.problems)
 
 
 def selector_bytes(selector):
@@ -229,21 +248,27 @@ class Driver:
                 status = self._call('PassThruReadMsgs', self._channel, msgs, C.byref(actual), timeout_ms,
                                     allowed=(0, 9, 16) + READ_LOSS_STATUSES)
                 n = actual.value
-                # Never index past the buffer we own, whatever the native side reports.
+                # Never index past the buffer we own, whatever the native side reports: decode nothing.
                 if n > count: raise DataError(f'Native driver reported {n} messages for a buffer of {count}')
-                frames = []
+                # Each element is a fixed-size struct in our own array and raw CAN carries no state between
+                # messages, so every element is validated on its own: a malformed one does not discard the rest.
+                frames, invalid = [], []
                 for i in range(n):
                     try: frames.append(decode_frame(msgs[i]))
-                    except DataError as exc:
-                        raise DataError(f'Message {i} of {n}: {exc}', ReadBatch(tuple(frames), status)) from exc
-                batch = ReadBatch(tuple(frames), status)
-                problem = read_contract_problem(status, n, count, timeout_ms)
-                if problem: raise DataError(problem, batch)
+                    except DataError as exc: invalid.append((i, str(exc)))
+                problems = []
+                contract = read_contract_problem(status, n, count, timeout_ms)
+                if contract: problems.append(contract)
+                if invalid: problems.append(f'{len(invalid)} of {n} messages failed validation')
+                if status in READ_LOSS_STATUSES:
+                    problems.append(f'native {a.Status(status).name}: frames lost or discarded by the driver')
+                batch = ReadBatch(tuple(frames), status, n, tuple(invalid), tuple(problems))
                 if status in READ_LOSS_STATUSES:
                     # Frames were lost: keep the ones delivered on the exception, and keep the fault policy.
                     error = self._error('PassThruReadMsgs', status, ReadLossError)
                     error.batch = batch
                     raise error
+                if problems: raise DataError('; '.join(problems), batch)
                 return batch
             except (J2534Error, DataError):
                 self._faulted = True
