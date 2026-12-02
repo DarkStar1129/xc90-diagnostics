@@ -87,7 +87,9 @@ def bind(path,target_digest,follow_path):
 
 def attach(db,digest,data):
     # Separate immutable sources; never overwrite existing counters, never resolve conflicts silently.
-    db.execute(TABLE); found=db.execute('SELECT digest,payload FROM sql_followups WHERE target_digest=? ORDER BY digest',(digest,)).fetchall()
+    from .knowledge import has_table
+    if not has_table(db,'sql_followups'):return data
+    found=db.execute('SELECT digest,payload FROM sql_followups WHERE target_digest=? ORDER BY digest',(digest,)).fetchall()
     if not found:return data
     result=dict(data); warnings=[]
     candidates=defaultdict(list)

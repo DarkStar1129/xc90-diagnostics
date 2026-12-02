@@ -4,7 +4,7 @@ import csv, html, json, sqlite3
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from .knowledge import connect
+from .knowledge import connect, review_tables
 
 STATUSES=('Planned','In progress','Completed','Deferred')
 FIELDS=('title','system','status','service_date','mileage','cost','due_date','due_mileage','parts','notes')
@@ -59,7 +59,8 @@ def save_job(path,record,job_id=None):
         return job_id
 
 def jobs(path):
-    with closing(db_open(path)) as db:
+    with review_tables(path,"maintenance_jobs") as db:
+        if db is None:return []
         db.row_factory=sqlite3.Row
         return [dict(r) for r in db.execute('SELECT * FROM maintenance_jobs ORDER BY id DESC')]
 
@@ -77,7 +78,8 @@ def evidence_options(path):
     """Only offer existing exact identifiers. User association is not vehicle verification."""
     from .investigation import records,load_imports
     opts=[]
-    with closing(db_open(path)) as db:
+    with review_tables(path,'sessions') as db:
+        if db is None:return []
         for digest,start in db.execute('SELECT digest,started FROM sessions ORDER BY started DESC'):
             opts.append(('snapshot',digest,'VIDA snapshot '+start+' '+digest[:12]))
         tables={x[0] for x in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -98,7 +100,8 @@ def add_link(path,job_id,role,kind,key):
         db.execute('INSERT OR IGNORE INTO maintenance_links VALUES (?,?,?,?,?)',(job_id,role,kind,key,matches[0]))
 
 def links(path,job_id):
-    with closing(db_open(path)) as db:return db.execute('SELECT role,source_kind,source_key,label FROM maintenance_links WHERE job_id=? ORDER BY role,label',(job_id,)).fetchall()
+    with review_tables(path,'maintenance_links') as db:
+        return [] if db is None else db.execute('SELECT role,source_kind,source_key,label FROM maintenance_links WHERE job_id=? ORDER BY role,label',(job_id,)).fetchall()
 
 def remove_link(path,job_id,role,kind,key):
     with closing(db_open(path)) as db,db:db.execute('DELETE FROM maintenance_links WHERE job_id=? AND role=? AND source_kind=? AND source_key=?',(job_id,role,kind,key))

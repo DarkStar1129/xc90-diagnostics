@@ -1,3 +1,9 @@
+XC90 Workbench 0.1.48
+Read RELEASE_048.md. Back up database. Extract separately. Launch_Workbench.bat. Offline review only for the new candidate.
+
+XC90 Workbench 0.1.47
+Read RELEASE_047.md. Back up existing research database. Extract separately. Launch_Workbench.bat. Stay disconnected for offline review.
+
 XC90 Workbench 0.1.45
 READ RELEASE_045.md before launch. First experimental live emissions clear; not car-tested.
 Extract separately; back up local research.sqlite3. Launch_Workbench.bat.

@@ -1,6 +1,7 @@
 """Offline maintenance center; all edits local, no vehicle access."""
 import datetime as dt
 import sqlite3
+import zipfile
 from decimal import Decimal
 from pathlib import Path
 from . import maintenance as m
@@ -106,6 +107,16 @@ def open_center(root,path):
             dest=filedialog.asksaveasfilename(parent=win,defaultextension='.sqlite3',title='Save NEW database (no overwrite)');
             if dest:messagebox.showinfo('Verified copy',str(protection.copy_verified(source,dest))+'\nOriginal unchanged. Recovery copy is not automatically activated.',parent=win)
         except (OSError,ValueError,sqlite3.Error) as e:error(e)
+    def use_recorded_mileage():
+        from .recorded_body import load,latest_mileage
+        p=filedialog.askopenfilename(parent=win,filetypes=[('VIDA log or capture','*.log *.zip'),('All files','*')])
+        if not p:return
+        try:
+            session,r=latest_mileage(load(p))
+            if messagebox.askyesno('Use historical odometer?',f"{r['miles']:,} miles ({r['value']:,} km), recorded {session}, {r['time']}. Confirm it is your vehicle and appropriate for due assessment. This does not change any saved job.",parent=win):
+                odometer.set(str(r['miles']));refresh()
+        except (OSError,ValueError,sqlite3.Error,zipfile.BadZipFile,KeyError) as e:error(e)
+    ttk.Button(top,text='Use recorded DIM',command=use_recorded_mileage).pack(side='left',padx=3)
     bar=ttk.Frame(win);bar.pack(fill='x',padx=8,pady=3)
     for label,fn in [('New record',lambda:editor()),('Edit',lambda:editor(True)),('Evidence links',link_editor),('CSV template',lambda:choose_file('template')),('Import CSV',lambda:choose_file('import')),('Print HTML report',lambda:choose_file('report'))]:ttk.Button(bar,text=label,command=fn).pack(side='left',padx=2)
     bar=ttk.Frame(win);bar.pack(fill='x',padx=8,pady=5)

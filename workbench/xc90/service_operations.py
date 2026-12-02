@@ -2,6 +2,7 @@
 import datetime as dt, json, sqlite3
 from contextlib import closing
 from . import maintenance
+from .knowledge import review_tables
 from .service_evidence import OPERATIONS, compare_recordings, write_report
 
 SCHEMA='''CREATE TABLE IF NOT EXISTS service_operation_log (
@@ -50,7 +51,8 @@ def record_external(path,job_id,operation,method,before,after,notes,confirmed=Fa
         return db.execute('INSERT INTO service_operation_log(job_id,operation,mode,recorded_utc,evidence) VALUES (?,?,?,?,?)',(job_id,operation,'External / user reported',now,json.dumps(evidence,allow_nan=False))).lastrowid
 
 def history(path):
-    with closing(db_open(path)) as db:
+    with review_tables(path,"service_operation_log") as db:
+        if db is None:return []
         return [dict(id=i,job_id=j,operation=o,mode=m,recorded_utc=t,evidence=json.loads(e)) for i,j,o,m,t,e in db.execute('SELECT id,job_id,operation,mode,recorded_utc,evidence FROM service_operation_log ORDER BY id DESC')]
 
 def open_service(root,path):

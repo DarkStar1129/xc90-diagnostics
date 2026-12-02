@@ -2,6 +2,7 @@
 import json, sqlite3
 from contextlib import closing
 from . import maintenance
+from .knowledge import review_tables
 from .service_validation import sri_report
 from .service_bundle import review_input
 from zipfile import BadZipFile
@@ -22,8 +23,8 @@ def link_audit(dbpath,job_id,audit):
 
 
 def linked(dbpath):
-    with closing(maintenance.db_open(dbpath)) as db,db:
-        db.execute(SCHEMA)
+    with review_tables(dbpath,"active_service_evidence") as db:
+        if db is None:return []
         return [dict(job_id=j,report=json.loads(r)) for j,r in db.execute('SELECT job_id,report FROM active_service_evidence ORDER BY rowid DESC')]
 
 

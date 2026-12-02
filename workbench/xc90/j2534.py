@@ -173,6 +173,7 @@ def unpack_raw(msg):
 
 class J2534:
     source = "hardware"
+    service_capabilities = frozenset({"generic_emissions_clear"})
 
     def __init__(self, path, baud=500000, trace=None, dll=None, clock=None, can_bits=29):
         if baud not in (250000, 500000):
@@ -191,6 +192,7 @@ class J2534:
         self.clock = clock or time.monotonic
         self.request_records = deque(maxlen=200)
         self.request_count = 0
+        self.connection_epoch = 0
 
         # Initialize records before driver calls so failures can be reported.
         self._initialize_driver(path, dll)
@@ -266,6 +268,7 @@ class J2534:
                 self.check(self._dll.PassThruStartMsgFilter(self.channel, 3, C.byref(mask),
                            C.byref(pattern), C.byref(flow), C.byref(fid)), "Set flow-control filter")
                 self.filters.append(fid.value)
+            self.connection_epoch += 1
             return dict(versions, baud=self.baud, voltage=self.voltage(),
                         protocol="ISO15765 / %d-bit standard OBD" % self.can_bits,
                         can_id_bits=self.can_bits, request_id="%X" % self.request_id,
@@ -294,16 +297,30 @@ class J2534:
 
     def _clear_emissions_once(self, stop=None):
         """Internal fixed service path only. Call through active_service's two-phase guard."""
+        if type(self) is not J2534 or "generic_emissions_clear" not in self.service_capabilities:
+            raise DriverError("Transport lacks explicit service capability")
         if (self.channel is None or self.can_bits != 29 or self.baud != 500000 or
                 self.request_id != 0x18DB33F1 or self.filter_pairs != [(0x18DAF110, 0x18DA10F1)]):
             raise DriverError("Unsupported clear profile")
         if getattr(self, "_service_clear_attempted", False):
             raise DriverError("Clear already attempted on this connection")
         if stop is not None and stop.is_set():
-            raise DriverError("Operation stopped before clear")
+            return {}
         self._service_clear_attempted = True
         return self._exchange(b"\x04", 5.0, self.request_id, {0x18DAF110},
                               matches, stop=stop, restrict_responder=True)
+
+    def _clear_ecm_candidate_once(self, stop=None):
+        """Fixed ECM-only candidate; not authorized by any shipped capability."""
+        from .ecm_service_candidate import guard
+        guard(self)
+        if stop is not None and stop.is_set():
+            return {}
+        self._service_clear_attempted = True
+        def matcher(request, response):
+            return response == b"\x54" or (len(response) == 3 and response[:2] == b"\x7f\x14")
+        return self._exchange(b"\x14\xff\xff\xff", 5.0, 0x18DA10F1, {0x18DAF110},
+                              matcher, stop=stop, restrict_responder=True, pending_limit=8)
 
     def uds_request(self, target, payload, timeout=5.0, stop=None):
         volvo_uds.validate_request(target, payload)
@@ -338,7 +355,7 @@ class J2534:
                 self.filters.remove(temporary)
 
     def _exchange(self, payload, timeout, request_id, expected, matcher,
-                  stop=None, restrict_responder=False):
+                  stop=None, restrict_responder=False, pending_limit=None):
         if self.channel is None:
             raise DriverError("Adapter is not open.")
         if not 0.1 <= timeout <= 5:
@@ -415,7 +432,15 @@ class J2534:
                     if data[:3] == bytes([0x7F, payload[0], 0x78]):
                         reasons["response pending"] += 1
                         record["discard_reasons"] = dict(reasons)
+                        if pending_limit is not None and reasons["response pending"] >= pending_limit:
+                            record["completion_reason"] = "pending limit reached"
+                            record["phase"] = "complete"
+                            return {}
                         continue
+                    if pending_limit is not None and address in received and received[address] != data:
+                        record["completion_reason"] = "conflicting terminal responses"
+                        record["phase"] = "complete"
+                        return {}
                     received[address] = data
                     if record["first_reply_ms"] is None:
                         record["first_reply_ms"] = round((self.clock() - started) * 1000, 1)

@@ -22,11 +22,19 @@ def voltage(t):
 
 
 def guard(t):
+    from .j2534 import J2534
+    if type(t) is not J2534 or "generic_emissions_clear" not in t.service_capabilities:
+        raise ValueError("Transport lacks explicit Windows J2534 service capability")
     if (t.source!='hardware' or t.can_bits!=29 or t.baud!=500000 or t.channel is None or
         t.request_id!=0x18DB33F1 or t.filter_pairs!=[(RESPONSE,0x18DA10F1)]):
         raise ValueError('Requires open hardware XC90 29-bit/500k profile with recorded ECM filter')
     if getattr(t,'_service_clear_attempted',False):raise ValueError('Clear already attempted on this connection; no automatic or same-connection retry')
 
+
+def available(t):
+    try:guard(t)
+    except (ValueError, AttributeError):return False
+    return True
 
 def check_stop(stop):
     if stop is not None and stop.is_set():raise ValueError('Operation stopped; no further requests')
@@ -107,11 +115,16 @@ def execute(p,t,confirmation,stop=None):
     result={'status':'Uncertain: write not verified','scope':SCOPE,'audit':str(p.log),'ack':None,'after':None}
     try:
         # The transport sets its attempt flag BEFORE entering the native write path.
+        prior=t.request_count
         replies=t._clear_emissions_once(stop=stop)
+        not_sent=(t.request_count==prior or (t.request_count==prior+1 and t.request_records[-1].get("phase")=="stopped before transmission")) and not replies
         result['ack']={format(a,'X'):b.hex() for a,b in replies.items()}
         ack=set(replies)=={RESPONSE} and replies[RESPONSE]==b'\x44'
         append(p.log,'response',{'replies':result['ack'],'positive_ecm_reply':ack})
-        if stop is not None and stop.is_set():result['status']='Unknown: stopped after possible transmission; rescan manually'
+        if not_sent:
+            result['status']='Not sent: stopped before transmission'
+            result['not_sent']=True
+        elif stop is not None and stop.is_set():result['status']='Unknown: stopped after possible transmission; rescan manually'
         else:
             after=sample(t,p.vin,stop);result['after']=after
             if ack:

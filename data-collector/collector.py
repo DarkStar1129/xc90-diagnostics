@@ -1,4 +1,4 @@
-"""XC90 Diagnostic Data Collector 0.5.8. Python 3.8+; standard library only."""
+"""XC90 Diagnostic Data Collector 0.6.0. Python 3.8+; standard library only."""
 import argparse
 import datetime as dt
 import hashlib
@@ -16,7 +16,7 @@ import threading
 import time
 import zipfile
 
-VERSION = '0.5.8'
+VERSION = '0.6.0'
 MB = 1024 * 1024
 MAX_FILE = 32 * MB
 MAX_TOTAL = 192 * MB
@@ -224,6 +224,7 @@ class Collector:
         ts = now()
         visited = set()
         driver_stats = {}
+        prior_driver_stats = getattr(self,"driver_stats",{})
         with zipfile.ZipFile(str(self.archive), 'a', zipfile.ZIP_DEFLATED, compresslevel=3) as z:
             for kind, root in self.roots:
                 if not root.is_dir():
@@ -238,7 +239,14 @@ class Collector:
                         continue
                     visited.add(path)
                     signature = (st.st_size, st.st_mtime_ns, st.st_ino)
-                    if DRIVER_NAME.match(path.name):driver_stats[path]=signature
+                    if DRIVER_NAME.match(path.name):
+                        try:
+                            with path.open("rb") as handle:st=os.fstat(handle.fileno())
+                            signature=(st.st_size,st.st_mtime_ns,st.st_ino)
+                            driver_stats[path]=signature
+                        except OSError:
+                            # Do not report cached metadata as live observation.
+                            pass
                     old = self.last.get(path)
                     if self.seq == 1 and self.new_only:
                         # Record pre-existing paths without storing unchanged historical bytes.
@@ -308,7 +316,8 @@ class Collector:
                         errors.append('{}: {}'.format(path, e))
                     rows.append(row)
             from driver_preflight import evaluate
-            driver_health=evaluate(driver_stats,self.file_limit)
+            driver_health=evaluate(driver_stats,self.file_limit,previous=prior_driver_stats)
+            self.driver_stats=driver_stats
             self.errors += len(errors)
             report = {'sequence': self.seq, 'time': ts, 'label': label, 'files': rows,
                       'missing_roots': missing, 'errors': errors, 'unique_bytes': self.total,

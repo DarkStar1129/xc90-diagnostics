@@ -58,17 +58,23 @@ def history(rows,record):
 
 
 def load_imports(path):
-    with closing(connect(path)) as db:
-        db.execute(SCHEMA);db.execute(NOTES);db.commit()
+    from .knowledge import review_tables
+    with review_tables(path,"vida_db_imports") as db:
+        if db is None:return []
         from .sql_intelligence import attach
         rows=[(d,json.loads(m),attach(db,d,json.loads(v))) for d,m,v in db.execute('SELECT digest,manifest,datasets FROM vida_db_imports ORDER BY rowid DESC').fetchall()]
-        db.commit()
         return rows
 
 
 def note(path,digest,record,value=None):
     if record['ambiguous']: raise ValueError('Ambiguous fault ID: notes disabled')
     args=(digest,)+key(record['fault'])
+    if value is None:
+        from .knowledge import review_tables
+        with review_tables(path,'investigation_notes') as db:
+            if db is None:return ''
+            row=db.execute('SELECT note FROM investigation_notes WHERE import_digest=? AND readout_id=? AND fault_id=?',args).fetchone()
+            return row[0] if row else ''
     with closing(connect(path)) as db:
         db.execute(NOTES)
         if value is not None:

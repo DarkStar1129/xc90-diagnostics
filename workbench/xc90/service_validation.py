@@ -80,7 +80,10 @@ def review_audit_bytes(raw):
         if result.get('after') is not None:
             after=_sample(result['after'])
             if after['vin_sha256']!=b['vin_sha256'] or after['diag']!=b['diag']:raise ValueError('Post-operation identity differs')
-    if phases[-1]=='cancelled':status='Cancelled before arming'
+    not_sent='finished' in phases and events[-1]['data'].get('not_sent') is True
+    if not_sent and (not reply_seen or events[-1]['data'].get('ack')!={} or after is not None or ack):raise ValueError('Inconsistent not-sent observation')
+    if not_sent:status='Workbench reports stopped before transmission; no reply recorded'
+    elif phases[-1]=='cancelled':status='Cancelled before arming'
     elif 'armed' not in phases:status='Prepared only; no armed event'
     elif after is None or not ack:status='Unverified outcome; rescan before any further service action'
     elif after['stored'] or after['pending']:status='ECM acknowledgment recorded; codes remain or returned'

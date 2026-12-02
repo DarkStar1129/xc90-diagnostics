@@ -3,6 +3,7 @@ import datetime, hashlib, json, re, sqlite3, zipfile
 from contextlib import closing
 from pathlib import Path
 from . import maintenance
+from .knowledge import review_tables
 from .capture_archive import latest_rows,reconstruct,read_member,MAX_TOTAL
 from .manufacturer_service import analyze
 
@@ -65,8 +66,8 @@ def link(path,job_id,capture,operation,before=None,after=None,before_id=None,aft
 
 
 def history(path):
-    with closing(maintenance.db_open(path)) as db,db:
-        db.execute(SCHEMA)
+    with review_tables(path,"external_service_evidence") as db:
+        if db is None:return []
         return [{'job_id':j,'recorded_utc':t,'report':json.loads(r)} for j,t,r in db.execute('SELECT job_id,recorded_utc,report FROM external_service_evidence ORDER BY rowid DESC')]
 
 
