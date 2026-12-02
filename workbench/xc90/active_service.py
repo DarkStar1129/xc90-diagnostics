@@ -23,12 +23,12 @@ def voltage(t):
 
 def guard(t):
     from .j2534 import J2534
-    if type(t) is not J2534 or "generic_emissions_clear" not in t.service_capabilities:
+    if type(t) is not J2534 or "generic_emissions_clear" not in type(t).service_capabilities:
         raise ValueError("Transport lacks explicit Windows J2534 service capability")
     if (t.source!='hardware' or t.can_bits!=29 or t.baud!=500000 or t.channel is None or
         t.request_id!=0x18DB33F1 or t.filter_pairs!=[(RESPONSE,0x18DA10F1)]):
         raise ValueError('Requires open hardware XC90 29-bit/500k profile with recorded ECM filter')
-    if getattr(t,'_service_clear_attempted',False):raise ValueError('Clear already attempted on this connection; no automatic or same-connection retry')
+    if t._service_quarantined or getattr(t,'_service_clear_attempted',False):raise ValueError('Clear already attempted on this connection; no automatic or same-connection retry')
 
 
 def available(t):
@@ -78,10 +78,16 @@ def append(path,event,data,create=False):
 
 class Prepared:
     def __init__(self,t,vin,log,before,external,external_path):
-        self.transport=t;self.vin=vin;self.log=Path(log);self.before=before;self.external=external;self.external_path=Path(external_path);self.when=time.monotonic();self.used=False;self.prepared_hash=hashlib.sha256(self.log.read_bytes()).hexdigest()
+        self.transport=t;self.epoch=t.connection_epoch;self.vin=vin;self.log=Path(log);self.before=before;self.external=external;self.external_path=Path(external_path);self.when=time.monotonic();self.used=False;self.prepared_hash=hashlib.sha256(self.log.read_bytes()).hexdigest()
 
 
 def prepare(t,vin,external_path,log,attested=False,stop=None):
+    guard(t)
+    with t.exclusive():
+        return _prepare(t,vin,external_path,log,attested,stop)
+
+
+def _prepare(t,vin,external_path,log,attested=False,stop=None):
     guard(t)
     if attested is not True:raise ValueError('Confirm Park, parking brake, ignition II, engine off, supported battery and saved full VIDA evidence')
     vin=vin.strip().upper()
@@ -96,9 +102,16 @@ def prepare(t,vin,external_path,log,attested=False,stop=None):
 
 
 def execute(p,t,confirmation,stop=None):
+    guard(t)
+    with t.exclusive():
+        return _execute(p,t,confirmation,stop)
+
+
+def _execute(p,t,confirmation,stop=None):
     """Never retries. If a native write raises, ECU effect is unknown."""
     if not isinstance(p,Prepared) or p.used or p.transport is not t:raise ValueError('Invalid or consumed preparation')
     p.used=True
+    if t.connection_epoch!=p.epoch:raise ValueError('Connection changed; no clear sent')
     if confirmation!=CONFIRM:raise ValueError('Explicit confirmation required')
     guard(t)
     if time.monotonic()-p.when>120:raise ValueError('Preparation expired; no clear sent')
@@ -107,6 +120,7 @@ def execute(p,t,confirmation,stop=None):
     fresh=sample(t,p.vin,stop)
     if any(fresh[k]!=p.before[k] for k in ('vin_sha256','diag','stored','pending','monitor')):raise ValueError('Diagnostic state changed; start a new reviewed preparation')
     check_stop(stop)
+    if t.connection_epoch!=p.epoch:raise ValueError('Connection changed during recheck')
     if time.monotonic()-p.when>120:raise ValueError('Preparation expired during recheck')
     # Durable evidence before the single possible write, then final safety observations.
     if digest_file(p.external_path)!=p.external:raise ValueError('Original external evidence changed during recheck; no clear sent')

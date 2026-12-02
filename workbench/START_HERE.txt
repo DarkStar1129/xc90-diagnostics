@@ -1,3 +1,6 @@
+XC90 Workbench 0.1.49
+Read RELEASE_049.md. Back up database. Extract separately. Launch_Workbench.bat. Keep vehicle disconnected for synthetic/offline acceptance.
+
 XC90 Workbench 0.1.48
 Read RELEASE_048.md. Back up database. Extract separately. Launch_Workbench.bat. Offline review only for the new candidate.
 

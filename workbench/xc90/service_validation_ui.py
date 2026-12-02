@@ -45,6 +45,11 @@ def add_tab(tabs,path):
         p=filedialog.askopenfilename(parent=frame,title='Private active service audit JSONL or evidence ZIP')
         if p:
             selected[0]=None;display(review_input(p));selected[0]=p
+    def candidate():
+        from .ecm_acceptance import review
+        selected[0]=None
+        p=filedialog.askopenfilename(parent=frame,title='Synthetic ECM candidate audit JSONL')
+        if p:display(review(p))
     def link():
         if not selected[0]:raise ValueError('Review an audit first')
         jobs=maintenance.jobs(path);labels='\n'.join('%s | %s | %s'%(j['id'],j['status'],j['title']) for j in jobs[:40])
@@ -61,5 +66,5 @@ def add_tab(tabs,path):
         p=filedialog.asksaveasfilename(parent=frame,defaultextension='.json')
         if p:write_report(p,current[0])
     bar=ttk.Frame(frame);bar.pack(fill='x')
-    for label,fn in [('Review audit / bundle',load),('Link to maintenance',link),('Linked history',lambda:display({'linked':linked(path)})),('DIM metadata',dim),('Export JSON',export)]:ttk.Button(bar,text=label,command=lambda f=fn:run(f)).pack(side='left',padx=2)
+    for label,fn in [('Review audit / bundle',load),('ECM candidate (offline)',candidate),('Link to maintenance',link),('Linked history',lambda:display({'linked':linked(path)})),('DIM metadata',dim),('Export JSON',export)]:ttk.Button(bar,text=label,command=lambda f=fn:run(f)).pack(side='left',padx=2)
     return frame

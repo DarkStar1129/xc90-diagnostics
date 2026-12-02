@@ -10,6 +10,9 @@ import json
 import os
 import struct
 import time
+import threading
+from contextlib import contextmanager
+from functools import wraps
 from pathlib import Path
 from collections import Counter, deque
 
@@ -171,6 +174,17 @@ def unpack_raw(msg):
     return address, data[4:]
 
 
+def serialized(method):
+    """Reject concurrent entry instead of queueing a stale diagnostic operation."""
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self.exclusive():
+            if self._service_quarantined and method.__name__ != 'close':
+                raise DriverError('Service outcome uncertain; close adapter and obtain independent review')
+            return method(self, *args, **kwargs)
+    return wrapped
+
+
 class J2534:
     source = "hardware"
     service_capabilities = frozenset({"generic_emissions_clear"})
@@ -193,9 +207,23 @@ class J2534:
         self.request_records = deque(maxlen=200)
         self.request_count = 0
         self.connection_epoch = 0
+        self._io_lock = threading.RLock()
+        self._service_quarantined = False
+        self._candidate_armed = None
+        self._injected_driver = dll is not None
 
         # Initialize records before driver calls so failures can be reported.
         self._initialize_driver(path, dll)
+
+    @contextmanager
+    def exclusive(self):
+        # Per transport instance; no guarantee against another process or direct DLL access.
+        if not self._io_lock.acquire(blocking=False):
+            raise DriverError('Diagnostic transport busy; operation refused')
+        try:
+            yield
+        finally:
+            self._io_lock.release()
 
     def _initialize_driver(self, path, dll):
         if dll is None:
@@ -244,6 +272,7 @@ class J2534:
         raise DriverError("%s failed (0x%02X): %s" %
                           (operation, result, detail.value.decode("ascii", errors="replace")))
 
+    @serialized
     def open(self):
         if self.device is not None:
             raise DriverError("Adapter is already open.")
@@ -278,6 +307,7 @@ class J2534:
             self.close()
             raise
 
+    @serialized
     def voltage(self):
         if self.device is None:
             return None
@@ -290,19 +320,21 @@ class J2534:
                 "dropped_older_requests": max(0, self.request_count - len(self.request_records)),
                 "meaning": "Adapter API acceptance does not prove ECU receipt. Raw messages are captured before decoding."}
 
+    @serialized
     def request(self, payload, timeout=1.0):
         validate_request(payload)
         return self._exchange(payload, timeout, self.request_id,
                               {address for address, _ in self.filter_pairs}, matches)
 
+    @serialized
     def _clear_emissions_once(self, stop=None):
         """Internal fixed service path only. Call through active_service's two-phase guard."""
-        if type(self) is not J2534 or "generic_emissions_clear" not in self.service_capabilities:
+        if type(self) is not J2534 or "generic_emissions_clear" not in type(self).service_capabilities:
             raise DriverError("Transport lacks explicit service capability")
         if (self.channel is None or self.can_bits != 29 or self.baud != 500000 or
                 self.request_id != 0x18DB33F1 or self.filter_pairs != [(0x18DAF110, 0x18DA10F1)]):
             raise DriverError("Unsupported clear profile")
-        if getattr(self, "_service_clear_attempted", False):
+        if getattr(self, "_service_clear_attempted", False) or self._service_quarantined:
             raise DriverError("Clear already attempted on this connection")
         if stop is not None and stop.is_set():
             return {}
@@ -310,6 +342,22 @@ class J2534:
         return self._exchange(b"\x04", 5.0, self.request_id, {0x18DAF110},
                               matches, stop=stop, restrict_responder=True)
 
+    @serialized
+    def _clear_ecm_candidate_once(self, prepared=None, stop=None, on_accept=None):
+        """Gated fixed candidate; additionally restricted to injected test drivers in this build."""
+        from .ecm_service_candidate import guard, Prepared
+        guard(self)
+        if type(prepared) is not Prepared or prepared is not self._candidate_armed or not prepared.used or not callable(on_accept):
+            raise ValueError('ECM operation requires an armed preparation')
+        if stop is not None and stop.is_set():
+            return {}
+        self._ecm_clear_attempted = True
+        def matcher(request, response):
+            return response == b"\x54" or (len(response) == 3 and response[:2] == b"\x7f\x14")
+        return self._exchange(b"\x14\xff\xff\xff", 5.0, 0x18DA10F1, {0x18DAF110},
+                              matcher, stop=stop, restrict_responder=True, pending_limit=8, on_accept=on_accept)
+
+    @serialized
     def uds_request(self, target, payload, timeout=5.0, stop=None):
         volvo_uds.validate_request(target, payload)
         if self.channel is None:
@@ -342,8 +390,9 @@ class J2534:
                            "Remove Volvo flow-control filter")
                 self.filters.remove(temporary)
 
+    @serialized
     def _exchange(self, payload, timeout, request_id, expected, matcher,
-                  stop=None, restrict_responder=False):
+                  stop=None, restrict_responder=False, pending_limit=None, on_accept=None):
         if self.channel is None:
             raise DriverError("Adapter is not open.")
         if not 0.1 <= timeout <= 5:
@@ -362,9 +411,16 @@ class J2534:
             return {}
         outgoing, count = make_message(request_id, payload, self.can_bits), U32(1)
         self.trace("TX_REQUEST", "%X" % request_id, payload.hex(" "))
+        # Check again after trace callbacks and immediately before native write.
+        if stop is not None and stop.is_set():
+            record["phase"] = "stopped before transmission"
+            return {}
         record["phase"] = "write request"
         result = self._dll.PassThruWriteMsgs(self.channel, C.byref(outgoing), C.byref(count), 1000)
         record["write_result"], record["write_count"] = result, count.value
+        if result == 0 and count.value == 1 and on_accept is not None:
+            # Native acceptance is not ECU receipt. Persist before tracing or reading.
+            on_accept()
         self.trace("TX_RESULT", "J2534", "status=0x%02X count=%d" % (result, count.value))
         self.check(result, "Send diagnostic request")
         if count.value != 1:
@@ -393,6 +449,10 @@ class J2534:
                 continue
             if count.value > 16:
                 raise DriverError("Driver returned an invalid message count.")
+            if pending_limit is not None and (self.clock() >= end or (stop is not None and stop.is_set())):
+                record["completion_reason"] = "stopped" if stop is not None and stop.is_set() else "response deadline"
+                received.clear()
+                break
             for msg in messages[:count.value]:
                 record["raw_message_count"] += 1
                 reason = rejection_reason(msg, self.can_bits)
@@ -420,7 +480,17 @@ class J2534:
                     if data[:3] == bytes([0x7F, payload[0], 0x78]):
                         reasons["response pending"] += 1
                         record["discard_reasons"] = dict(reasons)
+                        if pending_limit is not None and reasons["response pending"] >= pending_limit:
+                            record["completion_reason"] = "pending limit reached"
+                            record["phase"] = "complete"
+                            record["elapsed_ms"] = round((self.clock() - started) * 1000, 1)
+                            return {}
                         continue
+                    if pending_limit is not None and address in received and received[address] != data:
+                        record["completion_reason"] = "conflicting terminal responses"
+                        record["phase"] = "complete"
+                        record["elapsed_ms"] = round((self.clock() - started) * 1000, 1)
+                        return {}
                     received[address] = data
                     if record["first_reply_ms"] is None:
                         record["first_reply_ms"] = round((self.clock() - started) * 1000, 1)
@@ -438,6 +508,7 @@ class J2534:
         self.trace("READ_SUMMARY", "J2534", json.dumps(record, sort_keys=True))
         return received
 
+    @serialized
     def volvo_capture(self, target, operation, stop=None, timeout=2.0):
         payload = request_frame(target, operation)
         validate_frame(target, operation, payload)
@@ -534,6 +605,7 @@ class J2534:
             capture["obd_restored"] = True
             self.trace("INFO", "Volvo", "Standard OBD adapter channel restored; vehicle reply not reverified yet.")
 
+    @serialized
     def close(self):
         problems = []
         if self.channel is not None:
