@@ -1,62 +1,52 @@
-# Claude handoff — Mongoose JLR CachyOS edition 0.2.2
+# Claude handoff — Mongoose JLR CachyOS edition 0.2.2 (PR #3 acceptance corrections)
 
-For ChatGPT, another developer or the owner. Treat this as a proposal to verify, not as fact.
-Evidence: `review/REVIEW-v0.2.1.md` (findings MJ-nn), `review/V0.3.0-DESIGN.md`, `TEST-RESULTS.txt`,
-`CHANGELOG.md`.
+For ChatGPT's final acceptance review, another developer, or the owner. Verify; don't take it as fact.
+Evidence: `review/REVIEW-v0.2.1.md` (§0 status of every finding), `TEST-RESULTS.txt`, `CHANGELOG.md`,
+`review/V0.3.0-DESIGN.md`, `review/MULTI-VOLVO-ARCHITECTURE.md`.
 
-## Release
-
-**v0.2.2 — Reliability, Packaging and Safety Corrections.** A development release. It is **not** a stable
-release, has not been hardware-validated, and makes no XC90 compatibility claim.
+## Where to look
 
 | Item | Value |
 |---|---|
-| Branch | `claude/gifted-dirac-74nn8r` (pushed) |
-| Pull request | **Draft, not merged:** https://github.com/DarkStar1129/xc90-diagnostics/pull/3 |
-| Baseline | v0.2.1 = `1bc08ce` |
-| Review commits | `f42d53c` (worker cwd fix), `1407b36` (tarball guard), `35e01b1` (review report) |
-| Implementation | `0bd8b06` (all code, packaging and tests for 0.2.2) |
-| Documentation | `befcc07` (review status, v0.3.0 design, test record, handoffs); this PR-link update follows it |
-| Upstream pin | `dgcarr/Mongoose-USB-2-OBDII-Linux-Driver` `d146b1ee52cb4dbd1c53301b9a4817f7364f2050` = upstream HEAD; unchanged |
-| Owner approvals used | 2026-12-02: push the branch; MJ-01 change to `core.py`; MJ-02/03 retained and extended; packaging split; draft PR |
+| Pull request | https://github.com/DarkStar1129/xc90-diagnostics/pull/3 (**draft; not merged; no release**) |
+| Branch | `claude/gifted-dirac-74nn8r` |
+| Previously reviewed head | `1c54de852739b81acc79c29d41e677e5dc4a1492` (ChatGPT review) |
+| Corrections (code, packaging, tests, README/CHANGELOG) | `f538467` |
+| Documentation (this file, test record, design docs, HANDOFF, LINUX_NATIVE) | the commit after `f538467`; its hash is the PR head and is reported in the chat handoff |
+| Diff to review | `git diff 1c54de8..<head> -- cachyos-driver docs/agents` |
+| Upstream pin | `d146b1ee52cb4dbd1c53301b9a4817f7364f2050`, unchanged; no native, wire, CAN or adapter change |
+| Owner approvals used | 2026-12-02: GPT-MJ-01..05 corrections including `core.py`; keep the split package and the standard site-packages layout; no strict Python upper bound; push to PR #3; no merge or release |
 
-## What changed, and how to review it
+## Corrections in `f538467`
 
-| Finding | Change | Files | Review focus |
-|---|---|---|---|
-| MJ-01 | `read_can` keeps frames on `ERR_BUFFER_OVERFLOW`/`ERR_INVALID_MSG` (`ReadLossError.batch`); `ReadBatch.complete`; count > buffer refused before any decode; status/count contract (`read_contract_problem`) checked against upstream `src/can.cpp:246-283`; valid prefix kept on `DataError.batch` | `mongoose_j2534/core.py`, `__init__.py`, `test_sdk.py`, `test_native.py` | Is the contract table right for every upstream path? Is the fault-on-loss policy still wanted? |
-| MJ-02 | The worker is `python -I -c <bootstrap> <sdk-root> …`: no cwd, `PYTHON*` or user site. `LD_PRELOAD`/`LD_LIBRARY_PATH`/`LD_AUDIT` are inherited but listed (names only) in `loader_environment` | `mongoose_j2534/health.py`, `test_health.py` | Is anything else inherited that matters? |
-| MJ-06 | doctor loads the same absolute library as the SDK (`--library`); doctor and health report realpath and sha256 | `mongoose-doctor`, `test_doctor.py`, `health.py` | — |
-| MJ-13 | Wrappers use `#!/usr/bin/python3` and print rebuild steps if the SDK is not importable | `mongoose-sdk`, `mongoose-health` | — |
-| MJ-17, MJ-07 | CLI error JSON has `status`/`status_name`; the failed-open message is fixed | `__main__.py`, `core.py` | — |
-| MJ-05 | **Split package.** Default: library, headers, udev, SDK, doctor, health, docs. `-devtools`: `mongoose-diag` (has `--transmit-probe`), `mongoose-client`, example. `-socketcan`: bridge + unit + `Restart=no` drop-in. No package enables, starts or restarts anything | `PKGBUILD`, `socketcan-no-restart.conf`, `test_packaging.py` | Manifest lists against `cmake --install`; dependency pins |
-| MJ-03 | Reproducible `make-sdk-tarball.sh`; `test_packaging` checks tarball == tree, checksums, versions and manifests | `make-sdk-tarball.sh`, tarball, `test_packaging.py` | — |
-| MJ-04 | **Mitigated only.** Standard site-packages layout kept, with rebuild guidance. A private directory, `.pth` or a strict upper bound were not adopted (see README "Python upgrades") | `README.md` | Owner decision on a strict `python<3.(X+1)` dependency |
+| ID | Problem (reviewed head) | Correction | Files | Tests |
+|---|---|---|---|---|
+| GPT-MJ-01 | `ReadBatch.complete` was `status == 0`, so a `DataError` after status 0 could carry `complete=True` | `ReadBatch(frames, status, native_count, invalid, problems)`; `status` stays native. `complete` = status 0 ∧ native_count > 0 ∧ all frames validated ∧ no loss ∧ no contract problem. `data_lost` property | `mongoose_j2534/core.py` | `test_sdk`: all eight requested cases, plus a sweep (the reviewed head fails 16 cases; now 0) |
+| GPT-MJ-02 | Decoding stopped at the first malformed message | Each message is validated independently. All valid frames are kept in native order; `invalid=((index, reason), …)`. Count > buffer: nothing decoded, `batch=None`. **Rationale:** each element is a fixed-size struct in an SDK-owned array; raw CAN carries no cross-message state; `DataSize` is bounds-checked before slicing | `core.py` | `test_valid_frames_after_malformed_are_kept` |
+| GPT-MJ-03 | The installed parent wrappers honoured `PYTHONPATH` and similar | `#!/usr/bin/python3 -I`. `acceptance` block (health report; `mongoose-sdk exports`/`probe`) is not eligible when the SDK is not the installed copy, the parent honoured `PYTHONPATH`/`PYTHONHOME`/`PYTHONSTARTUP`/`PYTHONUSERBASE`, or `LD_PRELOAD`/`LD_LIBRARY_PATH`/`LD_AUDIT` is set. Development works through explicit `python -m` | `mongoose-sdk`, `mongoose-health`, `health.py`, `__main__.py` | `test_sdk` (planted SDK on PYTHONPATH ignored; a venv-installed SDK loads under `-I`; rebuild guidance), `test_health` (acceptance cases, child isolation) |
+| GPT-MJ-04 (= MJ-11) | The worker re-selected by node only | The parent passes `identity_key` (USB path, id, bus, devnum, revision, node, rdev, driver, owner/mode, access) via `--expect-identity`. The worker refuses a missing or mismatched identity, re-checks immediately before `open`, and checks after `open` (then closes and reports `changed`). It never switches adapter. The residual check-to-`open(2)` window is documented in the README | `health.py` | `test_health`: re-enumeration (at revalidation and just before open), node reuse, second adapter on the node, ownership and access change, change after open, identity passed by bench, CLI without identity |
+| GPT-MJ-05 | `_stage` reused `src/stage`, so `makepkg -f` without `-C` packaged stale files | Reproduced first (planted bytes were shipped). Now `rm -rf` and reinstall on every call, plus `cmp` of the staged library against the build output | `PKGBUILD` | `test_packaging.test_stage_is_rebuilt_from_current_build`; makepkg rebuild drill (README release checklist) |
 
-**Public API change (MJ-01):** `read_can` now raises `ReadLossError` (a subclass of `J2534Error`) for
-statuses 10 and 18, and `.batch` carries the delivered frames. `DataError` may now carry `.batch`.
-`ReadBatch.complete` is new. Existing `except J2534Error` code still works.
+**Public API (documented in CHANGELOG/README):** `ReadBatch` gained `native_count`, `invalid`,
+`problems` and `data_lost`; `complete` is stricter. `ReadLossError` (a `J2534Error`) and
+`DataError.batch` are unchanged in kind.
 
-**Split packages vs separate PKGBUILDs:** a split package was chosen. It gives one upstream build and test
-run, one version, exact `=pkgver-pkgrel` dependencies, and one checksum list. Separate PKGBUILDs would
-build the same source three times and could skew.
+## Test results (actual; full record in `TEST-RESULTS.txt`)
 
-## Test results (summary; full record in `TEST-RESULTS.txt`)
+- **Driver tooling, 105 tests:** doctor 15, SDK 37, health 42, packaging 6, native 5. All pass with
+  `MONGOOSE_TEST_LIBRARY` set to the built library. Without it, 100 pass and the 5 native tests are
+  **skipped**. SDK plus native (42) are clean against the ASan+UBSan library.
+- **Upstream** (GCC, GCC ASan+UBSan, Clang 18 `-Werror`): each 16 passed, **3 skipped** (no `vcan`).
+  The ABI check passes with GCC and Clang.
+- **`makepkg -C`** (pacman 6.0.2 on Ubuntu; `-d`, local git seed, `--holdver`): all three packages
+  built and `check()` passed. The rebuild drill shows no stale bytes, and the packaged library equals the
+  stripped build output. A throwaway-root `pacman` install and remove is clean; the wrappers carry `-I`.
+- **Repository:** Workbench 386 run, 6 Tk-only errors (baseline); Collector 88; evidence 13; Py3.8
+  grammar ok. The sensitive-data scan is clean.
+- **Not run:** CachyOS makepkg/namcap/install; SocketCAN CTests; Windows; adapter; vehicle; MJ-01 on a
+  real overflowing bus; identity checks against real re-enumeration; Python-upgrade acceptance.
 
-- Driver tooling: 81 tests. All 81 pass with `MONGOOSE_TEST_LIBRARY` set to the built library. Without
-  it, 76 pass and the 5 native tests are **skipped**. `test_sdk` and `test_native` are clean against the
-  ASan+UBSan library.
-- Upstream with GCC 13, GCC ASan+UBSan and Clang 18 `-Werror`: each run 16 passed and **3 skipped** (no
-  `vcan`). No warnings. The ABI check compiles with GCC and Clang against the upstream header.
-- `makepkg` (pacman 6.0.2 on Ubuntu, with Arch flags, `-d`, git source seeded locally and `--holdver`)
-  built all three packages with `check()` passing. A throwaway-root `pacman -U`/`-R` test passed, and
-  systemd 255 merges the drop-in.
-- Repo-wide: Workbench 386 run with 6 Tk-only import errors (baseline); Collector 88 OK; evidence 13 OK;
-  Python 3.8 grammar ok. The sensitive-data scan is clean (only the documented synthetic VIN).
-- **Not run:** a CachyOS makepkg/namcap and install; SocketCAN CTests; Windows; adapter; vehicle; MJ-01 on
-  a real overflowing bus; Python-upgrade acceptance.
-
-## Reproduce (Linux, no hardware)
+## Reproduce
 
 ```sh
 git clone https://github.com/DarkStar1129/xc90-diagnostics.git && cd xc90-diagnostics
@@ -65,51 +55,55 @@ python -m unittest -v test_doctor test_sdk test_health test_packaging test_nativ
 git clone https://github.com/dgcarr/Mongoose-USB-2-OBDII-Linux-Driver.git /tmp/up
 git -C /tmp/up checkout d146b1ee52cb4dbd1c53301b9a4817f7364f2050
 cmake -S /tmp/up -B /tmp/b -DCMAKE_BUILD_TYPE=None -DBUILD_TESTING=ON -DMONGOOSE_LIBUSB=OFF -DMONGOOSE_HARDENING=ON
-cmake --build /tmp/b && ctest --test-dir /tmp/b --output-on-failure
+cmake --build /tmp/b && ctest --test-dir /tmp/b
 MONGOOSE_TEST_LIBRARY=/tmp/b/libmongoose_j2534.so python -m unittest -v test_sdk test_native
-cmake -S /tmp/up -B /tmp/bs -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DMONGOOSE_LIBUSB=OFF -DMONGOOSE_SANITIZERS=ON
-cmake --build /tmp/bs && ctest --test-dir /tmp/bs
-MONGOOSE_TEST_LIBRARY=/tmp/bs/libmongoose_j2534.so LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(g++ -print-file-name=libstdc++.so.6)" \
-  ASAN_OPTIONS=detect_leaks=0 python -m unittest test_sdk test_native
-cc -std=c11 -Wall -Wextra -Werror -I/tmp/up/include mongoose-abi-check.c -o /tmp/abi && /tmp/abi
-./make-sdk-tarball.sh && git diff --exit-code mongoose-python-sdk-0.2.2.tar.gz   # reproducible
-makepkg --syncdeps     # on CachyOS/Arch only
+./make-sdk-tarball.sh && git diff --exit-code mongoose-python-sdk-0.2.2.tar.gz
+# On CachyOS: makepkg -C --syncdeps, then the rebuild drill in README "Release acceptance checklist".
+# GPT-MJ-01 regression against the old code:
+git show 1c54de8:cachyos-driver/mongoose_j2534/core.py > /tmp/old_core.py   # swap in, run test_sdk: 16 sweep failures
 ```
-
-When changing any SDK file, `README.md` or `CHANGELOG.md`: run `./make-sdk-tarball.sh`, put the printed
-sums into `PKGBUILD`, then run `test_packaging`.
 
 ## Physical adapter acceptance (v0.2.3; OBD disconnected)
 
-The exact CachyOS commands are in `README.md`, "Physical adapter acceptance procedure":
-`lsusb`, `mongoose-doctor --json`, `mongoose-health report`, a single and then a 3-cycle bench, `watch`,
-the busy-port refusal, `mongoose-sdk probe`, a replug drill, and an optional KVM hand-over.
+Use the README "Physical adapter acceptance procedure". New pass criteria in this revision:
+- `acceptance.eligible` is true in the doctor/health/SDK outputs (installed package, no Python or loader
+  overrides);
+- the bench worker completes the identity checks before and after open;
+- firmware is recorded (1.1.16.0 expected) and **never updated**.
 
-Pass criteria:
-- exactly one `18e1:0104` bound by `cdc_acm`;
-- the same library sha256 in doctor and health;
-- open, version, vbatt and close all ok, with `cleanup_confirmed`;
-- firmware recorded (1.1.16.0 expected). **A different firmware is recorded, never updated.**
+## Design work (documentation only; not implemented)
 
-## Outstanding issues
+- `review/MULTI-VOLVO-ARCHITECTURE.md`:
+  - four layers (transport, J2534 protocol, vehicle compatibility, application);
+  - no vehicle data in the driver;
+  - registry schema `volvo-compat-1` with the states `locally_verified`, `upstream_verified`,
+    `externally_verified`, `research_only`, `unsupported` and `unknown`;
+  - effective state = the weakest of the feature state and the required capability states; a profile
+    never enables a live operation;
+  - example P2/P1/P3/P80/SPA-CMA entries.
+- `review/V0.3.0-DESIGN.md`:
+  - outcomes `equal`, `expected_difference`, `observed_discrepancy` and `not_comparable`, with candidate
+    factors (OS, host, VM, USB passthrough, firmware, adapter state, driver, measurement variability) —
+    never an automatic "driver defect";
+  - the runner depends on `-devtools` and enforces the adapter-only allowlist itself.
+- The owner-revised roadmap is in `review/REVIEW-v0.2.1.md` §7 and `docs/agents/LINUX_NATIVE.md`.
 
-- MJ-04 acceptance on CachyOS (a Python minor upgrade, then a rebuild).
-- MJ-11 (pass the expected identity to the worker), MJ-12 (killed-worker drill H6), MJ-18 (bind only the
-  functions used).
-- Upstream (report, don't fork): the `dialout` hint on Arch; `mongoose-client` has no `tty:` selector.
-- The adapter's firmware, bootloader and USB revision are unverified. The Toolbox 3 archive was not
-  supplied to Claude.
+## Outstanding
 
-## Decisions requiring owner approval
+- MJ-12 (killed-worker drill, needs hardware); MJ-18 (bind only the functions used); MJ-04 acceptance on
+  CachyOS.
+- Upstream issues to report, not fork: the `dialout` hint on Arch; `mongoose-client` has no `tty:`
+  selector.
+- The adapter's firmware, bootloader and USB revision are unverified. Toolbox 3 was not supplied.
 
-1. Merge the draft PR (after independent review); and whether 0.2.2 is tagged at all (not as stable).
-2. MJ-04: keep "rebuild after Python upgrade", or add a strict `python<3.(X+1)` dependency.
-3. v0.3.0: should the comparison runner depend on `-devtools` (`mongoose-client`), or ship its own
-   allowlisted runner? The recommendation is to depend on `-devtools`.
-4. Any USBPcap capture with the vehicle connected (v0.4.0), and every vehicle-connected test.
+## Decisions for the owner
+
+1. Final acceptance and merge of PR #3, after ChatGPT's review.
+2. Whether to tag 0.2.2 (development) after merge.
+3. When to run the v0.2.3 adapter-only acceptance.
 
 ## Safety constraints honoured
 
 No firmware flashing or update calls, no module resets, no DTC clearing, no security access, no
-immobilizer changes, no CAN transmission, no automatic recovery, no simulated adapter. No vendor binary was
-executed or committed; the extracted vendor files stayed in a scratch directory.
+immobilizer changes, no CAN transmission, no automatic recovery or reconnection, no simulated adapter, no
+new native protocol work. No vendor binary was executed or committed.

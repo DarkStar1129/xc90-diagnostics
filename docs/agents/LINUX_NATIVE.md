@@ -14,14 +14,34 @@ Collector 0.5.7, CachyOS tooling 0.2.1).
   the XC90 profile uses 29-bit ISO15765 at 500 kbit/s. The SDK exposes no transmit. Pin-switched
   low-speed CAN (needed for CEM/body reads) is unsupported.
 
+## Scope and driver roadmap (owner, 2026-12-02)
+
+- The CachyOS driver is a **general-purpose Mongoose J2534 driver and SDK**. Vehicle knowledge lives in a
+  separate Volvo compatibility layer and is never hard-coded in the native driver. P2 (this XC90) is the
+  primary validation target. P1, P3 (upstream's XC60), P80, SPA and CMA are research targets, not
+  claims. Design: `cachyos-driver/review/MULTI-VOLVO-ARCHITECTURE.md`.
+- Driver roadmap (later items provisional):
+  - 0.2.2 corrections; 0.2.3 CachyOS and adapter acceptance;
+  - 0.3.0 Windows/Linux comparison (`review/V0.3.0-DESIGN.md`); 0.3.1 reliability;
+  - 0.4.0/0.4.1 generic 29-bit ISO15765 research and implementation; 0.4.2 XC90 high-speed validation;
+    0.4.3 compatibility registry;
+  - 0.5.0/0.5.1 secondary CAN and generic pin switching; 0.6.0 XC90 low-speed validation; 0.6.1 other
+    platform profiles;
+  - 0.7.0/0.8.0 Collector/Workbench; 0.9.x GUI and external reporting; 1.0.0 explicitly validated
+    capabilities only.
+
+  The Workbench milestones below (M3–M7) map onto it: M3 = 0.2.3; M5 is possible after 0.2.3;
+  M6 = 0.4.0–0.4.1; M7 = 0.4.2.
+- A registry or profile state never enables a live operation. That always needs a recorded owner approval.
+
 ## Capability matrix
 
-| Capability | Windows backend | Linux SDK 0.2.1 / pinned library | Linux status |
+| Capability | Windows backend | Linux SDK 0.2.2 / pinned library | Linux status |
 |---|---|---|---|
 | Offline replay, review, import | Python | n/a | Available |
-| Adapter discovery | Registry | `mongoose-doctor`, `mongoose-health report` | Available (mocked tests); real USB unverified |
+| Adapter discovery | Registry | `mongoose-doctor`, `mongoose-health report` (identity-checked bench; `acceptance` block) | Available (unit tests and packaging tests); real USB unverified |
 | Adapter version, voltage | `ReadVersion`, `READ_VBATT` | `read_version()`, `read_battery_mv()` | Available; adapter unverified |
-| Raw CAN receive | 29-bit with one transmit | Receive only | Receive only; Workbench raw capture unavailable |
+| Raw CAN receive | 29-bit with one transmit | Receive only; loss and validation reported per batch (`complete`, `data_lost`) | Receive only; Workbench raw capture unavailable; 29-bit receive from a real 29-bit bus untested upstream |
 | ISO15765 29-bit request/response | `request()`, `uds_request()` | Not exposed; library is 11-bit only | **Unavailable**: needs native work |
 | Pin-switched CAN 125k (CEM) | `body_live` | No pin switching | **Unavailable** |
 | Emissions clear | Guarded, Windows only | n/a | **Unavailable by policy** |

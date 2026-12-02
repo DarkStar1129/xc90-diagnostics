@@ -41,6 +41,15 @@ Windows acceptance are required before considering live activation.
 
 ## Recently done
 
+- 2026-12-02, Claude: **PR #3 acceptance corrections** after ChatGPT's review of `1c54de8`, in `f538467`;
+  docs follow.
+  - Fixes GPT-MJ-01 (batch completeness), GPT-MJ-02 (keep valid frames after a malformed one),
+    GPT-MJ-03 (wrappers `python3 -I` + `acceptance` block), GPT-MJ-04 (adapter identity checked before
+    and after open) and GPT-MJ-05 (stale staging, reproduced then fixed).
+  - Verified: 105 driver tests (5 native skip without a library), upstream builds, `makepkg -C` plus the
+    rebuild drill, throwaway install. Not verified: CachyOS, adapter, vehicle.
+  - Design only: `cachyos-driver/review/MULTI-VOLVO-ARCHITECTURE.md` (layers and compatibility registry)
+    and the refined `review/V0.3.0-DESIGN.md` (observed discrepancies, not verdicts).
 - 2026-12-02, Claude: **CachyOS driver tooling 0.2.2** (reliability, packaging and safety corrections).
   Branch `claude/gifted-dirac-74nn8r`, draft PR
   https://github.com/DarkStar1129/xc90-diagnostics/pull/3 (not merged). Review commits `f42d53c`,
@@ -144,7 +153,7 @@ Reported total = with-Tk total − 65 + 5.
 | Workbench, no Tk | same | 386 run, 6 errors, all `No module named 'tkinter'` |
 | Workbench, Windows 7 | `py -3.8-32 -m unittest discover -s tests` in `workbench\` | 446, OK |
 | Collector | `(cd data-collector && python3 -m unittest discover)` | 88, OK |
-| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native)` | 81 run, OK; 5 native tests skip unless `MONGOOSE_TEST_LIBRARY` names a built `.so` (0.2.2) |
+| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native)` | 105 run, OK; 5 native tests skip unless `MONGOOSE_TEST_LIBRARY` names a built `.so` (0.2.2 with PR #3 corrections) |
 | Evidence helper | `(cd tools/evidence && python3 -m unittest -v test_xc90_evidence)` | 13, OK |
 | Python 3.8 grammar | see `AGENTS.md` | ok |
 
@@ -163,9 +172,8 @@ format-valid synthetic VINs such as `YV1TEST0000000001`.
 
 ## Open questions for the owner
 
-0. CachyOS driver 0.2.2: merge the draft PR after independent review? MJ-04: keep "rebuild after
-   Python upgrade" or add a strict Python upper bound? Next step: the v0.2.3 adapter-only acceptance on
-   CachyOS (README procedure; OBD disconnected).
+0. CachyOS driver 0.2.2: final acceptance and merge of PR #3 after ChatGPT's re-review. Next step: the
+   v0.2.3 adapter-only acceptance on CachyOS (README procedure; OBD disconnected).
 1. Approve changing the J2534 read strategy (~109 ms replies are mostly the 100 ms read
    timeout)? Not required now.
 2. Live activation and physical testing remain separate owner decisions after independent
@@ -197,6 +205,16 @@ All must hold before a physical trial; none is waived by a closed gate:
    confirms the result.
 
 ## Owner decisions
+
+- 2026-12-02 (CachyOS driver, after ChatGPT's PR #3 review):
+  - approved the GPT-MJ-01..05 corrections, including `core.py`;
+  - kept the split package and standard site-packages with documented rebuilds; **no strict Python
+    upper-bound dependency**;
+  - v0.3.0 uses `-devtools` and upstream's harness, with the runner enforcing the adapter-only allowlist;
+  - comparison differences are observed discrepancies, not automatic defects;
+  - the driver is general-purpose with a separate Volvo layer: P2 primary; P1, P3, P80, SPA and CMA are
+    research targets only;
+  - roadmap revised (`LINUX_NATIVE.md`); no merge, no release, no vehicle testing.
 
 - 2026-12-02 (CachyOS driver): approved pushing `claude/gifted-dirac-74nn8r`; approved the MJ-01 change
   to `cachyos-driver/mongoose_j2534/core.py`; retained MJ-02/MJ-03; default package without transmit tools

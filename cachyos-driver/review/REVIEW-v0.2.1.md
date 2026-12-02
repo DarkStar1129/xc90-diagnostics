@@ -15,9 +15,15 @@ session; everything else is labelled as an assumption, a recommendation or a res
 | MJ-05 transmit tools / root unit | **Fixed.** Split package: default, `-devtools`, `-socketcan`; `Restart=no` drop-in; nothing enabled | `makepkg` build of all three; pacman install/remove; systemd 255 shows the drop-in overriding Restart |
 | MJ-06 doctor library path | **Fixed.** Absolute default, `--library`, realpath and sha256 | `test_doctor` |
 | MJ-07, MJ-13, MJ-17 | **Fixed** | tests |
-| MJ-11, MJ-12, MJ-18 | Open (low); MJ-12 needs hardware drill H6 | — |
+| MJ-12, MJ-18 | Open (low); MJ-12 needs hardware drill H6 (MJ-11 is fixed as GPT-MJ-04) | — |
+| GPT-MJ-01 batch completeness (ChatGPT, PR #3) | **Fixed.** `complete` requires native 0, a count, validated messages, no loss and no contract problem; native status kept separately | `test_sdk` sweep: no exception batch claims completeness (the reviewed head failed 16 cases) |
+| GPT-MJ-02 frames after a malformed message | **Fixed.** Independent validation; all valid frames kept; `invalid` lists native indices | `test_sdk` |
+| GPT-MJ-03 parent import isolation | **Fixed.** Wrappers run `python3 -I`; `acceptance` block (installed SDK, no Python or loader overrides) | `test_sdk` (PYTHONPATH plant; venv-installed SDK loads), `test_health` |
+| GPT-MJ-04 adapter identity (= MJ-11) | **Fixed.** Expected identity passed to the worker; checked before and after open; no reconnection | `test_health` (re-enumeration, node reuse, second adapter, ownership, change after open) |
+| GPT-MJ-05 stale staging | **Fixed** (reproduced first: a stale library was packaged). `_stage` always restages and verifies against the build | `test_packaging`; makepkg rebuild drill |
 
-Owner-revised roadmap: section 7. v0.3.0 design: [`V0.3.0-DESIGN.md`](V0.3.0-DESIGN.md).
+Owner-revised roadmap: section 7. v0.3.0 design: [`V0.3.0-DESIGN.md`](V0.3.0-DESIGN.md). Multi-Volvo design:
+[`MULTI-VOLVO-ARCHITECTURE.md`](MULTI-VOLVO-ARCHITECTURE.md).
 
 Contents: 1 Executive summary · 2 Baseline · 3 Engineering audit · 4 Windows driver research ·
 5 Upstream comparison · 6 Capability matrix · 7 Roadmap · 8 v0.3.0 comparison framework plan ·
@@ -345,28 +351,25 @@ HS/LS maps in `workbench/xc90/manufacturer_service.py:16-19`);
 
 ---
 
-## 7. Roadmap (owner-revised 2026-12-02; later versions provisional)
+## 7. Roadmap (owner-revised again 2026-12-02; v0.3.0 onwards provisional; none implemented)
 
 | Version | Milestone | Gate / acceptance | HW |
 |---|---|---|---|
-| 0.2.2 | Reliability, packaging and safety corrections (this release) | Section 0; tests in TEST-RESULTS.txt | no |
-| 0.2.3 | Native CachyOS acceptance and physical adapter validation | README acceptance procedure on CachyOS: makepkg log, install, steps 2–8; firmware recorded, **never updated** | adapter only |
-| 0.3.0 | Windows/Linux J2534 comparison on upstream's harness | `V0.3.0-DESIGN.md` §9 | adapter only |
-| 0.3.1 | Connection reliability and process isolation | Unplug, kill (MJ-12), reopen and KVM hand-over drills documented; still no automatic recovery | adapter only |
-| 0.4.0 | 29-bit ISO15765 research | USBPcap of VIDA's own read-only HS traffic (separate approval); filter layout decoded | vehicle, Windows side only |
-| 0.4.1 | 29-bit ISO15765 implementation and validation | Upstream-first native change; replay fixtures; byte-for-byte match with captures | adapter, then approved vehicle reads |
-| 0.4.2 | Volvo P2 high-speed diagnostic compatibility | One read-only request per module, matched to VIDA; per-module evidence | vehicle (approved) |
-| 0.5.0 / 0.5.1 | Secondary CAN and pin-switching research and implementation | Captures of CAN_PS pins 3/11 open; same evidence standard | vehicle (approved) |
-| 0.6.0 | Volvo P2 low-speed compatibility | as 0.4.2 | vehicle (approved) |
-| 0.7.0 / 0.8.0 | Native Collector and Workbench integration | LINUX_NATIVE M5 first (status-only backend; no request methods), then per-module reads | — |
-| 0.9.0 | KDE adapter management GUI | — | — |
-| 1.0.0 | Hardware-validated stable release | repeatable bench and vehicle evidence | yes |
-
-Reviewer notes:
-- The SocketCAN bridge already exists upstream and is now packaged separately. Its remaining work is a
-  safety review, not development.
-- 0.3.0 can begin its hardware-independent parts (parser, redaction, allowlist) before 0.2.3 completes,
-  but must not claim acceptance before it.
+| 0.2.2 | Final reliability and safety corrections (this release, including the PR #3 corrections) | Section 0; `TEST-RESULTS.txt`; README release checklist | no |
+| 0.2.3 | Native CachyOS and physical adapter acceptance | README procedure: makepkg log; `acceptance.eligible` true; firmware recorded, **never updated** | adapter only |
+| 0.3.0 | Windows/Linux comparison framework | `V0.3.0-DESIGN.md` §9; discrepancies reviewed, not auto-attributed | adapter only |
+| 0.3.1 | Reliability and process isolation | Unplug, killed worker (MJ-12), reopen and KVM hand-over drills; still no automatic recovery | adapter only |
+| 0.4.0 | General-purpose 29-bit ISO15765 research | USBPcap of VIDA's own read-only HS traffic (separate approval); filter and addressing layout decoded; not vehicle-specific | Windows side, vehicle connected (approved) |
+| 0.4.1 | Native 29-bit ISO15765 implementation | Upstream-first; replay fixtures; byte-for-byte equal to the captures | adapter |
+| 0.4.2 | XC90 P2 high-speed diagnostic validation | One read-only request per module vs VIDA; registry entries become `locally_verified` | vehicle (approved) |
+| 0.4.3 | Multi-platform Volvo compatibility registry | `MULTI-VOLVO-ARCHITECTURE.md` §2; validator; no profile enables live operations | no |
+| 0.5.0 | Secondary CAN research | Captures of CAN_PS (pins 3/11) channel setup | Windows side (approved) |
+| 0.5.1 | General J2534 pin-switching implementation | Upstream-first; generic, not XC90-specific | adapter |
+| 0.6.0 | XC90 P2 low-speed diagnostic validation | As 0.4.2, for low-speed modules | vehicle (approved) |
+| 0.6.1 | Additional Volvo platform research profiles | P1, P3, P80, SPA/CMA entries, all `research_only` / `upstream_verified` / `externally_verified` until tested locally | no |
+| 0.7.0 / 0.8.0 | Native Data Collector / Workbench integration | LINUX_NATIVE M5 first (status-only), then read-only per verified feature | — |
+| 0.9.0 / 0.9.1 | Graphical adapter and compatibility centre; external validation and reporting | Reports contain no VIN or serials; externally reported results stay `externally_verified` | — |
+| 1.0.0 | Stable release for **explicitly validated** capabilities only | Every claim backed by `locally_verified` or `upstream_verified` evidence | yes |
 
 ## 8. v0.3.0 Windows/Linux comparison framework — implementation plan
 
