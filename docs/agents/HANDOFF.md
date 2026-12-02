@@ -62,6 +62,35 @@ excerpts or private file contents. Update with the `handoff` skill.
 - Not verified: Tk GUI on CachyOS, real Python 3.8 / Windows 7 runs of 0.1.46 / 0.5.8,
   `makepkg`/CTest, USB adapter, any vehicle behaviour of new code.
 
+## Regression test counts and standard commands
+
+Claude counted 371 Workbench tests; Codex reported 431. Both are correct for their
+environments:
+- Without Tk, 5 modules fail to import: `test_additional_faults`, `test_inventory_voltage`,
+  `test_readout_failure`, `test_tcm_parameters` and `test_tcm_recording`.
+- Each failed module counts as one placeholder error in place of its tests (5 + 15 + 11 +
+  16 + 18 = 65 tests).
+- The 6th error is `test_tcm_temperature`'s GUI test, which imports Tk inside the test.
+- 371 − 5 placeholders + 65 real tests = 431.
+
+Standard commands; always report the environment and whether Tk was present:
+
+| Suite | Command (from repo root) | Expected on 0.1.46 / 0.5.8 |
+|---|---|---|
+| Workbench, with Tk (reference) | `(cd workbench && python3 -m unittest discover -s tests)` | 431 run, OK |
+| Workbench, no Tk | same | 371 run, 6 errors, all `No module named 'tkinter'` |
+| Collector | `(cd data-collector && python3 -m unittest discover)` | 75, OK |
+| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health)` | 56, OK |
+| Evidence helper | `(cd tools/evidence && python3 -m unittest -v test_xc90_evidence)` | 13, OK |
+| Python 3.8 grammar | see `AGENTS.md` | ok |
+
+- On CachyOS install Tk (`sudo pacman -S --needed tk`). For headless GUI tests, prefix the
+  Workbench command with `xvfb-run -a`.
+- M1 will make GUI tests skip cleanly without Tk, with a visible skip count, so both
+  environments report the same total.
+- Regression fixtures stay synthetic-only. Use format-valid synthetic VINs such as
+  `YV1TEST0000000001`, never real captures.
+
 ## Vehicle state notes (from the owner's December 1 captures; summary only)
 
 - Post-clear VIDA readouts reported one DTC (UEM). No drive since the clear; repairs and
@@ -72,11 +101,40 @@ excerpts or private file contents. Update with the `handoff` skill.
 - REM alarm history decoded offline (candidate). Times are on the module's clock, not
   calendar dates.
 
+## Planned next releases: Workbench 0.1.47 / Collector 0.5.9 (proposed by ChatGPT)
+
+Scope: no new vehicle write paths.
+
+1. Resolve the 2026-12-02 review findings:
+   - "not sent" status after a pre-send stop (finding 3);
+   - frame-rejection replay test (finding 4);
+   - J2534 read timing is documented only, unless the owner approves a change (finding 2).
+2. **Explicit transport capabilities.** Transports declare capabilities, defaulting to none.
+   The existing emissions-clear guard checks class and capability instead of attributes.
+   This restricts an existing path; it adds no new write path.
+3. **Driver-log health monitoring** from byte growth between checkpoints (finding 1).
+4. **Read-only REM alarm-history and DIM decoding.** Identity and exact-length checks, raw
+   unknown values kept, REM times as module-clock days.
+5. **Maintenance mileage integration.** Offline records only; no SRI reset.
+6. **Remaining M1 read-only database work**: GUI tabs open the database without writing to it.
+7. **Consistency tests**: shared-module sync check (finding 5), and replay rejecting the
+   frames in the passive matchers.
+
+## Proposed later milestone: ECM-only manufacturer DTC clear (owner approval PENDING)
+
+- **Status: proposed only. Not approved, not scheduled, not implemented.**
+- No code for it may be written until the owner records approval under "Owner decisions".
+- Comes after 0.1.47 / 0.5.9, because it depends on item 2 there (explicit capabilities).
+- Scope if approved: ECM only, one physical UDS clear on the high-speed bus, under all of the
+  acceptance requirements below.
+- Excluded: all-module clearing; low-speed body modules; the DIM service-reminder reset
+  (no verifiable before/after counters yet).
+- Prerequisite on the vehicle side: adapter and ECM supply inside the existing 12.2–14.8 V
+  window.
+
 ## Open questions for the owner
 
-1. Open a **manufacturer-write milestone** (per-module DTC clear)? If yes, ECM only first,
-   under the acceptance requirements below. DIM service-reminder reset and low-speed body
-   modules are held: no verifiable before/after counters, and the low-speed path is more complex.
+1. Approve the ECM-only manufacturer DTC clear milestone above? (Pending.)
 2. Approve changing the J2534 read strategy (finding 2)? Not required now.
 
 ## Acceptance requirements for any manufacturer write operation
@@ -122,6 +180,8 @@ None of this is approved. These must all hold before a physical trial:
   only.
 
 ## Next suggested steps (in order)
+
+The steps below make up the 0.1.47 / 0.5.9 scope above.
 
 1. Collector: driver-log health from byte growth (finding 1). Files:
    `data-collector/driver_preflight.py`, `collector.py`; test with synthetic checkpoint stats.
