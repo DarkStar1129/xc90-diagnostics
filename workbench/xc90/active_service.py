@@ -69,8 +69,8 @@ def append(path,event,data,create=False):
 
 
 class Prepared:
-    def __init__(self,t,vin,log,before,external):
-        self.transport=t;self.vin=vin;self.log=Path(log);self.before=before;self.external=external;self.when=time.monotonic();self.used=False;self.prepared_hash=hashlib.sha256(self.log.read_bytes()).hexdigest()
+    def __init__(self,t,vin,log,before,external,external_path):
+        self.transport=t;self.vin=vin;self.log=Path(log);self.before=before;self.external=external;self.external_path=Path(external_path);self.when=time.monotonic();self.used=False;self.prepared_hash=hashlib.sha256(self.log.read_bytes()).hexdigest()
 
 
 def prepare(t,vin,external_path,log,attested=False,stop=None):
@@ -84,7 +84,7 @@ def prepare(t,vin,external_path,log,attested=False,stop=None):
     if not before['stored'] and not before['pending']:raise ValueError('No generic DTCs observed; unnecessary clear refused')
     check_stop(stop)
     append(log,'prepared',{'scope':SCOPE,'before':before,'external':external,'conditions_user_confirmed':True,'limits_v':[MIN_V,MAX_V]},True)
-    return Prepared(t,vin,log,before,external)
+    return Prepared(t,vin,log,before,external,external_path)
 
 
 def execute(p,t,confirmation,stop=None):
@@ -95,11 +95,13 @@ def execute(p,t,confirmation,stop=None):
     guard(t)
     if time.monotonic()-p.when>120:raise ValueError('Preparation expired; no clear sent')
     if p.log.stat().st_size>1024*1024 or hashlib.sha256(p.log.read_bytes()).hexdigest()!=p.prepared_hash:raise ValueError('Prepared audit changed; no clear sent')
+    if digest_file(p.external_path)!=p.external:raise ValueError('Original external evidence changed; no clear sent')
     fresh=sample(t,p.vin,stop)
     if any(fresh[k]!=p.before[k] for k in ('vin_sha256','diag','stored','pending','monitor')):raise ValueError('Diagnostic state changed; start a new reviewed preparation')
     check_stop(stop)
     if time.monotonic()-p.when>120:raise ValueError('Preparation expired during recheck')
     # Durable evidence before the single possible write, then final safety observations.
+    if digest_file(p.external_path)!=p.external:raise ValueError('Original external evidence changed during recheck; no clear sent')
     append(p.log,'armed',fresh)
     check_stop(stop);voltage(t)
     result={'status':'Uncertain: write not verified','scope':SCOPE,'audit':str(p.log),'ack':None,'after':None}

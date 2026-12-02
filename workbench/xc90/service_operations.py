@@ -119,4 +119,6 @@ def open_service(root,path):
     ttk.Button(hist,text='Refresh history',command=refresh_history).pack(side='left');ttk.Button(hist,text='Export private history',command=export).pack(side='left');refresh_history()
     from .service_validation_ui import add_tab
     add_tab(tabs,path)
+    from .external_service import add_tab as external_tab
+    external_tab(tabs,path)
     return win

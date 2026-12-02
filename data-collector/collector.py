@@ -1,4 +1,4 @@
-"""XC90 Diagnostic Data Collector 0.5.7. Python 3.8+; standard library only."""
+"""XC90 Diagnostic Data Collector 0.5.8. Python 3.8+; standard library only."""
 import argparse
 import datetime as dt
 import hashlib
@@ -16,7 +16,7 @@ import threading
 import time
 import zipfile
 
-VERSION = '0.5.7'
+VERSION = '0.5.8'
 MB = 1024 * 1024
 MAX_FILE = 32 * MB
 MAX_TOTAL = 192 * MB
@@ -223,6 +223,7 @@ class Collector:
         rows, errors, missing = [], [], []
         ts = now()
         visited = set()
+        driver_stats = {}
         with zipfile.ZipFile(str(self.archive), 'a', zipfile.ZIP_DEFLATED, compresslevel=3) as z:
             for kind, root in self.roots:
                 if not root.is_dir():
@@ -237,6 +238,7 @@ class Collector:
                         continue
                     visited.add(path)
                     signature = (st.st_size, st.st_mtime_ns, st.st_ino)
+                    if DRIVER_NAME.match(path.name):driver_stats[path]=signature
                     old = self.last.get(path)
                     if self.seq == 1 and self.new_only:
                         # Record pre-existing paths without storing unchanged historical bytes.
@@ -305,13 +307,17 @@ class Collector:
                         # Retry locked files and budget/oversize failures at future checkpoints.
                         errors.append('{}: {}'.format(path, e))
                     rows.append(row)
+            from driver_preflight import evaluate
+            driver_health=evaluate(driver_stats,self.file_limit)
             self.errors += len(errors)
             report = {'sequence': self.seq, 'time': ts, 'label': label, 'files': rows,
                       'missing_roots': missing, 'errors': errors, 'unique_bytes': self.total,
-                      'test_context': dict(self.test_context), 'annotation': annotation}
+                      'test_context': dict(self.test_context), 'annotation': annotation, 'driver_health':driver_health}
             z.writestr('checkpoints/{:04d}.json'.format(self.seq), jbytes(report))
         count = sum(r['status'] == 'captured' for r in rows)
         print('[{}] {}: {} captured, {} errors, {} MiB total'.format(ts, label, count, len(errors), round(self.total / MB, 2)), flush=True)
+        if driver_health['active_bytes'] is not None:print('Driver log: %.2f MiB | %s'%(driver_health['active_bytes']/MB,driver_health['state']),flush=True)
+        if driver_health['warning']:print('ADVISORY: '+driver_health['warning'],flush=True)
         return report
 
     def finish(self):

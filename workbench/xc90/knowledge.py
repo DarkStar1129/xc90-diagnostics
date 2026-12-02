@@ -54,6 +54,23 @@ def connect(path):
         db.close(); raise
 
 
+def open_review(path):
+    """Open existing research data without creating tables, seeding or updating it."""
+    p=Path(path).resolve(strict=True)
+    if not p.is_file() or p.suffix.lower()!='.sqlite3':raise ValueError('Select an existing .sqlite3 research library')
+    db=sqlite3.connect(p.as_uri()+'?mode=ro',uri=True,timeout=5)
+    try:
+        db.execute('PRAGMA query_only=ON')
+        if db.execute('PRAGMA user_version').fetchone()[0]!=1 or not {'sessions','observations','definitions','capture_notes'}<= {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
+            raise ValueError('Not a recognized Workbench research library')
+        return db
+    except Exception:
+        db.close();raise
+
+
+def has_table(db,name):
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(name,)).fetchone() is not None
+
 def store(db,data):
     digest=data.get('session_sha256')
     if not isinstance(digest,str) or not re.fullmatch('[0-9a-f]{64}',digest):

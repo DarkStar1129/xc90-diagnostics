@@ -11,7 +11,7 @@ import zipfile
 from collections import defaultdict, Counter
 from contextlib import closing
 from pathlib import Path
-from .knowledge import connect, seed
+from .knowledge import connect, seed, open_review, has_table
 
 MAX_BYTES=64*1024*1024
 REQUIRED={
@@ -213,8 +213,9 @@ def render(db,manifest,data,matches):
     return '\n'.join(lines)+'\n'
 
 def library(path):
-    with closing(connect(path)) as db:
-        seed(db); db.execute(SCHEMA)
+    if not Path(path).exists():return 'No VIDA SQL research imports. Import a research ZIP first.\n'
+    with closing(open_review(path)) as db:
+        if not has_table(db,'vida_db_imports'):return 'No VIDA SQL research imports. Import a research ZIP first.\n'
         rows=db.execute('SELECT digest,manifest,datasets FROM vida_db_imports ORDER BY rowid').fetchall()
         if not rows: return 'No VIDA SQL research imports. Run Collector 0.4.0 START_VIDA_RESEARCH.bat first.\n'
         sections=[]
@@ -229,8 +230,9 @@ def search(path,query):
     if not query or len(query)>200: raise ValueError('Enter a search term of 1–200 characters')
     lines=['VIDA SQL METADATA SEARCH — OFFLINE / UNVERIFIED', 'Search: '+query, 'At most 300 matching rows; formulas are inert text.','']
     count=0
-    with closing(connect(path)) as db:
-        db.execute(SCHEMA)
+    if not Path(path).exists():return '\n'.join(lines+['0 matching rows'])+'\n'
+    with closing(open_review(path)) as db:
+        if not has_table(db,'vida_db_imports'):return '\n'.join(lines+['0 matching rows'])+'\n'
         for digest,raw in db.execute('SELECT digest,datasets FROM vida_db_imports ORDER BY rowid DESC'):
             data=json.loads(raw); variants={v['variant_id']:v for v in data.get('variants',[])}
             for k in ('variants','configs','parameters','enum_values','ecu_info','body_configs','config_details','parameter_layout','counter_schema'):

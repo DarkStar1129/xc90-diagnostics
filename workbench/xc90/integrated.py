@@ -4,7 +4,7 @@ from pathlib import Path
 from decimal import Decimal
 from collections import defaultdict
 from contextlib import closing
-from .knowledge import connect
+from .knowledge import connect, open_review, has_table
 from .network_explorer import MODULES
 
 TOPICS={'ECM':'engine','TCM':'transmission','BCM':'brake','DEM':'differential','SAS':'steering','CEM':'central electronic','CCM':'blower','REM':'rear electronic','UEM':'siren','DIM':'instrument','PDM':'passenger door','DDM':'driver door','PSM':'seat','SRS':'restraint','IAM':'audio','AUD':'loudspeaker','ICM':'infotainment','MMM':'multimedia'}
@@ -18,6 +18,13 @@ def module_matches(rows,module):
     return [r for r in rows if module in r['modules']]
 
 def preference(path,value=None):
+    if value is None:
+        if not Path(path).exists():return 'Light'
+        with closing(open_review(path)) as db:
+            if not has_table(db,'integrated_settings'):return 'Light'
+            row=db.execute('SELECT value FROM integrated_settings WHERE key=?',('theme',)).fetchone()
+            return row[0] if row and row[0] in ('Light','Dark') else 'Light'
+    if value not in ('Light','Dark'):raise ValueError('Unknown theme')
     with closing(connect(path)) as db,db:
         db.execute('CREATE TABLE IF NOT EXISTS integrated_settings (key TEXT PRIMARY KEY,value TEXT NOT NULL)')
         if value is not None:

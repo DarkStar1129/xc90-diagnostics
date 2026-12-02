@@ -29,12 +29,12 @@ class ServiceOperations044(unittest.TestCase):
     def test_recording_comparison(self):
         with tempfile.TemporaryDirectory() as d:
             a,b=[Path(d)/x for x in ('a.json','b.json')]
-            def make(p,day,codes,source='hardware',vin='YV4TEST0000000000'):
+            def make(p,day,codes,source='hardware',vin='YV4TEST0000000010'):
                 t='2026-11-%02dT12:00:00+00:00'%day
                 p.write_text(json.dumps(dict(application='XC90 Workbench',source=source,started_utc=t,exported_utc=t,vins={'ECM':vin},codes={'18DAF110/stored':dict(address='18DAF110',kind='stored',codes=codes,status='response received',time_utc=t)})))
             make(a,27,['P0300']);make(b,28,[]);r=compare_recordings(a,b);self.assertEqual(r['comparisons'][0]['not_observed_after'],['P0300']);self.assertNotIn('YV1CZ',json.dumps(r))
             make(b,28,[],source='simulation')
             with self.assertRaises(ValueError):compare_recordings(a,b)
-            make(b,28,[],vin='YV4TEST0000000001')
+            make(b,28,[],vin='YV4TEST0000000011')
             with self.assertRaises(ValueError):compare_recordings(a,b)
             with self.assertRaises(ValueError):compare_recordings(a,a)

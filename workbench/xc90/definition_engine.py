@@ -71,11 +71,13 @@ def freeze_warning(row):
     return ''
 
 def audit(path):
-    from .knowledge import connect,seed
-    from .vida_db import SCHEMA,match
+    from .knowledge import open_review,has_table
+    from .vida_db import match
+    from pathlib import Path
     lines=['OFFLINE DEFINITION AUDIT — NOT LIVE DATA OR DECODER APPROVAL', 'Byte-aligned fields assume big-endian; sub-byte fields assume MSB0. Unverified layouts remain provisional.','First/common/last responses are examples, not the entire time series. No new live operations.','']
-    with closing(connect(path)) as db:
-        seed(db);db.execute(SCHEMA)
+    if not Path(path).exists():return '\n'.join(lines+['Import your VIDA research ZIP first.'])
+    with closing(open_review(path)) as db:
+        if not has_table(db,'vida_db_imports'):return '\n'.join(lines+['Import your VIDA research ZIP first.'])
         imports=db.execute('SELECT digest,datasets FROM vida_db_imports ORDER BY rowid').fetchall()
         if not imports: return '\n'.join(lines+['Import your VIDA research ZIP first.'])
         for digest,raw in imports:

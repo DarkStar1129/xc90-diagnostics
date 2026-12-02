@@ -1,4 +1,4 @@
-"""Collector 0.5.7 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+"""Collector 0.5.8 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
 import os, re, sys, subprocess, threading, queue, datetime
 from pathlib import Path
 
@@ -7,6 +7,8 @@ ROOT=Path(__file__).resolve().parent
 SERVER=('Local SQL instance','text',r'.\VIDA')
 OUTPUT=('New output file (optional)','save','')
 TASKS={
+ 'Manufacturer service evidence':('manufacturer_service.py',{'source':('Original Mongoose TXT or capture ZIP','file',''),'output':OUTPUT},'Offline recognition of observed service acknowledgments and pending responses; no payload export or replay.'),
+ 'VIDA readout comparison':('readout_diff.py',{'source':('Before SQL research ZIP','file',''),'after':('After SQL ZIP (optional; same ZIP if blank)','file',''),'before_id':('Before readout ID','text',''),'after_id':('After readout ID','text',''),'output':OUTPUT},'Explicit historical readouts only; absence does not establish repair or complete ECU coverage.'),
  'Build active service bundle':('service_research.py',{'source':('Workbench operation audit JSONL','file',''),'external':('Original pre-service report','file',''),'after':('Optional post-service report','file',''),'output':OUTPUT},'Private ZIP; validates original pre-report hash, retains optional manually associated post-report. No vehicle commands.'),
  'DIM service reminder research':('service_research.py',{'source':('SQL research ZIP','file',''),'output':OUTPUT},'Offline DIM metadata and manual before/after reminder worksheet. No reset commands.'),
  'Review active service audit':('service_research.py',{'source':('Workbench active service JSONL or ZIP','file',''),'output':OUTPUT},'Offline structural and raw-field consistency review, not proof of origin or repair.'),
@@ -69,6 +71,17 @@ def build_args(task,values,root=ROOT,exe=sys.executable):
         for k,flag in [('body','--body-candidates'),('service','--service-catalog'),('skip','--skip-history')]:
             if v[k]:cmd.append(flag)
         if backend=='powershell' and v['bypass']:cmd.append('--allow-bundled-script')
+    elif task=='Manufacturer service evidence':
+        cmd+=[one('source',True)]
+        if not str(v['output']).strip():raise ValueError('New JSON output required')
+    elif task=='VIDA readout comparison':
+        cmd+=[one('source',True)]
+        a=one('after')
+        if a:cmd+=['--after',a]
+        for k in ('before_id','after_id'):
+            if not re.fullmatch(r'\d{1,12}',str(v[k])):raise ValueError('Explicit numeric readout ID required')
+            cmd+=['--'+k.replace('_','-'),str(v[k])]
+        if not str(v['output']).strip():raise ValueError('New JSON output required')
     elif task=='Build active service bundle':
         cmd+=['--bundle-audit',one('source',True),'--external',one('external',True)]
         p=one('after')
@@ -155,7 +168,7 @@ def open_center(root):
     cfgpath=cs.path_for(ROOT)
     try:cfg=cs.load(cfgpath)
     except (ValueError,OSError):cfg={"presets":{},"history":[],"theme":"Light"}
-    root.title('XC90 Diagnostic Research Center 0.5.7');root.geometry('980x720');root.minsize(750,550)
+    root.title('XC90 Diagnostic Research Center 0.5.8');root.geometry('980x720');root.minsize(750,550)
     top=ttk.Frame(root,padding=12);top.pack(fill='both',expand=True)
     ttk.Label(top,text='XC90 Diagnostic Research Center',font=('TkDefaultFont',16,'bold')).pack(anchor='w')
     ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',foreground='#405b73').pack(anchor='w',pady=(0,8))
@@ -174,7 +187,7 @@ def open_center(root):
         if kind=='multi':p=filedialog.askopenfilenames(parent=root);s='|'.join(p)
         elif kind=='dir':s=filedialog.askdirectory(parent=root)
         elif kind=='save':
-            ext='.zip' if task.get() in ('VIDA SQL research','Service documents','Build unified session','Extract referenced illustrations','Build active service bundle') else '.csv' if task.get() in ('Service title search','Guided measurement worksheet') else '.json' if task.get() in ('Service operation plan','Compare service evidence','DIM service reminder research','Review active service audit') else ''
+            ext='.zip' if task.get() in ('VIDA SQL research','Service documents','Build unified session','Extract referenced illustrations','Build active service bundle') else '.csv' if task.get() in ('Service title search','Guided measurement worksheet') else '.json' if task.get() in ('Service operation plan','Compare service evidence','DIM service reminder research','Review active service audit','Manufacturer service evidence','VIDA readout comparison') else ''
             s=filedialog.asksaveasfilename(parent=root,defaultextension=ext)
         else:s=filedialog.askopenfilename(parent=root)
         if s:vars[k].set(s)

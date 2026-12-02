@@ -1,4 +1,6 @@
-# XC90 Workbench 0.1.45 — Guarded experimental emissions clear and DIM research
+# XC90 Workbench 0.1.46 — Volvo service evidence and maintenance integration
+
+**0.1.46:** Open Integrated workspace → Service functions / maintenance reset log → VIDA service evidence. Inspect a private finalized capture ZIP, optionally compare explicit historical SQL readouts, and link the observed operation to maintenance. No new live writes or replay permissions. See RELEASE_046.md.
 
 Read RELEASE_045.md first. **First experimental live emissions clear; not physically validated.** Existing normal reads unchanged; no Volvo-specific erase, SRI ECU reset or key programming. Offline workspace: Integrated workspace > Service functions / maintenance reset log.
 
@@ -266,4 +268,4 @@ See NEXT_TEST_SESSION.md for the next cold and idle test sequence.
 
 Latest release: 0.1.41. See RELEASE_041.md for new workflows and limitations.
 
-Latest release: 0.1.45. See RELEASE_045.md for workflows and limitations.
+Latest release: 0.1.46. See RELEASE_046.md for workflows and limitations.

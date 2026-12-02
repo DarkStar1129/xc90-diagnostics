@@ -352,6 +352,9 @@ class J2534:
         self.request_records.append(record)
         self.request_count += 1
         self.check(self._dll.PassThruIoctl(self.channel, 8, None, None), "Clear receive queue")
+        if stop is not None and stop.is_set():
+            record["phase"] = "stopped before transmission"
+            return {}
         outgoing, count = make_message(request_id, payload, self.can_bits), U32(1)
         self.trace("TX_REQUEST", "%X" % request_id, payload.hex(" "))
         record["phase"] = "write request"

@@ -5,9 +5,13 @@ excerpts or private file contents. Update with the `handoff` skill.
 
 ## Current milestone
 
-**M1: offline Workbench on CachyOS** (see `LINUX_NATIVE.md`). No acceptance checks pass yet.
+**M1: offline Workbench on CachyOS** (see `LINUX_NATIVE.md`). The read-only research database change has offline regression coverage. The overall CachyOS milestone still needs a host smoke test.
 
 ## Recently done
+
+- 2026-12-01, Codex: imported Workbench 0.1.46 and Collector 0.5.8. Workbench review paths
+  open existing research databases read-only. Collector adds passive service evidence review
+  and driver-log freshness and size advisories.
 
 - 2026-12-01, Claude: added the AI assistant kit (`AGENTS.md`, `CLAUDE.md`, `.claude/`,
   `docs/agents/`, `tools/evidence/`). No changes to Workbench, Collector or driver code.
@@ -18,19 +22,14 @@ excerpts or private file contents. Update with the `handoff` skill.
 
 ## Verified vs unverified
 
-- Tested here (Linux, Python 3.13):
-  - evidence helper: 13 tests pass;
-  - Workbench: 367 run, 6 errors, all from missing `tkinter`;
-  - Collector: 68 pass; CachyOS tooling: 56 pass;
-  - Python 3.8 grammar check passes.
+- Offline checks for this import: Workbench 431, Collector 75, CachyOS tooling 56, and
+  evidence helper 13 tests passed. Both source manifests and Python 3.8 grammar verified.
 - Not verified: Tk GUI, real Python 3.8 / Windows 7 runs, `makepkg`/CTest, any USB adapter or
   vehicle behaviour.
 
 ## Open questions for the owner
 
-1. Approve M1's first PR (read-only research database for review paths)?
-2. Should the Collector get a driver-log preflight warning and a log-size warning before the
-   next capture session?
+No owner decision is pending for this release import.
 
 ## Owner decisions
 
@@ -40,9 +39,5 @@ excerpts or private file contents. Update with the `handoff` skill.
 
 ## Next suggested step
 
-M1, PR 1: add read-only opening of the research database for `--vida-db-search`,
-`--vida-db-library`, `--definition-audit` and the startup theme lookup.
-- Files: `workbench/xc90/knowledge.py`, `vida_db.py`, `definition_engine.py`, `integrated.py`,
-  `main.py`.
-- New test: `workbench/tests/test_readonly_research.py`, checking that the database hash is
-  unchanged after each command.
+Smoke-test the offline Workbench GUI and research review paths on CachyOS using a copy of the
+research database. Verify the file hash before and after review.
