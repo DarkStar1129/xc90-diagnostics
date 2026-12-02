@@ -39,15 +39,17 @@ does not declare ECM write capability. Independent review and Windows acceptance
 new backend write support or physical test is authorized. Independent review and 32-bit
 Windows acceptance are required before considering live activation.
 
-## Current component versions (branch `claude/gifted-dirac-74nn8r` after merging main `ce97551`)
+## Current component versions (main after PR #3 merge `ff606a5`)
 
 | Component | Version | Status |
 |---|---|---|
 | XC90 Workbench | 0.1.49 | from main (PR #4); Linux offline suites pass; Windows 7 acceptance open |
 | Diagnostic Data Collector | 0.6.1 | from main (PR #4); Linux suites pass; Windows acceptance open |
-| Mongoose JLR for CachyOS | 0.2.2 (development) | PR #3: ChatGPT **CONDITIONAL GO** as a development baseline. Not hardware-validated, not production-ready |
+| Mongoose JLR for CachyOS | 0.2.2 (development) | PR #3 merged with owner approval; 0.2.3 preparation only. Not hardware-validated, not production-ready |
 
 ## Recently done
+
+- 2026-12-02, ChatGPT: verified final PR #3 head `f1831d4`, marked it ready and merged normally with owner approval (`ff606a5`); no tag or release published. Prepared `feature/mongoose-v0.2.3-acceptance`: `cachyos-driver/review/V0.2.3-ACCEPTANCE.md` records clean native build, independent package/library hash checks, adapter-only gates, evidence rules and FU-1 implementation criteria. Documentation only; no new software tests or hardware tests run. FU-1 remains open. All existing vehicle/write gates remain closed.
 
 - 2026-12-02, Claude: **reconciled PR #3 with main** by a normal merge of `ce97551` (Workbench 0.1.49,
   Collector 0.6.1). No rebase and no force-push.
@@ -193,8 +195,7 @@ format-valid synthetic VINs such as `YV1TEST0000000001`.
 
 ## Open questions for the owner
 
-0. CachyOS driver 0.2.2: final acceptance and merge of PR #3 after ChatGPT's re-review. Next step: the
-   v0.2.3 adapter-only acceptance on CachyOS (README procedure; OBD disconnected).
+0. CachyOS driver: PR #3 merged. Next: implement and review FU-1, then perform native CachyOS and adapter-only acceptance under `cachyos-driver/review/V0.2.3-ACCEPTANCE.md`. Owner supplies sanitized evidence from their laptop; no vehicle-connected testing is approved.
 1. Approve changing the J2534 read strategy (~109 ms replies are mostly the 100 ms read
    timeout)? Not required now.
 2. Live activation and physical testing remain separate owner decisions after independent
@@ -226,6 +227,8 @@ All must hold before a physical trial; none is waived by a closed gate:
    confirms the result.
 
 ## Owner decisions
+
+- 2026-12-02, owner: "I approve merging PR #3 into main as Mongoose JLR CachyOS v0.2.2, an experimental development release. Do not publish it as hardware-validated or stable. Proceed with preparing v0.2.3 Native CachyOS and Adapter Acceptance." Executed merge `ff606a5`; no stable release, vehicle operation or firmware change authorized.
 
 - 2026-12-02 (CachyOS driver, ChatGPT final review of `eb612c6`): **CONDITIONAL GO** for 0.2.2 as a
   development baseline only.
