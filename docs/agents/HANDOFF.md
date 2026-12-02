@@ -39,8 +39,25 @@ does not declare ECM write capability. Independent review and Windows acceptance
 new backend write support or physical test is authorized. Independent review and 32-bit
 Windows acceptance are required before considering live activation.
 
+## Current component versions (branch `claude/gifted-dirac-74nn8r` after merging main `ce97551`)
+
+| Component | Version | Status |
+|---|---|---|
+| XC90 Workbench | 0.1.49 | from main (PR #4); Linux offline suites pass; Windows 7 acceptance open |
+| Diagnostic Data Collector | 0.6.1 | from main (PR #4); Linux suites pass; Windows acceptance open |
+| Mongoose JLR for CachyOS | 0.2.2 (development) | PR #3: ChatGPT **CONDITIONAL GO** as a development baseline. Not hardware-validated, not production-ready |
+
 ## Recently done
 
+- 2026-12-02, Claude: **reconciled PR #3 with main** by a normal merge of `ce97551` (Workbench 0.1.49,
+  Collector 0.6.1). No rebase and no force-push.
+  - Only conflict: this file's "Recently done"; both sides' entries kept.
+  - `workbench/` and `data-collector/` are identical to main; `cachyos-driver/` is identical to the
+    accepted `eb612c6`.
+  - Follow-ups FU-1 to FU-5 recorded for 0.2.3 and 0.3.1. Version rows in AGENTS.md and README.md
+    updated to 0.2.2.
+  - Regression results after the merge match main's baseline (see the table below and
+    `cachyos-driver/TEST-RESULTS.txt`).
 - 2026-12-02, Claude: **PR #3 acceptance corrections** after ChatGPT's review of `1c54de8`, in `f538467`;
   docs follow.
   - Fixes GPT-MJ-01 (batch completeness), GPT-MJ-02 (keep valid frames after a malformed one),
@@ -153,10 +170,10 @@ Reported total = with-Tk total − 65 + 5.
 
 | Suite | Command (from repo root) | Expected on 0.1.48 / 0.6.0 |
 |---|---|---|
-| Workbench, with Tk (reference) | `(cd workbench && python3 -m unittest discover -s tests)` | 446, OK (454 on `66c43d8`, before removing 8 candidate tests) |
-| Workbench, no Tk | same | 386 run, 6 errors, all `No module named 'tkinter'` |
-| Workbench, Windows 7 | `py -3.8-32 -m unittest discover -s tests` in `workbench\` | 446, OK |
-| Collector | `(cd data-collector && python3 -m unittest discover)` | 88, OK |
+| Workbench, with Tk (reference) | `(cd workbench && python3 -m unittest discover -s tests)` | 465, OK (0.1.49, reported by Codex; 446 on 0.1.48) |
+| Workbench, no Tk | same | 405 run, 6 errors, all `No module named 'tkinter'` (0.1.49; verified by Claude on main and after the merge) |
+| Workbench, Windows 7 | `py -3.8-32 -m unittest discover -s tests` in `workbench\` | 465 expected; not yet run on Windows |
+| Collector | `(cd data-collector && python3 -m unittest discover)` | 93, OK (0.6.1) |
 | CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native)` | 105 run, OK; 5 native tests skip unless `MONGOOSE_TEST_LIBRARY` names a built `.so` (0.2.2 with PR #3 corrections) |
 | Evidence helper | `(cd tools/evidence && python3 -m unittest -v test_xc90_evidence)` | 13, OK |
 | Python 3.8 grammar | see `AGENTS.md` | ok |
@@ -209,6 +226,16 @@ All must hold before a physical trial; none is waived by a closed gate:
    confirms the result.
 
 ## Owner decisions
+
+- 2026-12-02 (CachyOS driver, ChatGPT final review of `eb612c6`): **CONDITIONAL GO** for 0.2.2 as a
+  development baseline only.
+  - GPT-MJ-01..05 accepted through source review; the multi-Volvo architecture is accepted in principle.
+  - Reconcile PR #3 with main by a normal merge (no force-push, no merge of the PR, no release).
+  - FU-1 to FU-5 are deferred to later milestones.
+  - The registry must keep implementation status, evidence provenance, hardware validation and
+    live-operation authorization separate.
+  - The XC90 stays the primary physical reference.
+  - Merging PR #3 needs ChatGPT's verification of the reconciliation and then the owner's authorization.
 
 - 2026-12-02 (CachyOS driver, after ChatGPT's PR #3 review):
   - approved the GPT-MJ-01..05 corrections, including `core.py`;

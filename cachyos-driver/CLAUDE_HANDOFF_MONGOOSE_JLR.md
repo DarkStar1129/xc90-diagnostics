@@ -8,7 +8,7 @@ Evidence: `review/REVIEW-v0.2.1.md` (§0 status of every finding), `TEST-RESULTS
 
 | Item | Value |
 |---|---|
-| Pull request | https://github.com/DarkStar1129/xc90-diagnostics/pull/3 (**draft; not merged; no release**) |
+| Pull request | https://github.com/DarkStar1129/xc90-diagnostics/pull/3 (**draft; not merged; no release**); reconciled with main `ce97551` by merge `99b57c0` |
 | Branch | `claude/gifted-dirac-74nn8r` |
 | Previously reviewed head | `1c54de852739b81acc79c29d41e677e5dc4a1492` (ChatGPT review) |
 | Corrections (code, packaging, tests, README/CHANGELOG) | `f538467` |
@@ -16,6 +16,27 @@ Evidence: `review/REVIEW-v0.2.1.md` (§0 status of every finding), `TEST-RESULTS
 | Diff to review | `git diff 1c54de8..<head> -- cachyos-driver docs/agents` |
 | Upstream pin | `d146b1ee52cb4dbd1c53301b9a4817f7364f2050`, unchanged; no native, wire, CAN or adapter change |
 | Owner approvals used | 2026-12-02: GPT-MJ-01..05 corrections including `core.py`; keep the split package and the standard site-packages layout; no strict Python upper bound; push to PR #3; no merge or release |
+
+## Final acceptance status and reconciliation with main
+
+- ChatGPT's final review of `eb612c6`: **CONDITIONAL GO for 0.2.2 as a development baseline.** It is not
+  hardware-validated and not production-ready. GPT-MJ-01..05 were accepted through source review; the
+  multi-Volvo architecture was accepted in principle.
+- PR #3 had fallen 2 commits behind main (`ce97551`: Workbench 0.1.49, Collector 0.6.1). It was
+  reconciled by the **normal merge commit `99b57c0`** (parents `eb612c6` and `ce97551`), with no rebase
+  and no force-push. The final PR head is the docs commit after `99b57c0`, given in the chat handoff.
+- Conflict resolution: the only conflict was `docs/agents/HANDOFF.md` "Recently done". Both sides'
+  entries were kept, and every other main change merged unchanged. Verified with `git diff`:
+  - `workbench/`, `data-collector/`, `AGENTS.md` and `README.md` at the merge are identical to main;
+  - `cachyos-driver/` is identical to the accepted `eb612c6`;
+  - the upstream pin is unchanged.
+- Follow-up commit (documentation only):
+  - version rows in `AGENTS.md` and `README.md` now say CachyOS tooling 0.2.2 (development), with the
+    driver test command updated;
+  - the HANDOFF expected-count table is updated to 0.1.49/0.6.1 (465 with Tk, 405 without, Collector 93);
+  - FU-1 to FU-5 are recorded (`review/REVIEW-v0.2.1.md` §0.1 and `LINUX_NATIVE.md`);
+  - the registry's four separate concepts are recorded (`MULTI-VOLVO-ARCHITECTURE.md` §2.1a).
+- Post-merge regression equals main's baseline (see the end of `TEST-RESULTS.txt`).
 
 ## Corrections in `f538467`
 
@@ -90,15 +111,19 @@ Use the README "Physical adapter acceptance procedure". New pass criteria in thi
 
 ## Outstanding
 
-- MJ-12 (killed-worker drill, needs hardware); MJ-18 (bind only the functions used); MJ-04 acceptance on
-  CachyOS.
+- Deferred follow-ups FU-1 to FU-5 (`review/REVIEW-v0.2.1.md` §0.1):
+  - 0.2.3: verify the selected library's identity, including with `--library`;
+  - 0.3.1: isolate doctor's library check; keep partial data on other terminating errors (upstream
+    `src/can.cpp:252`, contract to verify); stronger identity at the native boundary; bind only the used
+    functions (= MJ-18).
+- MJ-12 (killed-worker drill, needs hardware); MJ-04 acceptance on CachyOS.
 - Upstream issues to report, not fork: the `dialout` hint on Arch; `mongoose-client` has no `tty:`
   selector.
 - The adapter's firmware, bootloader and USB revision are unverified. Toolbox 3 was not supplied.
 
 ## Decisions for the owner
 
-1. Final acceptance and merge of PR #3, after ChatGPT's review.
+1. Merge PR #3 after ChatGPT verifies the reconciliation.
 2. Whether to tag 0.2.2 (development) after merge.
 3. When to run the v0.2.3 adapter-only acceptance.
 

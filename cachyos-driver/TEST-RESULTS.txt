@@ -44,3 +44,20 @@ NOT run (blockers):
   CachyOS makepkg/namcap and a real pacman -U on CachyOS (no Arch environment); SocketCAN CTests (no vcan);
   32-bit Windows; anything with the adapter or a vehicle; MJ-01/GPT-MJ-01 on a real overflowing bus; the
   identity checks against a real re-enumerating adapter; Python-upgrade acceptance (MJ-04).
+
+=== Post-merge regression (branch reconciled with main ce97551 by merge commit 99b57c0), 2026-12-02 ===
+Same environment. Driver code and package sources are unchanged since f538467/eb612c6 (git diff empty).
+Baseline = main ce97551 run in a separate worktree before merging:
+  main:   workbench Ran 405, 6 errors (all tkinter); collector Ran 93 OK; evidence Ran 13 OK;
+          driver 0.2.1 Ran 56 OK; py38 grammar ok; both manifests OK
+  merged: workbench Ran 405, 6 errors (all tkinter)  -> identical to main
+          collector Ran 93 OK; evidence Ran 13 OK; both manifests OK; py38 grammar ok -> identical to main
+          versions: Workbench 0.1.49, Collector 0.6.1, CachyOS tooling 0.2.2 (no rollback)
+  driver (merged): 105 tests, OK with MONGOOSE_TEST_LIBRARY (doctor 15, sdk 37, health 42, packaging 6,
+          native 5); without it Ran 105 OK (skipped=5); test_sdk+test_native vs ASan+UBSan library 42 OK
+  SDK tarball rebuilt -> byte-identical; makepkg --verifysource: all 7 local sha256 Passed (git: SKIP, pinned)
+  ABI check gcc/clang vs pinned header d146b1e -> pass; exports 14
+  upstream ctest gcc / gcc-asan-ubsan / clang-Werror: each 16 passed, 3 skipped (no vcan)
+  scan-sensitive: only the documented synthetic VIN in HANDOFF.md
+  Not run: Workbench GUI tests with Tk (no Tk here; 465 with Tk is Codex's figure, not re-run), Windows 7,
+  CachyOS, adapter, vehicle.

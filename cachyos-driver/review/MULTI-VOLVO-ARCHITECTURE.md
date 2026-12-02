@@ -103,6 +103,22 @@ effective state of a feature is the **weakest** of the vehicle-feature state and
 driver capability it requires, on the backend in use. Live use additionally needs an approval record
 outside the registry (for example the owner-decision log in `docs/agents/HANDOFF.md`).
 
+### 2.1a Four separate concepts (accepted 2026-12-02)
+
+The registry must never merge these into one field:
+
+| Concept | Question it answers | Example values | Who changes it |
+|---|---|---|---|
+| **Implementation status** | Does code exist for this capability or feature, on which backend? | `not_implemented`, `implemented`, `refused_by_design` | code changes and their tests |
+| **Evidence provenance** | Where does the claim come from? | the validation states above, plus source, revision and date | evidence review |
+| **Hardware validation** | Was it exercised on real hardware, which adapter, firmware and vehicle, and with what result? | `none`, `adapter_only`, `vehicle_read_only`, plus the run reference | recorded test runs |
+| **Live-operation authorization** | Is a live operation permitted? | `not_authorized` (default), `authorized_read_only` with the approval reference | the owner only, recorded outside the registry data |
+
+Implemented code with upstream evidence is still `not_authorized` on the owner's car until it is
+hardware-validated there and the owner approves it. The owner's 2007 XC90 is the primary physical
+reference vehicle. Other platforms can carry documented external or upstream evidence, but are never
+shown as `locally_verified` without an actual local test.
+
 ### 2.2 Entry schema (draft, `volvo-compat-1`)
 
 ```json
@@ -124,6 +140,9 @@ outside the registry (for example the owner-decision log in `docs/agents/HANDOFF
   "state_by_backend": {"windows-vendor": "locally_verified", "linux-native": "unsupported"},
   "limitations": ["Linux blocked by iso15765_29 (upstream refuses 29-bit ISO15765)"],
   "hardware_testing": {"adapter": "MongoosePro JLR", "firmware": "unverified", "vehicle_connected": true},
+  "implementation": {"windows-vendor": "implemented", "linux-native": "not_implemented"},
+  "hardware_validation": {"windows-vendor": "vehicle_read_only", "linux-native": "none"},
+  "live_operation_authorization": "see owner decision log (never stored as enabled here)",
   "live_operations": "read_only",
   "privacy": "no VIN, serials or raw traces in this file; private evidence referenced by hash only"
 }

@@ -33,6 +33,12 @@ Collector 0.5.7, CachyOS tooling 0.2.1).
   The Workbench milestones below (M3–M7) map onto it: M3 = 0.2.3; M5 is possible after 0.2.3;
   M6 = 0.4.0–0.4.1; M7 = 0.4.2.
 - A registry or profile state never enables a live operation. That always needs a recorded owner approval.
+- Deferred follow-ups from ChatGPT's final 0.2.2 review (FU-1 to FU-5 in
+  `cachyos-driver/review/REVIEW-v0.2.1.md` §0.1):
+  - 0.2.3: acceptance verifies the selected native library's identity, including with `--library`;
+  - 0.3.1: isolate doctor's library check; keep valid partial data on other terminating errors (after
+    confirming upstream's contract); stronger identity at the native boundary (upstream-first); bind only
+    the functions the SDK uses.
 
 ## Capability matrix
 

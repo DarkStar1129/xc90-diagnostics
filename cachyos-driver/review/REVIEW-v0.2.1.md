@@ -22,6 +22,19 @@ session; everything else is labelled as an assumption, a recommendation or a res
 | GPT-MJ-04 adapter identity (= MJ-11) | **Fixed.** Expected identity passed to the worker; checked before and after open; no reconnection | `test_health` (re-enumeration, node reuse, second adapter, ownership, change after open) |
 | GPT-MJ-05 stale staging | **Fixed** (reproduced first: a stale library was packaged). `_stage` always restages and verifies against the build | `test_packaging`; makepkg rebuild drill |
 
+### 0.1 Follow-up findings from ChatGPT's final review (deferred; not v0.2.2 work)
+
+ChatGPT accepted v0.2.2 as a development baseline (**CONDITIONAL GO**, review of `eb612c6`). These are
+recorded for later milestones and were deliberately **not implemented** in v0.2.2.
+
+| ID | Finding | Milestone | Notes and evidence |
+|---|---|---|---|
+| FU-1 | Acceptance evidence must verify the native library actually selected against the expected build or package identity, **including when `--library` overrides the default** | 0.2.3 | Today doctor and health record path and sha256, and `acceptance` checks the SDK and loader environment, but not the library's identity. Proposal: eligible only if the library's sha256 equals the package-owned `/usr/lib/libmongoose_j2534.so.0.1.0` (checked against `pacman -Qkk` and the package file list) or a hash the owner pinned; any other `--library` makes the run not eligible |
+| FU-2 | Isolate `mongoose-doctor`'s native library check | 0.3.1 | Doctor still calls `ctypes.CDLL` in-process. Reuse the health worker (`python -I`, subprocess, deadline) |
+| FU-3 | Keep valid data when upstream returns partial messages with *other* terminating errors | 0.3.1, after verifying the upstream contract | Upstream `src/can.cpp:252` throws `stopped_` (e.g. `ERR_DEVICE_NOT_CONNECTED`) **inside** the read loop, after an earlier iteration may already have copied frames, so `*count` can be > 0 with a non-loss status. The SDK currently raises without a batch. First confirm the contract (upstream tests or issue), then extend the GPT-MJ-01 batch rules |
+| FU-4 | Stronger adapter identity at the native transport boundary | 0.3.1, upstream-first | The userspace check-to-`open(2)` window cannot be closed in Python. Options to propose upstream: verify identity **after** `open()` via the fd (`fstat` rdev → sysfs → VID/PID/devnum) before any command is sent, or accept an already-opened fd |
+| FU-5 | Bind only the native functions the public SDK uses (= MJ-18) | 0.3.1 | Leave transmit and periodic functions unbound, and test that they are unbound |
+
 Owner-revised roadmap: section 7. v0.3.0 design: [`V0.3.0-DESIGN.md`](V0.3.0-DESIGN.md). Multi-Volvo design:
 [`MULTI-VOLVO-ARCHITECTURE.md`](MULTI-VOLVO-ARCHITECTURE.md).
 
