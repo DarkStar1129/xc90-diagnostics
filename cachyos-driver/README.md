@@ -1,9 +1,16 @@
-# Mongoose JLR — CachyOS edition 0.2.1 (development)
+# Mongoose JLR — CachyOS edition 0.2.2 (development)
 
 A packaging and USB-preflight overlay for the upstream experimental native Linux driver, not a new kernel driver or a validated vehicle diagnostic product. Target: x86_64 CachyOS, KDE local session, MongoosePro JLR USB ID `18e1:0104`, eventual XC90 Workbench integration. No changes to the upstream wire protocol in this release.
 
 Upstream: https://github.com/dgcarr/Mongoose-USB-2-OBDII-Linux-Driver
 Pinned commit: https://github.com/dgcarr/Mongoose-USB-2-OBDII-Linux-Driver/tree/d146b1ee52cb4dbd1c53301b9a4817f7364f2050
+
+## Changes in 0.2.2 — review fixes (no new hardware behaviour)
+
+- `mongoose-health`: the isolated worker now always runs the same SDK copy as the parent (`python -P` with a pinned `PYTHONPATH`); a `mongoose_j2534` directory in the current working directory can no longer replace it.
+- Packaging: the SDK tarball is built reproducibly and named from `pkgver`; new `test_packaging.py` fails if the tarball, the source tree, the PKGBUILD checksums or the version strings disagree. Run it from this directory: `python -m unittest test_packaging`.
+- Independent review: `review/REVIEW-v0.2.1.md`; handoff: `CLAUDE_HANDOFF_MONGOOSE_JLR.md`. A proposed SDK fix that keeps frames delivered with `ERR_BUFFER_OVERFLOW` is in `review/proposed/` awaiting owner approval.
+- No change to the upstream pin, native code, wire protocol, CAN or adapter commands.
 
 ## Changes in 0.2.1 — expanded adapter health diagnostics
 

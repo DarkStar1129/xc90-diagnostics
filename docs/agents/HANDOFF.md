@@ -41,6 +41,18 @@ Windows acceptance are required before considering live activation.
 
 ## Recently done
 
+- 2026-12-02, Claude: independent review of CachyOS driver tooling v0.2.1 and v0.2.2 patch
+  (`cachyos-driver/review/REVIEW-v0.2.1.md`, `cachyos-driver/CLAUDE_HANDOFF_MONGOOSE_JLR.md`).
+  - Upstream pin `d146b1e` is upstream HEAD; built and CTested (GCC, Clang `-Werror`, ASan+UBSan). The
+    Python ABI was verified against the real `.so`.
+  - Fixed: the health worker imported the SDK from the current directory (MJ-02); no guard against SDK
+    tarball/tree drift (MJ-03, new `test_packaging.py`).
+  - **Proposed only** (touches `core.py`, so owner approval is needed): `read_can` drops frames returned
+    with ERR_BUFFER_OVERFLOW/ERR_INVALID_MSG (MJ-01), `review/proposed/0001-*.patch`.
+  - Vendor MSI 01.01.16.00 analysed statically: `monpj432.dll` is 32-bit only, identical to the DLL
+    upstream reverse-engineered, embeds firmware 1.1.16.0, and exports `PassThruFirmwareUpdate`.
+  - No hardware, makepkg or vehicle work. Branch committed locally, not pushed.
+
 - 2026-12-02, ChatGPT: recorded owner approval for generic/ECM clearing development only in
   PR #2; no application code changed, no new tests run, no live activation authorized.
 
@@ -130,7 +142,7 @@ Reported total = with-Tk total − 65 + 5.
 | Workbench, no Tk | same | 386 run, 6 errors, all `No module named 'tkinter'` |
 | Workbench, Windows 7 | `py -3.8-32 -m unittest discover -s tests` in `workbench\` | 446, OK |
 | Collector | `(cd data-collector && python3 -m unittest discover)` | 88, OK |
-| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health)` | 56, OK |
+| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging)` | 60, OK (0.2.2; 56 on 0.2.1 without `test_packaging`) |
 | Evidence helper | `(cd tools/evidence && python3 -m unittest -v test_xc90_evidence)` | 13, OK |
 | Python 3.8 grammar | see `AGENTS.md` | ok |
 
@@ -148,6 +160,10 @@ format-valid synthetic VINs such as `YV1TEST0000000001`.
 - REM alarm-history times are module-clock days, not calendar dates.
 
 ## Open questions for the owner
+
+0. CachyOS driver (see `cachyos-driver/CLAUDE_HANDOFF_MONGOOSE_JLR.md`): approve patch 0001 (`core.py`)?
+   Keep, relocate or remove upstream transmit-capable tools and the root `mongoose-socketcan@` unit from the
+   package (MJ-05)? Push the review branch?
 
 1. Approve changing the J2534 read strategy (~109 ms replies are mostly the 100 ms read
    timeout)? Not required now.

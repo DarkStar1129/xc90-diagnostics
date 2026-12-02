@@ -1,64 +1,19 @@
-test_all_14_exports_checked (test_doctor.DiscoveryTests.test_all_14_exports_checked) ... ok
-test_denied_access (test_doctor.DiscoveryTests.test_denied_access) ... ok
-test_empty (test_doctor.DiscoveryTests.test_empty) ... ok
-test_library_missing (test_doctor.DiscoveryTests.test_library_missing) ... ok
-test_library_missing_symbols (test_doctor.DiscoveryTests.test_library_missing_symbols) ... ok
-test_matched_with_tty (test_doctor.DiscoveryTests.test_matched_with_tty) ... ok
-test_matched_without_tty (test_doctor.DiscoveryTests.test_matched_without_tty) ... ok
-test_missing_export_prevents_readiness (test_doctor.DiscoveryTests.test_missing_export_prevents_readiness) ... ok
-test_missing_node (test_doctor.DiscoveryTests.test_missing_node) ... ok
-test_multiple_adapters_not_ready (test_doctor.DiscoveryTests.test_multiple_adapters_not_ready) ... ok
-test_other_vendor_device_reported_not_supported (test_doctor.DiscoveryTests.test_other_vendor_device_reported_not_supported) ... ok
-test_ready_one_adapter (test_doctor.DiscoveryTests.test_ready_one_adapter) ... ok
-test_wrong_id_ignored (test_doctor.DiscoveryTests.test_wrong_id_ignored) ... ok
-test_abi (test_sdk.SDKTests.test_abi) ... ok
-test_bad_selectors (test_sdk.SDKTests.test_bad_selectors) ... ok
-test_cli_abi (test_sdk.SDKTests.test_cli_abi) ... ok
-test_cli_missing_library (test_sdk.SDKTests.test_cli_missing_library) ... ok
-test_cli_probe_requires_confirmation (test_sdk.SDKTests.test_cli_probe_requires_confirmation) ... ok
-test_echo (test_sdk.SDKTests.test_echo) ... ok
-test_exports (test_sdk.SDKTests.test_exports) ... ok
-test_extended_frame (test_sdk.SDKTests.test_extended_frame) ... ok
-test_invalid_extra_index (test_sdk.SDKTests.test_invalid_extra_index) ... ok
-test_invalid_protocol (test_sdk.SDKTests.test_invalid_protocol) ... ok
-test_invalid_size (test_sdk.SDKTests.test_invalid_size) ... ok
-test_invalid_width (test_sdk.SDKTests.test_invalid_width) ... ok
-test_missing_library (test_sdk.SDKTests.test_missing_library) ... ok
-test_read_bounds (test_sdk.SDKTests.test_read_bounds) ... ok
-test_relative_library (test_sdk.SDKTests.test_relative_library) ... ok
-test_selector (test_sdk.SDKTests.test_selector) ... ok
-test_standard_frame (test_sdk.SDKTests.test_standard_frame) ... ok
-test_status (test_sdk.SDKTests.test_status) ... ok
-test_unknown_status (test_sdk.SDKTests.test_unknown_status) ... ok
-test_ack_required (test_health.HealthTests.test_ack_required) ... ok
-test_ambiguous (test_health.HealthTests.test_ambiguous) ... ok
-test_bench_root_refused (test_health.HealthTests.test_bench_root_refused) ... ok
-test_bench_stops_after_failed_worker (test_health.HealthTests.test_bench_stops_after_failed_worker) ... ok
-test_bench_stops_on_usb_change (test_health.HealthTests.test_bench_stops_on_usb_change) ... ok
-test_bounds (test_health.HealthTests.test_bounds) ... ok
-test_busy (test_health.HealthTests.test_busy) ... ok
-test_crash (test_health.HealthTests.test_crash) ... ok
-test_empty (test_health.HealthTests.test_empty) ... ok
-test_inventory_regular_node (test_health.HealthTests.test_inventory_regular_node) ... ok
-test_library_fail (test_health.HealthTests.test_library_fail) ... ok
-test_missing_library_actual_child (test_health.HealthTests.test_missing_library_actual_child) ... ok
-test_missing_udev (test_health.HealthTests.test_missing_udev) ... ok
-test_no_access (test_health.HealthTests.test_no_access) ... ok
-test_permission_change (test_health.HealthTests.test_permission_change) ... ok
-test_reenumeration (test_health.HealthTests.test_reenumeration) ... ok
-test_regular_file_rejected (test_health.HealthTests.test_regular_file_rejected) ... ok
-test_report_missing_library (test_health.HealthTests.test_report_missing_library) ... ok
-test_select (test_health.HealthTests.test_select) ... ok
-test_timeout (test_health.HealthTests.test_timeout) ... ok
-test_timing (test_health.HealthTests.test_timing) ... ok
-test_worker_ack_required (test_health.HealthTests.test_worker_ack_required) ... ok
-test_wrong_driver (test_health.HealthTests.test_wrong_driver) ... ok
-test_wrong_node (test_health.HealthTests.test_wrong_node) ... ok
+Mongoose JLR CachyOS edition 0.2.2 - test record (Claude, 2026-12-02)
+Environment: Ubuntu 24.04 container (not CachyOS), x86_64, Python 3.13.18, GCC 13.3.0, Clang 18.1.3, CMake 3.28.3.
+No Tk, no vcan kernel support, no adapter, no vehicle.
 
-----------------------------------------------------------------------
-Ran 56 tests in 6.230s
+python3 -m unittest test_doctor test_sdk test_health test_packaging   -> Ran 60 tests, OK
+  (v0.2.1 baseline: test_doctor test_sdk test_health -> Ran 56 tests, OK, reproduced)
+extracted mongoose-python-sdk-0.2.2.tar.gz: python3 -m unittest test_sdk test_health -> OK
+bash -n PKGBUILD -> OK
 
-OK
+Pinned upstream d146b1e, PKGBUILD cmake flags (-DMONGOOSE_LIBUSB=OFF -DMONGOOSE_HARDENING=ON -DBUILD_TESTING=ON):
+  GCC 13: 0 compiler warnings; ctest 16 passed, 3 skipped (socketcan_bridge, volvo_guide, socketcan_load: no vcan)
+  GCC ASan+UBSan (-DMONGOOSE_SANITIZERS=ON): ctest 16 passed, 3 skipped, no sanitizer reports
+  Clang 18 -Werror: ctest 16 passed, 3 skipped
+mongoose-abi-check.c with gcc and clang -std=c11 -Wall -Wextra -Werror -> builds and runs
+python -m mongoose_j2534 --library <build>/libmongoose_j2534.so exports -> 14 exports, ABI as expected
+SDK ctypes error paths against the real .so (plain and ASan+UBSan) -> expected statuses, no reports
 
-PKGBUILD bash syntax, local SHA256 sums, SDK tar extraction and extracted SDK tests passed.
-No native upstream build or hardware tests performed.
+NOT run: makepkg, namcap, pacman install/remove, SocketCAN CTests, any adapter or vehicle test.
+Details: review/REVIEW-v0.2.1.md section 9.
