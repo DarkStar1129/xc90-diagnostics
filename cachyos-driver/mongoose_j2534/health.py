@@ -1,6 +1,7 @@
 """Adapter-only health checks. No CAN channels, no writes, no automatic recovery."""
 import argparse
 from dataclasses import asdict
+import hashlib
 from datetime import datetime, timezone
 import json
 import os
@@ -12,6 +13,7 @@ import stat
 import statistics
 import subprocess
 import sys
+import sysconfig
 import time
 
 from . import Driver, J2534Error, __version__
@@ -74,8 +76,9 @@ def inventory(sysroot=Path('/sys'), devroot=Path('/dev'), *, inspect_udev=True):
             node = devroot/tty.name
             try:
                 st = node.stat(); char = stat.S_ISCHR(st.st_mode); rdev = st.st_rdev
-            except OSError: char, rdev = False, None
-            item['ports'].append({'node':str(node), 'character_device':char, 'rdev':rdev,
+                owner = [st.st_uid, st.st_gid, stat.S_IMODE(st.st_mode)]
+            except OSError: char, rdev, owner = False, None, None
+            item['ports'].append({'node':str(node), 'character_device':char, 'rdev':rdev, 'owner':owner,
                 'access':char and os.access(node,os.R_OK|os.W_OK),
                 'driver':(parent/'driver').resolve().name if (parent/'driver').exists() else None,
                 'udev':udev_properties(str(node)) if char and inspect_udev else None})
@@ -92,8 +95,24 @@ def select(snapshot, node=None):
     return (d,p), None
 
 def identity(pair):
+    """What must not change between selection and use. devnum changes on every USB re-enumeration, so a
+    replug, a reset or a different adapter on the same port or the same /dev/ttyACMn is detected even when
+    the node name and rdev are reused. owner/mode and access catch permission changes. The serial is not
+    part of it, to keep it out of argv and reports."""
     d,p=pair
-    return (d['usb_path'],d['usb_id'],d['busnum'],d['devnum'],d['revision'],p['node'],p['rdev'],p['driver'])
+    return (d['usb_path'],d['usb_id'],d['busnum'],d['devnum'],d['revision'],p['node'],p['rdev'],p['driver'],
+            p.get('owner'),p['access'])
+
+def identity_key(pair):
+    """JSON-normal form, as passed to and compared in the worker."""
+    return json.loads(json.dumps(identity(pair)))
+
+def current_identity(node, expected):
+    """Re-read sysfs now; return None if the selected adapter is still exactly the expected one."""
+    pair, issue=select(inventory(inspect_udev=False),node)
+    if issue: return issue
+    if identity_key(pair)!=expected: return 'USB identity, node or ownership changed since selection'
+    return None
 
 def signature(snapshot):
     return sorted((identity((d,p))+(p['access'],) for d in snapshot['devices'] for p in d['ports']),key=repr), sorted((d['usb_path'],d['usb_id'],d['devnum']) for d in snapshot['devices'])
@@ -117,8 +136,9 @@ def visible_holders(node, procroot=Path('/proc')):
 
 def problem(code): return {'code':code,'guidance':GUIDANCE.get(code,'Inspect report before continuing.')}
 
-def worker(library, node=None):
-    """Run only inside the isolated child. Never opens a CAN channel."""
+def worker(library, node=None, expected=None):
+    """Run only inside the isolated child. Never opens a CAN channel. With a node, expected is the parent's
+    identity_key for it; the worker refuses to open anything else and never switches to another adapter."""
     out={'ok':False,'steps':[]}; driver=None
     def step(name, fn):
         start=time.monotonic()
@@ -131,20 +151,35 @@ def worker(library, node=None):
     def load():
         nonlocal driver
         driver=Driver(library)
-        return {'path':driver.library,'exports':len(SIGNATURES)}
+        return {'path':driver.library,'sha256':file_sha256(driver.library),'exports':len(SIGNATURES)}
     ok=step('library',load)
     if ok and node is not None:
         if os.geteuid()==0:
             out['problem']=problem('root'); return out
-        # Revalidate inside worker to narrow the time-of-check/time-of-use window.
+        if not isinstance(expected,list):
+            out['steps'].append({'operation':'preflight','ok':False,'error':'Expected adapter identity required'}); return out
+        # Revalidate inside the worker: same adapter, same node, same binding, rules and ownership.
         pair, issue=select(inventory(),node)
         if issue or pair[1]['driver']!='cdc_acm' or (pair[1]['udev'] or {}).get('ID_MM_DEVICE_IGNORE')!='1':
             out['steps'].append({'operation':'preflight','ok':False,'error':issue or 'Unexpected driver or missing ModemManager ignore rule'}); return out
+        if identity_key(pair)!=expected:
+            out.update(problem=problem('changed')); out['steps'].append({'operation':'identity','ok':False,'error':'Adapter differs from the one selected by the parent'}); return out
         holders=visible_holders(node)
         if holders:
             out.update(problem=problem('busy'),visible_holders=holders); return out
+        # Last check immediately before open. A change between this check and the open(2) inside the native
+        # library cannot be excluded from userspace; upstream re-checks VID/PID and takes flock+TIOCEXCL, and
+        # the check after open below detects a re-enumeration that happened in between.
+        changed=current_identity(node,expected)
+        if changed:
+            out.update(problem=problem('changed')); out['steps'].append({'operation':'identity','ok':False,'error':changed}); return out
         ok=step('open',lambda: (driver.open('tty:'+node),None)[1])
         try:
+            if ok:
+                changed=current_identity(node,expected)
+                if changed:
+                    out.update(problem=problem('changed')); ok=False
+                    out['steps'].append({'operation':'identity_after_open','ok':False,'error':changed})
             if ok: ok=step('version',lambda:asdict(driver.read_version()))
             if ok: ok=step('battery_mv',driver.read_battery_mv)
         finally:
@@ -153,9 +188,53 @@ def worker(library, node=None):
     out['ok']=ok
     return out
 
-def isolated(library, node=None, deadline=45):
-    args=[sys.executable,'-m','mongoose_j2534.health','--library',library,'_worker']
-    if node is not None: args.extend(['--node',node,'--adapter-only'])
+PACKAGE_ROOT=str(Path(__file__).resolve().parent.parent)
+# Isolated mode (-I) ignores PYTHONPATH/PYTHONHOME/PYTHONSTARTUP, the user site directory and the current
+# directory; the bootstrap then adds only the directory this SDK was imported from. The worker therefore
+# runs the same SDK copy as the parent plus the interpreter's own standard library and site-packages.
+WORKER_BOOTSTRAP=('import sys; sys.path.insert(0, sys.argv.pop(1)); '
+                  'from mongoose_j2534.health import main; raise SystemExit(main(sys.argv[1:]))')
+# Inherited, deliberately not removed (sanitizers and debuggers use them), but recorded: they change which
+# native code the worker loads.
+LOADER_VARIABLES=('LD_PRELOAD','LD_LIBRARY_PATH','LD_AUDIT','PYTHONPATH','PYTHONHOME')
+
+def worker_command(library, node=None, expected=None):
+    args=[sys.executable,'-I','-c',WORKER_BOOTSTRAP,PACKAGE_ROOT,'--library',library,'_worker']
+    if node is not None: args.extend(['--node',node,'--adapter-only','--expect-identity',json.dumps(expected)])
+    return args
+
+def loader_environment():
+    """Names only (values can hold private paths). PYTHON* variables are ignored by the worker."""
+    return {'set':[k for k in LOADER_VARIABLES if os.environ.get(k)],
+            'note':'LD_* variables are inherited by the worker and change native library loading.'}
+
+PYTHON_IMPORT_VARIABLES=('PYTHONPATH','PYTHONHOME','PYTHONSTARTUP','PYTHONUSERBASE')
+
+def installed_sdk_root():
+    """Where the package installs the SDK: the system purelib directory under /usr (see PKGBUILD)."""
+    return str(Path(sysconfig.get_path('purelib', vars={'base':'/usr','platbase':'/usr'})).resolve())
+
+def acceptance(env=None, package_root=PACKAGE_ROOT, isolated_parent=None):
+    """Whether this run can count as acceptance evidence. Development runs still work; they are labelled."""
+    env=os.environ if env is None else env
+    isolated_parent=bool(sys.flags.isolated) if isolated_parent is None else isolated_parent
+    reasons=[]
+    if package_root!=installed_sdk_root():
+        reasons.append('SDK is not the installed package copy: '+package_root)
+    honoured=[k for k in PYTHON_IMPORT_VARIABLES if env.get(k)] if not isolated_parent else []
+    if honoured: reasons.append('parent process honoured Python import overrides: '+', '.join(honoured))
+    loaders=[k for k in ('LD_PRELOAD','LD_LIBRARY_PATH','LD_AUDIT') if env.get(k)]
+    if loaders: reasons.append('native loader overrides are set (not trusted for acceptance): '+', '.join(loaders))
+    return {'eligible':not reasons,'reasons':reasons,'sdk_root':package_root,'parent_isolated':isolated_parent}
+
+def file_sha256(path):
+    h=hashlib.sha256()
+    with open(path,'rb') as f:
+        for block in iter(lambda: f.read(1<<16), b''): h.update(block)
+    return h.hexdigest()
+
+def isolated(library, node=None, deadline=45, expected=None):
+    args=worker_command(library, node, expected)
     start=time.monotonic()
     try:
         p=subprocess.run(args,capture_output=True,text=True,errors='replace',timeout=deadline)
@@ -175,6 +254,7 @@ def base_report(library):
             'package':command(['pacman','-Q','mongoose-j2534-cachyos']),
             'tools':{n:shutil.which(n) is not None for n in ('mongoose-diag','mongoose-sdk','udevadm','lsusb','ip')},
             'abi':validate_layout(),'library':isolated(library,deadline=10), 'usb':inventory(),
+            'loader_environment':loader_environment(),'acceptance':acceptance(),
             'vehicle_communication_tested':False,'can_channel_opened':False}
 
 def assess(report,node=None):
@@ -200,14 +280,16 @@ def bench(report,library,node,cycles,deadline):
     report['cycles']=[]
     if os.geteuid()==0: report['problem']=problem('root'); return False
     if issue: report['problem']=issue; return False
-    initial=identity(pair)
+    initial=identity_key(pair)
     for i in range(cycles):
         now,issue=select(inventory(),node)
-        if issue or identity(now)!=initial: report['problem']=problem('changed'); break
-        result=isolated(library,node,deadline); report['cycles'].append(result)
-        if not result['ok']: break
+        if issue or identity_key(now)!=initial: report['problem']=problem('changed'); break
+        result=isolated(library,node,deadline,initial); report['cycles'].append(result)
+        if not result['ok']:
+            if (result.get('problem') or {}).get('code')=='changed': report['problem']=problem('changed')
+            break
         now,issue=select(inventory(),node)
-        if issue or identity(now)!=initial: report['problem']=problem('changed'); break
+        if issue or identity_key(now)!=initial: report['problem']=problem('changed'); break
         if i+1<cycles: time.sleep(1)
     report['timings']=summarize(report['cycles'])
     return len(report['cycles'])==cycles and all(c['ok'] for c in report['cycles']) and 'problem' not in report
@@ -240,11 +322,11 @@ def main(argv=None):
     sub.add_parser('report',help='USB, permissions, udev, package, ABI and isolated export checks')
     b=sub.add_parser('bench',help='Explicit adapter-only open/version/voltage/close checks'); b.add_argument('--node',type=node_arg,required=True); b.add_argument('--adapter-only',action='store_true',required=True); b.add_argument('--cycles',type=bounded(1,5),default=1); b.add_argument('--deadline',type=bounded(5,120),default=45)
     w=sub.add_parser('watch',help='Poll USB metadata; never open adapter'); w.add_argument('--seconds',type=bounded(1,300),default=30); w.add_argument('--interval',type=bounded(1,10),default=1)
-    child=sub.add_parser('_worker',help=argparse.SUPPRESS); child.add_argument('--node',type=node_arg); child.add_argument('--adapter-only',action='store_true')
+    child=sub.add_parser('_worker',help=argparse.SUPPRESS); child.add_argument('--node',type=node_arg); child.add_argument('--adapter-only',action='store_true'); child.add_argument('--expect-identity',type=json.loads)
     args=p.parse_args(argv)
     if args.mode=='_worker':
         if args.node and not args.adapter_only: p.error('Adapter-only acknowledgement required')
-        result=worker(args.library,args.node)
+        result=worker(args.library,args.node,args.expect_identity)
     elif args.mode=='watch': result=watch(args.seconds,args.interval)
     else:
         result=base_report(args.library); result['mode']=args.mode

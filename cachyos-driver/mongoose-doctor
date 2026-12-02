@@ -1,7 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Inspect Linux USB and TTY metadata; never open the adapter or CAN socket."""
 import argparse
 import ctypes
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import platform
 import shutil
 import sys
 
+DEFAULT_LIBRARY = '/usr/lib/libmongoose_j2534.so'  # the same absolute path the SDK loads
 EXPECTED = ('18e1', '0104')
 SYMBOLS = ('PassThruOpen', 'PassThruClose', 'PassThruConnect', 'PassThruDisconnect',
            'PassThruReadMsgs', 'PassThruWriteMsgs', 'PassThruReadVersion', 'PassThruIoctl',
@@ -65,21 +67,28 @@ def readiness(devices, lib):
         return 'ready_for_bench'
     return 'not_ready'
 
-def library_check():
+def library_check(library=DEFAULT_LIBRARY):
+    path = Path(library)
+    if not path.is_absolute():
+        return {'loadable': False, 'error': 'absolute library path required', 'missing_symbols': []}
     try:
-        lib = ctypes.CDLL('libmongoose_j2534.so')
+        lib = ctypes.CDLL(str(path))
+        real = path.resolve()
+        digest = hashlib.sha256(real.read_bytes()).hexdigest()
     except OSError as exc:
         return {'loadable': False, 'error': str(exc), 'missing_symbols': []}
-    return {'loadable': True, 'missing_symbols': [s for s in SYMBOLS if not hasattr(lib, s)]}
+    return {'loadable': True, 'path': str(real), 'sha256': digest,
+            'missing_symbols': [s for s in SYMBOLS if not hasattr(lib, s)]}
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--json', action='store_true', help='machine-readable report (no VIN or serial numbers)')
+    p.add_argument('--library', default=DEFAULT_LIBRARY, help='absolute path of the native library to check')
     args = p.parse_args()
     devices = discover()
-    lib = library_check()
+    lib = library_check(args.library)
     status = readiness(devices, lib)
-    report = {'version': '0.2.1', 'kernel': platform.release(), 'architecture': platform.machine(),
+    report = {'version': '0.2.2', 'kernel': platform.release(), 'architecture': platform.machine(),
               'expected_usb_id': ':'.join(EXPECTED), 'devices': devices, 'other_vendor_devices': vendor_candidates(), 'library': lib,
               'tools': {name: shutil.which(name) for name in ('mongoose-diag', 'mongoose-client', 'mongoose-socketcan')},
               'status': status, 'vehicle_communication_tested': False}

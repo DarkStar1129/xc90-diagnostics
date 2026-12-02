@@ -1,67 +1,164 @@
-# Mongoose JLR — CachyOS edition 0.2.1 (development)
+# Mongoose JLR — CachyOS edition 0.2.2 (development)
 
-A packaging and USB-preflight overlay for the upstream experimental native Linux driver, not a new kernel driver or a validated vehicle diagnostic product. Target: x86_64 CachyOS, KDE local session, MongoosePro JLR USB ID `18e1:0104`, eventual XC90 Workbench integration. No changes to the upstream wire protocol in this release.
+A packaging, Python SDK and adapter-health overlay for the upstream experimental native Linux driver for
+the Drew Technologies MongoosePro JLR (USB `18e1:0104`). It is not a new kernel driver, and it is not a
+validated vehicle diagnostic product. Target: x86_64 CachyOS with KDE, and eventually XC90 Workbench.
 
-Upstream: https://github.com/dgcarr/Mongoose-USB-2-OBDII-Linux-Driver
-Pinned commit: https://github.com/dgcarr/Mongoose-USB-2-OBDII-Linux-Driver/tree/d146b1ee52cb4dbd1c53301b9a4817f7364f2050
+- Upstream: https://github.com/dgcarr/Mongoose-USB-2-OBDII-Linux-Driver, pinned at
+  [`d146b1e`](https://github.com/dgcarr/Mongoose-USB-2-OBDII-Linux-Driver/tree/d146b1ee52cb4dbd1c53301b9a4817f7364f2050).
+- History: [CHANGELOG.md](CHANGELOG.md). Independent review: [review/REVIEW-v0.2.1.md](review/REVIEW-v0.2.1.md).
+  Handoff: [CLAUDE_HANDOFF_MONGOOSE_JLR.md](CLAUDE_HANDOFF_MONGOOSE_JLR.md).
+- Status: **no part of this overlay has been tested with a physical adapter.** XC90 compatibility is
+  **not** established. The pinned library supports neither 29-bit ISO15765 (the XC90's high-speed
+  modules) nor pin-switched CAN on pins 3/11 (its low-speed modules).
+- Scope: a general-purpose Mongoose J2534 driver and SDK, with a separate Volvo compatibility layer. No
+  vehicle definitions are hard-coded in the driver.
+  - P2 (2007 XC90) is the primary development and validation target.
+  - P1 (C30/S40/V50), P3 (upstream's XC60), P80, SPA and CMA are **research targets, not compatibility
+    claims**.
+  - Design: [review/MULTI-VOLVO-ARCHITECTURE.md](review/MULTI-VOLVO-ARCHITECTURE.md). Roadmap:
+    [review/REVIEW-v0.2.1.md](review/REVIEW-v0.2.1.md) §7.
 
-## Changes in 0.2.1 — expanded adapter health diagnostics
+## Packages
 
-New `mongoose-health` utility, with three independent modes. No simulated adapter, no new CAN protocol support, no vehicle requests or firmware changes. The native upstream revision and SDK's existing receive API are unchanged.
+One PKGBUILD builds three packages from a single upstream build (an Arch split package):
 
-- `report`: USB identity, revision, speed, bus/device enumeration, CDC-ACM binding, character-device and access checks, selected udev properties, visible process holders (best effort), package/kernel/Python information, ABI and isolated library load/export checks. No adapter open or CAN channel. A passing report means preflight prerequisites look satisfied, not hardware validation.
-- `bench`: explicit tty and adapter-only acknowledgement required; open, read version, read voltage and close in a separate process; records per-operation elapsed times and numeric/native J2534 errors. Default one cycle; up to five requested cycles, one second between successes; stops at first failed operation, USB identity change or worker deadline. No automatic retries. Refuses root and blocks when a visible process holds the tty or the expected udev ignore property is missing. A crash or timeout leaves adapter cleanup unconfirmed: unplug and inspect before further testing. No physical OBD-disconnection sensor: acknowledgement is the user's responsibility.
-- `watch`: bounded USB metadata polling; records changes in enumeration, tty binding and access. Does not open the adapter, load the native library or auto-reconnect. Brief events between samples can be missed; a stable USB connection is not proof of valid adapter communication.
-- JSON reports, actionable guidance, min/median/max timings for successful steps. Timings include native call and host overhead and are not calibrated performance limits. Zero voltage with OBD disconnected is expected on some devices; no battery health judgement is made. Reports omit explicit USB serial/VIN fields, but native errors, device descriptions, paths and PIDs may contain local identifiers; review before sharing.
+| Package | Contents | Install? |
+|---|---|---|
+| `mongoose-j2534-cachyos` | `libmongoose_j2534.so`, headers, pkg-config/CMake files, udev rule (uaccess + ModemManager ignore), Python SDK, `mongoose-sdk`, `mongoose-doctor`, `mongoose-health`, upstream and overlay docs, `libmongoose_j2534(7)` | **Default** |
+| `mongoose-j2534-cachyos-devtools` | upstream `mongoose-diag`, `mongoose-client`, `mongoose-example-obd` and their man pages. **Can transmit**: `mongoose-diag --transmit-probe` sends an OBD frame, and `mongoose-client` runs scripts with `write`/`periodic`/`setconfig` | Only when you need them. Not for the first adapter tests |
+| `mongoose-j2534-cachyos-socketcan` | upstream `mongoose-socketcan`, `mongoose-socketcan@.service` (runs as root when started), and a drop-in setting `Restart=no` | Not before v0.4 |
 
-### First run on CachyOS
+The default package never starts a service, never enables CAN transmission, never reopens or resets the
+adapter automatically, and needs no root for diagnostics. Its only system change is the udev rule for
+`18e1:0104` ttys. No package enables or starts the SocketCAN unit. Upstream's own unit restarts after a
+failure, and the drop-in turns that off; to opt back in for one instance, use `sudo systemctl edit
+mongoose-socketcan@<if>`. Nothing is removed from the upstream source.
 
-Install or upgrade with the build instructions below, then physically disconnect the adapter from OBD and close all other clients. Run as your normal desktop user:
+## Build and install on CachyOS
+
+Disconnect the adapter from the vehicle and work as your normal user.
 
 ```sh
-mongoose-health report > mongoose-health-report.json
+sudo pacman -Syu --needed base-devel git cmake python usbutils
+git clone https://github.com/DarkStar1129/xc90-diagnostics.git
+cd xc90-diagnostics/cachyos-driver
+python -m unittest -v test_doctor test_sdk test_health test_packaging test_native
+makepkg --nobuild          # fetches the pinned upstream; review src/mongoose-upstream before building
+makepkg --syncdeps 2>&1 | tee makepkg-0.2.2.log
+makepkg --packagelist
+sudo pacman -U mongoose-j2534-cachyos-0.2.2-1-x86_64.pkg.tar.zst
+pacman -Qi mongoose-j2534-cachyos
+pacman -Ql mongoose-j2534-cachyos
 ```
 
-Inspect the report even if the command exits nonzero. Use the exact tty node shown in the report (do not guess):
+`makepkg` verifies every local checksum and the upstream commit. Its `check()` then runs:
+- upstream CTest (three SocketCAN tests skip without `vcan`);
+- the doctor, SDK, health and native-binding tests;
+- the C ABI assertions;
+- an export check of the library it just built.
+
+Do not use `--nocheck`. If anything fails, stop and keep the log. To check out this review branch before
+merging, run `git switch claude/gifted-dirac-74nn8r` after cloning.
+
+The optional packages, only when you deliberately need them:
 
 ```sh
-mongoose-health bench --node /dev/ttyACM0 --adapter-only > mongoose-health-bench.json
+sudo pacman -U mongoose-j2534-cachyos-devtools-0.2.2-1-x86_64.pkg.tar.zst
+sudo pacman -U mongoose-j2534-cachyos-socketcan-0.2.2-1-x86_64.pkg.tar.zst
 ```
 
-Only after one successful cycle, optionally check repeatability:
+After installing or upgrading, reload udev and replug the adapter:
 
 ```sh
-mongoose-health bench --node /dev/ttyACM0 --adapter-only --cycles 3 --deadline 45 > mongoose-health-repeat.json
-mongoose-health watch --seconds 60 --interval 1 > mongoose-health-usb-watch.json
+sudo udevadm control --reload-rules
 ```
 
-`--deadline` is per worker, not an overall command deadline. Maximum five cycles and 120 seconds per worker; stop at a failure. All three commands write JSON to stdout and return 0 for success or 1 for a reported failure/change (2 for invalid arguments). `watch` also returns 1 if no supported adapter was initially present. Redirecting stdout preserves reports even on reported failures. An interrupted command may not produce a complete report. `--library /absolute/trusted/path.so` is a global option before the subcommand; use only the pinned ABI. A native library load executes its initialization code, even in report mode. Worker isolation protects the reporting process from typical native crashes, not from malicious libraries or kernel/hardware side effects. The process holder check and USB revalidation narrow, but cannot eliminate, races. Do not disconnect/reconnect during a bench operation. Never run the bench with the car connected. If the adapter needs OBD-side power, stop and document that limitation rather than improvising wiring.
+## Physical adapter acceptance procedure (v0.2.3; adapter only)
 
-The new health command is independent of `mongoose-sdk` and `mongoose-doctor`; both existing commands remain available. For SDK source development, run `python -m mongoose_j2534.health report` from this directory. No GUI or Windows/Linux behavior comparison is included yet.
+**Never connect the OBD-II side during this procedure.** Run everything as your normal user, keep every
+JSON file locally, and redact serial numbers before sharing anything. Stop at the first unexpected result
+and keep its output. Do not retry in a loop, reflash or reset.
 
-## Changes in 0.2.0
+1. Prepare: close VIDA, the Windows VM, any bridge and serial terminals. Install only the default
+   package. Unplug and replug the USB cable.
+2. USB identity:
+   ```sh
+   lsusb -d 18e1:
+   journalctl -k -b --no-pager | grep -Ei 'cdc_acm|ttyACM|18e1' | tail -20
+   ```
+   Expect exactly one `18e1:0104` device and one `ttyACMn` bound by `cdc_acm`. Any other ID: stop, and
+   note the ID and the label on the adapter.
+3. Preflight. Neither command opens the adapter.
+   ```sh
+   mongoose-doctor --json > accept-01-doctor.json; echo "exit=$?"
+   mongoose-health report > accept-02-report.json; echo "exit=$?"
+   ```
+   Expect:
+   - `ready_for_bench` and `"ok": true`;
+   - driver `cdc_acm`, `ID_MM_DEVICE_IGNORE` 1, access true;
+   - an empty `loader_environment.set` and **`"acceptance": {"eligible": true}`**. Results from a run that
+     is not eligible are development evidence only, never acceptance evidence;
+   - the **same library sha256** in both files.
 
-- Native Python 3.11+ SDK (`mongoose_j2534`) for the pinned upstream Linux library, using ctypes and fixed-width types. No pip dependencies, no Windows DLL, no simulated adapter.
-- All 14 upstream exports checked and typed; the public SDK intentionally exposes adapter open/close, version, battery voltage, and experimental raw CAN receive only. No transmission, ISO-TP channel methods, security, programming, reset, DTC clearing, or arbitrary IOCTL interface.
-- `mongoose-sdk abi`, `mongoose-sdk exports`, and adapter-only `mongoose-sdk probe`; JSON results, explicit selection, bounded read batches, partial timeout handling, deterministic context-manager cleanup and numeric J2534 errors.
-- Nineteen new hardware-free tests cover actual Python code and ABI layouts; the original 13 preflight tests remain. No simulated adapter, no mocked J2534 driver. Build checks compile C ABI assertions and load the real built shared object to validate exports, without hardware.
-- Same upstream C++ commit and tty-only backend; no changes to USB protocol or supported vehicle networks. Python library installed into the system Python site-packages; rebuild package after Python minor-version upgrades if needed.
+   Record `revision` (USB bcdDevice).
+4. One adapter-only cycle, using the exact node from step 3:
+   ```sh
+   mongoose-health bench --node /dev/ttyACM0 --adapter-only > accept-03-bench.json; echo "exit=$?"
+   ```
+   Expect: open, version, battery_mv and close all `ok`, and `cleanup_confirmed: true`. Firmware should
+   read `1.1.16.0`. **Any other firmware: stop and record it. Do not update the firmware.** A battery
+   reading of 0 mV is normal with OBD disconnected. The worker opens only the adapter the parent
+   selected: it re-checks the USB identity (including the re-enumeration counter and node ownership)
+   before open and again after it. On any change it stops with `changed`, and it never moves to another
+   adapter.
+5. Repeatability and USB stability:
+   ```sh
+   mongoose-health bench --node /dev/ttyACM0 --adapter-only --cycles 3 --deadline 45 > accept-04-repeat.json
+   mongoose-health watch --seconds 60 --interval 1 > accept-05-watch.json
+   ```
+6. Busy-port refusal: start `screen /dev/ttyACM0 115200` in a second terminal, run step 4 again, and
+   expect the `busy` problem code. Then close screen. (`screen` is optional; skip this step if it isn't
+   installed.)
+7. SDK probe, cross-checking the health tool:
+   ```sh
+   mongoose-sdk probe --device tty:/dev/ttyACM0 --adapter-only > accept-06-probe.json; echo "exit=$?"
+   ```
+8. Replug drill: unplug, wait 10 s, replug, and repeat steps 3 and 4. Record any change of node or devnum.
+9. Hand-over to the Windows 11 VM (optional; this is the v0.3.0 baseline): close every host client and
+   pass the USB device through. In the VM, confirm that VIDA or the Toolbox shows the same firmware.
+
+Acceptance means steps 2–8 match expectations and the files are kept. Report results in
+`docs/agents/HANDOFF.md`, as a summary only.
+
+## Python upgrades
+
+The SDK is installed into `/usr/lib/python3.X/site-packages`, which is standard for Arch Python packages.
+Arch rebuilds its own Python packages when Python's minor version changes; a locally built package is not
+rebuilt automatically. After CachyOS upgrades Python to a new minor version, `mongoose-sdk` and
+`mongoose-health` print rebuild instructions instead of a traceback. Rebuild with:
+
+```sh
+cd xc90-diagnostics/cachyos-driver && makepkg -f && sudo pacman -U mongoose-j2534-cachyos-[0-9]*.pkg.tar.zst
+```
+
+Check with `pacman -Qo /usr/lib/python3.*/site-packages/mongoose_j2534/__init__.py` and
+`python -c 'import mongoose_j2534'`. The native library and udev rule are unaffected by Python upgrades.
+The alternatives were rejected or left open:
+- A private module directory would stop `import mongoose_j2534` working for Workbench and your own scripts.
+- A `.pth` file or `PYTHONPATH` edit would change Python's import path globally.
+- A strict `python<3.(X+1)` dependency would make `pacman -Syu` refuse the Python upgrade until you
+  rebuild. That is an owner decision.
+
+Acceptance of this layout on CachyOS is pending.
 
 ## SDK quick start
 
-After installing the package, with OBD disconnected:
-
 ```sh
-mongoose-sdk abi
-mongoose-sdk exports
-mongoose-doctor
-# Use the actual tty from mongoose-doctor, not necessarily ttyACM0:
-mongoose-sdk probe --device tty:/dev/ttyACM0 --adapter-only > mongoose-sdk-probe.json
+mongoose-sdk abi        # Python layout only; no library load
+mongoose-sdk exports    # loads /usr/lib/libmongoose_j2534.so; no adapter calls
+mongoose-sdk probe --device tty:/dev/ttyACM0 --adapter-only    # opens, reads version and voltage, closes
 ```
-
-`abi` does not load the library. `exports` loads the installed native library but makes no PassThru calls. `probe` exchanges adapter commands and reads firmware and battery voltage, then closes. It does not open a CAN channel. Some adapters need vehicle-side power; if it fails disconnected, do not improvise power or repeatedly retry. A zero battery reading without OBD power is not by itself a fault. The probe report is JSON on stdout; errors are JSON on stderr. The CLI is deliberately not a CAN capture utility in this release.
-
-Python (run using system Python, or set PYTHONPATH to the source directory for local SDK development):
 
 ```python
 from mongoose_j2534 import Driver, J2534Error
@@ -75,113 +172,126 @@ except J2534Error as exc:
     raise
 ```
 
-Use `Driver(library="/absolute/path/to/trusted/libmongoose_j2534.so")` only for a library built from the pinned upstream ABI. The SDK is not compatible with arbitrary J2534 shared libraries or Windows DLLs. `ctypes` cannot protect the process from a crashing or ABI-incompatible native library. Use one process/client and one open adapter at a time. A failed lifecycle or receive call may require closing, unplugging and inspecting the error before starting a fresh process. No automatic retries or recovery writes.
+- `Driver(library=...)` accepts only an absolute path to a library built from the pinned upstream ABI.
+  It is not compatible with other J2534 libraries or Windows DLLs.
+- Use one process and one adapter at a time, and always use the context manager. A failed open, close or
+  receive marks the `Driver` faulted: close it, unplug, inspect, and start a fresh process.
+  Nothing is retried automatically.
+- `Version.firmware` comes from the adapter. `driver` and `api` are constants in the upstream library
+  (`0.1.0-experimental`, `04.04`). `read_battery_mv()` is rounded to 100 mV by the library, as the vendor
+  DLL does.
 
-### Experimental receive API (not part of first vehicle test)
+### Experimental receive API (not for the vehicle yet)
 
-`connect_can(bitrate=..., extended=..., acknowledge_bus_risk=True)` opens one raw CAN channel and installs a wildcard pass filter. `read_can(count=32, timeout_ms=100)` returns a `ReadBatch` with decoded frames and the original native status (0, 9, or 16); partial batches are retained. `disconnect_can()` closes the channel; adapter close also retires channels. Frames preserve arbitration ID, address width, payload, native timestamp and RX status. The SDK does not provide an application transmit method. This is **not** proof of electrically silent operation: the CAN controller may ACK or emit errors. Do not use this API on the XC90 before bus, bitrate, address width and electrical behavior are established. The three permitted bitrates are SDK policy, not a declaration of validated XC90 support. No pin switching, K-line, 29-bit ISO-TP or P2 module coverage is added.
+`connect_can(bitrate=..., extended=..., acknowledge_bus_risk=True)` opens one raw CAN channel with a
+wildcard pass filter. `read_can(count, timeout_ms)` returns a `ReadBatch` with these fields:
+- `status`: the native status, never rewritten. 0 means all requested, or everything queued for a zero
+  timeout; 9 means fewer than requested before the timeout; 16 means empty.
+- `native_count`: the count the native call reported.
+- `frames`: every message that passed validation, in native order.
+- `invalid`: `(native index, reason)` for each rejected message.
+- `problems`: SDK validation and data-loss reasons.
 
-## Changes in 0.1.1
+`batch.complete` is true only when the native status is 0, at least one message was returned, every
+message validated, and there was no loss or contract problem. `batch.data_lost` is true when a message was
+rejected or the driver reported loss.
 
-- Check all 14 J2534 04.04 export names (presence only, not behavioral conformance).
-- Report other devices with vendor ID 18e1 as unsupported candidates; report USB revision and speed.
-- Reject ambiguous multiple adapter selection in preflight.
-- Compile C11 static ABI assertions against the pinned upstream header during package tests.
-- Run overlay unit tests during makepkg. The vendor inventory is an independent, offline research utility; no proprietary binaries are included.
-- Same upstream library version 0.1.0 and commit; no new hardware protocol support.
+Exceptions: no batch attached to an exception ever claims to be complete.
+- `ReadLossError` (a `J2534Error`): the library reported lost or discarded frames (`ERR_BUFFER_OVERFLOW`,
+  `ERR_INVALID_MSG`). `.batch` holds what was delivered.
+- `DataError`: SDK validation failed. Either a message was malformed (the other messages are still in
+  `.batch.frames`, and the malformed ones are listed in `.batch.invalid`), or status and count
+  disagree. `.batch` is `None` if the reported count exceeded the buffer, in which case nothing was read.
 
-## Build on CachyOS
+There is no transmit method. Opening a channel is **not** electrically silent: the controller may ACK and
+send error frames. Timestamps are a 32-bit device microsecond counter that starts at open and wraps after
+about 71.6 minutes. Do not use this API on the XC90 before bus, bitrate, ID width and electrical
+behaviour are established.
 
-Disconnect the adapter from the vehicle. Use a normal non-root terminal. Update your system normally before installing build dependencies; do not use `pacman -Sy` alone.
+## Health tool
 
-```sh
-sudo pacman -Syu --needed base-devel git cmake python usbutils
-```
+- `report`: USB identity, binding, access, udev, process holders, package and ABI. The library is loaded
+  in an isolated worker, and its path and sha256 are recorded, along with `loader_environment`. **Never
+  opens the adapter.**
+- `bench`: adapter-only open, version, voltage and close in a separate process. At most 5 cycles and
+  120 s per worker. Stops at the first failure or USB change. Refuses root and busy ports. If the worker
+  times out or crashes, adapter cleanup is unconfirmed (`cleanup_confirmed: false`): unplug before testing
+  again.
+  - The parent passes the selected adapter's identity to the worker (USB path, bus/device number,
+    revision, node, rdev, driver, owner/mode, access). The worker refuses a mismatch, re-checks
+    immediately before open, and checks again after open. If it changed, it closes and reports `changed`.
+  - A change in the instant between the last check and the native library's own `open(2)` cannot be
+    excluded from userspace. Upstream narrows it by re-checking VID/PID and taking `flock`+`TIOCEXCL`.
+    A re-enumeration in that window is caught by the check after open, but by then the adapter-management
+    open sequence has already been sent to whatever device was there.
+- `watch`: USB metadata polling only.
 
-Inspect `PKGBUILD` and the upstream source before running it. Build separately from installation so you can examine the package. Git downloads the exact pinned commit; the Git source uses the normal VCS checksum convention (`SKIP`), with explicit commit verification in `prepare()`. This is not a signed upstream release; the commit pin does not establish author identity. The local build helpers, tests and SDK source tarball have SHA-256 checksums. Do not bypass integrity checks.
+The installed `mongoose-health` and `mongoose-sdk` run as `/usr/bin/python3 -I`: `PYTHONPATH`, the user
+site directory and the current directory cannot supply the SDK. The worker is isolated the same way and
+imports only the parent's own SDK copy and the standard library. `LD_PRELOAD`, `LD_LIBRARY_PATH` and
+`LD_AUDIT` are inherited and listed (names only), because they change which native code loads.
 
-```sh
-makepkg --nobuild
-# Review src/mongoose-upstream, including CMakeLists.txt and packaging/.
-makepkg --syncdeps
-makepkg --packagelist
-```
+Every report has an `acceptance` block. It is `eligible: false`, with reasons, when:
+- the SDK is not the installed package copy;
+- the parent honoured Python import overrides;
+- any loader override is set.
 
-If the build or tests fail, stop and preserve output. Some upstream tests skip if no vcan interface is available. Do not use `--nocheck`. Install the package only after review:
+Development from the repository stays supported, explicitly:
+`python -m mongoose_j2534.health report` from `cachyos-driver/`, or
+`PYTHONPATH=/path/to/cachyos-driver python -m mongoose_j2534.health …`. Such runs are labelled
+development, not acceptance. Exit codes: 0 ok, 1 reported
+failure or change, 2 invalid arguments. Reports contain no serial or VIN fields, but paths and device
+descriptions may identify your machine.
 
-```sh
-makepkg --install
-pacman -Q mongoose-j2534-cachyos
-pacman -Ql mongoose-j2534-cachyos
-```
-
-The package uses your current makepkg compiler flags (no forced CPU target), disables LTO to match upstream, enables upstream hardening, and deliberately selects the kernel CDC-ACM transport, excluding the optional direct libusb backend. No DKMS, kernel headers, firmware flashing, global permission changes, or service auto-enablement. The upstream udev rule matches only the supported USB ID, adds local-seat uaccess and prevents ModemManager probing of that tty. Unrelated serial devices are untouched. The package installs upstream tools, shared library, headers, docs, and an optional SocketCAN systemd service; do not start that service yet.
-
-## Stage 1 — USB-only preflight
-
-With OBD disconnected, plug USB into the laptop. Some hardware may require external power even to enumerate; do not improvise bench power wiring. If needed we will establish the exact adapter's power requirements first.
-
-```sh
-lsusb
-uname -r
-sudo udevadm control --reload-rules
-# Unplug and reconnect the USB adapter, then:
-mongoose-doctor
-mongoose-doctor --json > mongoose-usb-preflight.json
-```
-
-Expected: USB `18e1:0104`, a matching `/dev/ttyACM*`, access OK, loadable native library. The report omits USB serial numbers and does not open tty nodes, send USB commands or open CAN sockets; loading the installed shared library is only a local symbol check, not an ABI or vehicle test. A nonzero status means one of the preflight checks failed, not that the adapter is defective. A different ID is not supported by this package: do not broaden udev rules, force-bind the driver, or assume clone protocol compatibility. If `lsusb` shows a different adapter, record the ID and product label. If tty access is denied, verify the active local session and inspect `getfacl /dev/ttyACM0` (replace node as appropriate). Avoid chmod 777, root-running the diagnostic app or disabling ModemManager system-wide.
-
-If enumeration is missing: `journalctl -k -b --no-pager | grep -Ei 'cdc_acm|mongoose|ttyACM|18e1'`. On systems with a modular CDC-ACM driver, `sudo modprobe cdc_acm` is a possible next check. No kernel rebuild is expected.
-
-## Stage 2 — controlled adapter-only testing
-
-Only after USB identity and access are confirmed, with the OBD side still disconnected and no other software holding the adapter:
-
-```sh
-mongoose-diag --list
-```
-
-This enumerates devices. If a single correct device is listed, the following documented upstream modes explicitly exchange adapter protocol commands. They do not intentionally send vehicle requests; do not run on an attached vehicle during this phase. Use the actual tty node shown by the preflight, not a guessed one.
-
-```sh
-mongoose-diag --discover --device tty:/dev/ttyACM0 --timeout-ms 2000
-mongoose-diag --inspect --device tty:/dev/ttyACM0 --timeout-ms 2000
-```
-
-Stop at errors, unexpected firmware, disconnects or timeouts; do not loop retries. If the adapter cannot work without vehicle power, defer these commands until an appropriate controlled test is planned. Redact serial numbers from shared logs. Do not run upstream transmit, sweep, filter or script probes yet.
-
-## Stage 3 — future vehicle validation (not enabled by this overlay)
-
-- Review known-good VIDA captures and identify bus, bitrate, addressing and request format first. The upstream example was validated on a 2017 XC60, not the 2007 XC90 P2. Raw 29-bit CAN is not the same as 29-bit ISO-TP; upstream pin switching and 29-bit ISO-TP are unsupported.
-- Establish whether adapter-level silent/listen-only operation is supported before connecting a CAN channel. The upstream bridge's software transmit gate does not prove electrical silence or absence of ACK/error frames. Do not start a bridge just to guess a bitrate or bus.
-- Use a parked vehicle, stable battery support, engine off initially, and one diagnostic client. Validate one established read-only request at a time with recorded traces. No DTC clearing, routines, programming voltage, firmware, or security writes in early releases. Do not replace the working Windows/VIDA setup yet.
-- Future integration: implement a native Linux transport backend separate from existing Windows J2534, with explicit 32-bit scalar types (not Linux unsigned long), native pointer width, bounded timeouts and error handling. `PASSTHRU_MSG` contains six 32-bit fields plus 4128 data bytes. Compare against the header and real-driver adapter-only observations. Workbench must own the read-only request policy; the library itself is not a write protection boundary.
-
-## Remove / rollback
-
-Close all diagnostic software. If you explicitly started the optional service, stop/disable the instance first (replace mongoose0 with your instance). If you manually created a vcan interface, remove only that interface once no longer in use. No service is started by this package.
+## Remove and roll back
 
 ```sh
+sudo pacman -R mongoose-j2534-cachyos-socketcan mongoose-j2534-cachyos-devtools   # if installed
 sudo pacman -R mongoose-j2534-cachyos
-sudo udevadm control --reload-rules
-# Disconnect and reconnect the USB adapter.
+sudo udevadm control --reload-rules    # then replug the adapter
 ```
 
-This removes package-managed files; no modifications to kernel or firmware to revert. It does not remove manually installed upstream files in /usr/local or rules in /etc, if any. If you have those from prior tests, inspect them separately before installation to avoid loading the wrong library.
+If you started a SocketCAN instance yourself, first run `sudo systemctl stop mongoose-socketcan@<if>`
+and remove any `vcan` interface you created. Removal does not touch files you installed by hand under
+`/usr/local` or `/etc`; inspect those separately. To roll back to 0.2.1, check out commit `1bc08ce`, build
+it and `pacman -U` the result. Upgrading from 0.2.1 to 0.2.2 moves the upstream tools out of the default
+package; install `-devtools` if you used them.
 
-## Tests / known limitations
+## Release acceptance checklist
 
-Run overlay, SDK and health tests without hardware: `python -m unittest -v test_doctor test_sdk test_health`. The PKGBUILD separately runs upstream CTest during makepkg. The 13 packaging overlay tests exercise mocked sysfs detection, permissions, wrong device ID, multiple adapters, all 14 symbol names, and library symbol failures. The C ABI assertions and real native library export checks run during makepkg against the actual pinned upstream source; these have not been run in the authoring environment. All 56 Python tests passed locally (13 preflight, 19 SDK, 24 new health tests). No CachyOS build or real adapter testing was possible in the authoring environment. The source fetch and package compilation must be verified on the target system.
+Run before tagging any development release; record the results in `TEST-RESULTS.txt`.
+1. `python -m unittest -v test_doctor test_sdk test_health test_packaging test_native`, plus `test_native`
+   with `MONGOOSE_TEST_LIBRARY` pointing at a built library.
+2. `./make-sdk-tarball.sh`, then `git diff --exit-code mongoose-python-sdk-*.tar.gz`: the tarball is
+   reproducible and matches the tree. `test_packaging` checks that the tree, tarball, checksums,
+   versions and manifests agree.
+3. A clean build: `makepkg -C --syncdeps`. Then a **rebuild drill** without `-C`: put any bytes into
+   `src/stage/usr/lib/libmongoose_j2534.so.0.1.0`, run `makepkg -f`, and confirm with `bsdtar -xOf` that
+   the packaged library equals `src/build/libmongoose_j2534.so.0.1.0`. `_stage` always restages, and
+   verifies the staged library against the build.
+4. Install, check with `pacman -Ql`, and remove.
+5. Adapter acceptance: the procedure above, as a separate milestone.
 
-Licensing: upstream C++ source and its original documentation are LGPL-2.1-or-later; upstream is fetched intact and its LICENSE is installed with the package. Local overlay files are offered under LGPL-2.1-or-later as well. No vendor software is included. If distributing built binaries, comply with upstream LGPL source and notice obligations.
+## Tests
+
+```sh
+python -m unittest -v test_doctor test_sdk test_health test_packaging test_native
+MONGOOSE_TEST_LIBRARY=/usr/lib/libmongoose_j2534.so python -m unittest -v test_native   # installed library
+```
+
+`test_native` skips unless `MONGOOSE_TEST_LIBRARY` is set. It uses invalid handles and an unmatched serial
+only, and never opens a device. `test_packaging` runs from this repository only. The latest results are
+in [TEST-RESULTS.txt](TEST-RESULTS.txt). There is no simulated adapter. The only test doubles are small
+stand-ins for single native calls.
 
 ## Vendor reference and research
 
-`vendor-reference.json` records SHA-256 fingerprints and raw MSI string markers from the two supplied archives. `vendor-inventory.py` repeats that inventory locally without executing or extracting the installers. These markers are not a parsed MSI property table or signature verification.
+`vendor-reference.json` and `vendor-inventory.py` fingerprint the Windows installers without executing
+them. The static analysis (32-bit `monpj432.dll` identical to the one upstream reverse-engineered,
+18 exports including `PassThruFirmwareUpdate`, embedded firmware 1.1.16.0, 32-bit registry view) is in
+`review/REVIEW-v0.2.1.md` section 4 and `RESEARCH.md`. Never call firmware-update functions, and never
+update adapter firmware because a version differs. Keep the Windows VIDA installation as the reference.
 
-```sh
-python vendor-inventory.py /path/to/J2534_MongoosePro_JLR_x64.zip /path/to/J2534_MongoosePro_JLR_x86.zip
-```
-
-See RESEARCH.md for the proposed evidence gates. Do not run vendor installer software on CachyOS. Keep the working Windows VIDA installation as a reference.
+Licensing: upstream code and documentation are LGPL-2.1-or-later. Upstream is fetched intact, and its
+LICENSE is installed in each package. Overlay files are offered under the same licence. No vendor software
+is included.

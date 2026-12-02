@@ -1,0 +1,104 @@
+--- a/cachyos-driver/mongoose_j2534/core.py
++++ b/cachyos-driver/mongoose_j2534/core.py
+@@ -8,12 +8,16 @@
+ from . import abi as a
+ 
+ DEFAULT_LIBRARY = '/usr/lib/libmongoose_j2534.so'
++# Upstream ReadMsgs copies the frames received before a loss into the caller's buffer, sets the count and
++# then returns ERR_INVALID_MSG (malformed frame discarded) or ERR_BUFFER_OVERFLOW (newer frames dropped).
++READ_LOSS_STATUSES = (10, 18)
+ 
+ class J2534Error(RuntimeError):
+     def __init__(self, operation, status, detail=''):
+         self.operation, self.status, self.detail = operation, int(status), detail
+         try: self.status_name = a.Status(status).name
+         except ValueError: self.status_name = 'UNKNOWN_STATUS'
++        self.batch = None  # ReadBatch of frames delivered with a data-loss status, if any
+         super().__init__(f'{operation}: {self.status_name} ({status})' + (f': {detail}' if detail else ''))
+ 
+ class StateError(RuntimeError): pass
+@@ -87,12 +91,14 @@
+         self._channel = None
+         self._faulted = False
+ 
++    def _error(self, name, status):
++        buf = C.create_string_buffer(a.VERSION_CAPACITY)
++        detail = _text(buf) if self._lib.PassThruGetLastError(buf) == 0 else ''
++        return J2534Error(name, status, detail)
++
+     def _call(self, name, *args, allowed=(0,)):
+         status = int(getattr(self._lib, name)(*args))
+-        if status not in allowed:
+-            buf = C.create_string_buffer(a.VERSION_CAPACITY)
+-            detail = _text(buf) if self._lib.PassThruGetLastError(buf) == 0 else ''
+-            raise J2534Error(name, status, detail)
++        if status not in allowed: raise self._error(name, status)
+         return status
+ 
+     def _require(self):
+@@ -108,7 +114,7 @@
+         raw = selector_bytes(selector)
+         with self._lock:
+             if self._device is not None: raise StateError('Adapter already open')
+-            if self._faulted: raise StateError('Create a fresh Driver after a failed close')
++            if self._faulted: raise StateError('Previous open or close failed; create a fresh Driver')
+             out = a.U32()
+             buf = C.create_string_buffer(raw)
+             try: self._call('PassThruOpen', C.cast(buf, C.c_void_p), C.byref(out))
+@@ -192,10 +198,17 @@
+             if self._channel is None: raise StateError('No open CAN channel')
+             msgs, actual = (a.PassThruMsg * count)(), a.U32(count)
+             try:
+-                status = self._call('PassThruReadMsgs', self._channel, msgs, C.byref(actual), timeout_ms, allowed=(0,9,16))
++                status = self._call('PassThruReadMsgs', self._channel, msgs, C.byref(actual), timeout_ms,
++                                    allowed=(0, 9, 16) + READ_LOSS_STATUSES)
+                 if actual.value > count: raise DataError('Native driver reported an impossible message count')
+                 if status == 16 and actual.value: raise DataError('Buffer-empty status with returned messages')
+-                return ReadBatch(tuple(decode_frame(msgs[i]) for i in range(actual.value)), status)
++                batch = ReadBatch(tuple(decode_frame(msgs[i]) for i in range(actual.value)), status)
++                if status in READ_LOSS_STATUSES:
++                    # Frames were lost: keep the ones delivered on the exception, and keep the fault policy.
++                    error = self._error('PassThruReadMsgs', status)
++                    error.batch = batch
++                    raise error
++                return batch
+             except (J2534Error, DataError):
+                 self._faulted = True
+                 raise
+--- a/cachyos-driver/test_sdk.py
++++ b/cachyos-driver/test_sdk.py
+@@ -42,6 +42,34 @@
+     def test_invalid_extra_index(self):
+         m=self.message(); m.ExtraDataIndex=99
+         with self.assertRaises(DataError): decode_frame(m)
++    def fake_driver(self, status, frames):
++        # Isolated stand-in for the native ReadMsgs contract only; not an adapter or driver simulation.
++        test=self
++        class Lib:
++            def PassThruReadMsgs(self, channel, msgs, count, timeout):
++                n=C.cast(count, C.POINTER(a.U32)).contents
++                for i, m in enumerate(frames): C.memmove(C.addressof(msgs[i]), C.addressof(m), C.sizeof(m))
++                n.value=len(frames); return status
++            def PassThruGetLastError(self, buf):
++                C.memmove(buf, b'loss\0', 5); return 0
++        d=Driver.__new__(Driver); d._lib=Lib(); d._lock=__import__('threading').RLock()
++        d._device, d._channel, d._faulted = 1, 2, False
++        return d
++    def test_overflow_keeps_delivered_frames(self):
++        for status in (10, 18):
++            with self.subTest(status=status):
++                d=self.fake_driver(status, [self.message(0x7e8), self.message(0x7e9)])
++                with self.assertRaises(J2534Error) as ctx: d.read_can(count=4, timeout_ms=0)
++                self.assertEqual(ctx.exception.status, status)
++                self.assertEqual([f.arbitration_id for f in ctx.exception.batch.frames], [0x7e8, 0x7e9])
++                self.assertEqual(ctx.exception.detail, 'loss'); self.assertTrue(d._faulted)
++    def test_timeout_partial_batch_returned(self):
++        d=self.fake_driver(9, [self.message()])
++        batch=d.read_can(count=4, timeout_ms=10); self.assertEqual((batch.status, len(batch.frames)), (9, 1)); self.assertFalse(d._faulted)
++    def test_other_error_has_no_batch(self):
++        d=self.fake_driver(8, [])
++        with self.assertRaises(J2534Error) as ctx: d.read_can()
++        self.assertIsNone(ctx.exception.batch)
+     def test_missing_library(self):
+         with self.assertRaises(FileNotFoundError): Driver('/nonexistent/libmongoose_j2534.so')
+     def test_relative_library(self):

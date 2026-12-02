@@ -1,21 +1,54 @@
 # Local CachyOS packaging overlay; based on dgcarr's upstream Arch packaging.
-pkgname=mongoose-j2534-cachyos
-pkgver=0.2.1
+# Split package: upstream is built and tested once; files are assigned to packages by explicit manifest.
+#   mongoose-j2534-cachyos           default: library, headers, udev rule, Python SDK, doctor, health, docs
+#   mongoose-j2534-cachyos-devtools  optional: upstream tools that can transmit on a vehicle network
+#   mongoose-j2534-cachyos-socketcan optional: SocketCAN bridge and its systemd template (never enabled)
+pkgbase=mongoose-j2534-cachyos
+pkgname=(mongoose-j2534-cachyos mongoose-j2534-cachyos-devtools mongoose-j2534-cachyos-socketcan)
+pkgver=0.2.2
 pkgrel=1
 pkgdesc='Experimental native MongoosePro JLR J2534 driver, Python SDK and adapter health diagnostics'
 arch=(x86_64)
 url='https://github.com/dgcarr/Mongoose-USB-2-OBDII-Linux-Driver'
 license=(LGPL-2.1-or-later)
-depends=(glibc gcc-libs python)
-makedepends=(cmake git)
-optdepends=('can-utils: optional SocketCAN tools' 'iproute2: optional virtual CAN setup' 'usbutils: USB device inspection')
-provides=('mongoose-j2534=0.1.0')
-conflicts=(mongoose-j2534)
+makedepends=(cmake git python)
 options=(!lto)
 _commit=d146b1ee52cb4dbd1c53301b9a4817f7364f2050
-source=("mongoose-upstream::git+${url}.git#commit=${_commit}" 'mongoose-doctor' 'mongoose-abi-check.c' 'test_doctor.py' 'mongoose-python-sdk-0.2.1.tar.gz')
+source=("mongoose-upstream::git+${url}.git#commit=${_commit}" 'mongoose-doctor' 'mongoose-abi-check.c' 'test_doctor.py'
+        "mongoose-python-sdk-${pkgver}.tar.gz" 'socketcan-no-restart.conf' 'README.md' 'CHANGELOG.md')
 # Git source is pinned by commit and checked again in prepare; no signed tag available.
-sha256sums=('SKIP' '8c6b9a438e1d37eff9badbc4894bd5b8195cb0513341931464dc2b33ba1da8fb' 'fe24cc73d76719030e5e031afd01c037445956af6919532b42a2c73a188b8b67' '333dc25fd7b0a0a53697507751d60ad5499c0c07a593eecd9977ff55966c73c1' '31d93a2d56dd1a19f176fa26c0ea656784c76715be7da760820e6289118eb00c')
+sha256sums=('SKIP'
+            'c083b6e766864eaebb1a429ef2c162c6d85bb806aca0a4ac0fde2cc1938d5fa8'
+            'fe24cc73d76719030e5e031afd01c037445956af6919532b42a2c73a188b8b67'
+            '36e6db56c80f78983d66c4cfeb7168b41f188865f79a887deca9354cefa407f0'
+            '3066811276497dc00e48d575f93f1878dc55ba4f2955b8f7e250a5370338575f'
+            '6e258516d10bacf58dbe24a4285b4fd6b630d1085c1afa0d1883088fb7427bb0'
+            'b2a3475f39ccc4a3130541976042823dfc9a14be5f60dfaa7f93df1bcbf96dbe'
+            '4374ebc281bd2ad8d9659a9be651707aef3c57f0f8ce41663dd0e134967273d2')
+
+# Every file upstream `cmake --install` produces, assigned to exactly one package (paths below the root).
+_main_files=(
+    usr/lib/libmongoose_j2534.so usr/lib/libmongoose_j2534.so.0 usr/lib/libmongoose_j2534.so.0.1.0
+    usr/include/mongoose/j2534.h usr/lib/pkgconfig/mongoose-j2534.pc
+    usr/lib/cmake/mongoose-j2534/mongoose-j2534Config.cmake
+    usr/lib/cmake/mongoose-j2534/mongoose-j2534ConfigVersion.cmake
+    usr/lib/cmake/mongoose-j2534/mongoose-j2534Targets.cmake
+    usr/lib/cmake/mongoose-j2534/mongoose-j2534Targets-none.cmake
+    usr/lib/udev/rules.d/60-mongoose-j2534.rules
+    usr/share/man/man7/libmongoose_j2534.7
+    usr/share/doc/mongoose_j2534/CAPTURING.md usr/share/doc/mongoose_j2534/LICENSE
+    usr/share/doc/mongoose_j2534/PROTOCOL.md usr/share/doc/mongoose_j2534/README.md
+    usr/share/doc/mongoose_j2534/USING.md usr/share/doc/mongoose_j2534/VALIDATION.md
+    usr/share/doc/mongoose_j2534/VOLVO.md
+)
+_devtools_files=(
+    usr/bin/mongoose-client usr/bin/mongoose-diag usr/bin/mongoose-example-obd
+    usr/share/man/man1/mongoose-client.1 usr/share/man/man1/mongoose-diag.1
+)
+_socketcan_files=(
+    usr/bin/mongoose-socketcan usr/share/man/man1/mongoose-socketcan.1
+    usr/lib/systemd/system/mongoose-socketcan@.service
+)
 
 prepare() {
     local actual
@@ -33,8 +66,35 @@ build() {
     cmake --build "$srcdir/build"
 }
 
+# Install upstream into a fresh staging root from the current build, and refuse any file the manifests above
+# do not assign, or any manifest entry upstream did not install. Runs in check() and again in every package
+# function. The staging root is always discarded first: makepkg keeps src/ between runs without -C, and a
+# reused staging root once packaged a stale library (review finding GPT-MJ-05).
+_stage() {
+    local stage="$srcdir/stage" expected actual
+    rm -rf "$stage"
+    DESTDIR="$stage" cmake --install "$srcdir/build" >/dev/null || return 1
+    # The shared library carries no RPATH, so install copies it unchanged: it must be the bytes just built.
+    cmp -s "$srcdir/build/libmongoose_j2534.so.0.1.0" "$stage/usr/lib/libmongoose_j2534.so.0.1.0" || {
+        echo 'Staged library differs from the current build output' >&2; return 1; }
+    expected=$(printf '%s\n' "${_main_files[@]}" "${_devtools_files[@]}" "${_socketcan_files[@]}" | sort)
+    actual=$(cd "$stage" && find . \( -type f -o -type l \) | sed 's|^\./||' | sort)
+    if [[ "$expected" != "$actual" ]]; then
+        echo 'Upstream install set differs from the package manifests:' >&2
+        diff <(echo "$expected") <(echo "$actual") >&2
+        return 1
+    fi
+    [[ $(printf '%s\n' "${_main_files[@]}" "${_devtools_files[@]}" "${_socketcan_files[@]}" | sort | uniq -d) == '' ]] || {
+        echo 'A file is assigned to more than one package' >&2; return 1; }
+}
+
+_pick() {
+    (cd "$srcdir/stage" && cp -a --parents "$@" "$pkgdir/")
+}
+
 check() {
     ctest --test-dir "$srcdir/build" --output-on-failure
+    _stage
     python -m py_compile "$srcdir/mongoose-doctor"
     mkdir -p "$srcdir/overlay-tests"
     cp "$srcdir/mongoose-doctor" "$srcdir/overlay-tests/mongoose-doctor"
@@ -43,20 +103,55 @@ check() {
     cc -std=c11 -Wall -Wextra -Werror -I"$srcdir/mongoose-upstream/include" \
         "$srcdir/mongoose-abi-check.c" -o "$srcdir/abi-check"
     "$srcdir/abi-check"
-    local sdk="$srcdir/mongoose-python-sdk-0.2.1"
-    (cd "$sdk" && python -m unittest -v test_sdk test_health)
+    local sdk="$srcdir/mongoose-python-sdk-${pkgver}"
+    # test_native loads the library just built; it uses invalid handles only and opens no device.
+    (cd "$sdk" && MONGOOSE_TEST_LIBRARY="$srcdir/build/libmongoose_j2534.so" \
+        python -m unittest -v test_sdk test_health test_native)
     PYTHONPATH="$sdk" python -m mongoose_j2534 --library "$srcdir/build/libmongoose_j2534.so" exports
 }
 
-package() {
-    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+package_mongoose-j2534-cachyos() {
+    pkgdesc='Experimental native MongoosePro JLR J2534 library, Python SDK, preflight and adapter health tools (no transmit tools)'
+    # The SDK lives in the version-specific site-packages of the Python it was built with: rebuild this
+    # package after a Python minor upgrade (the wrappers print how). See README "Python upgrades".
+    depends=(glibc gcc-libs python)
+    optdepends=('usbutils: USB device inspection'
+                'mongoose-j2534-cachyos-devtools: upstream mongoose-diag/mongoose-client (can transmit)'
+                'mongoose-j2534-cachyos-socketcan: SocketCAN bridge (never enabled by default)')
+    provides=('mongoose-j2534=0.1.0')
+    conflicts=(mongoose-j2534)
+
+    _stage
+    _pick "${_main_files[@]}"
     install -Dm755 "$srcdir/mongoose-doctor" "$pkgdir/usr/bin/mongoose-doctor"
-    local sdk="$srcdir/mongoose-python-sdk-0.2.1" site
+    local sdk="$srcdir/mongoose-python-sdk-${pkgver}" site
     site=$(python -c 'import sysconfig; print(sysconfig.get_path("purelib", vars={"base":"/usr", "platbase":"/usr"}))') || return 1
     for f in "$sdk"/mongoose_j2534/*.py; do
         install -Dm644 "$f" "$pkgdir$site/mongoose_j2534/${f##*/}"
     done
+    python -m compileall -q -d "$site/mongoose_j2534" "$pkgdir$site/mongoose_j2534"
     install -Dm755 "$sdk/mongoose-sdk" "$pkgdir/usr/bin/mongoose-sdk"
     install -Dm755 "$sdk/mongoose-health" "$pkgdir/usr/bin/mongoose-health"
+    install -Dm644 "$srcdir/README.md" "$pkgdir/usr/share/doc/$pkgbase/README.md"
+    install -Dm644 "$srcdir/CHANGELOG.md" "$pkgdir/usr/share/doc/$pkgbase/CHANGELOG.md"
+    install -Dm644 "$srcdir/mongoose-upstream/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+
+package_mongoose-j2534-cachyos-devtools() {
+    pkgdesc='Upstream MongoosePro JLR developer tools (mongoose-diag, mongoose-client, example); CAN TRANSMIT CAPABLE'
+    depends=("mongoose-j2534-cachyos=${pkgver}-${pkgrel}" glibc gcc-libs)
+    _stage
+    _pick "${_devtools_files[@]}"
+    install -Dm644 "$srcdir/mongoose-upstream/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+
+package_mongoose-j2534-cachyos-socketcan() {
+    pkgdesc='Upstream MongoosePro JLR SocketCAN bridge and systemd template; never enabled, no automatic restart'
+    depends=("mongoose-j2534-cachyos=${pkgver}-${pkgrel}" glibc gcc-libs iproute2 kmod)
+    optdepends=('can-utils: candump and other SocketCAN tools')
+    _stage
+    _pick "${_socketcan_files[@]}"
+    install -Dm644 "$srcdir/socketcan-no-restart.conf" \
+        "$pkgdir/usr/lib/systemd/system/mongoose-socketcan@.service.d/10-cachyos-no-restart.conf"
     install -Dm644 "$srcdir/mongoose-upstream/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

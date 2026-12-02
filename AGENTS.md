@@ -10,7 +10,7 @@ Markdown, so any assistant can follow them.
 |---|---|---|---|
 | XC90 Workbench | `workbench/` | Windows 7, 32-bit Python 3.8.10, Tk; offline features also on Linux | 0.1.49 |
 | Diagnostic Data Collector | `data-collector/` | Windows 7 VIDA laptop, Python 3.8.10 | 0.6.1 |
-| Mongoose JLR for CachyOS | `cachyos-driver/` | x86_64 CachyOS, Python 3.11+ | 0.2.1 |
+| Mongoose JLR for CachyOS | `cachyos-driver/` | x86_64 CachyOS, Python 3.11+ | 0.2.2 (development; not hardware-validated) |
 | Evidence helper | `tools/evidence/` | Linux or Windows, Python 3.8+ | — |
 
 Vehicle: 2007 Volvo XC90 3.2 AWD (P2). Adapter: MongoosePro JLR. VIDA 2014D runs on a
@@ -64,7 +64,7 @@ private/                    git-ignored; never commit, never `git add -f`
 ```sh
 (cd workbench && python3 -m unittest discover -s tests)          # GUI tests need the `tk` package
 (cd data-collector && python3 -m unittest discover)
-(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health)
+(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native)  # test_native needs MONGOOSE_TEST_LIBRARY
 (cd tools/evidence && python3 -m unittest -v test_xc90_evidence)
 python3 tools/evidence/xc90_evidence.py --help
 ```

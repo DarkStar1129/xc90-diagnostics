@@ -38,3 +38,45 @@ Only the first six supplemental repositories' README files were examined; other 
 ## 0.2.1 health diagnostics
 
 The Toolbox component inventory motivated adapter health checks but is not evidence of its runtime behavior or additional native commands. This release uses only the existing native SDK open/version/READ_VBATT/close interface, plus Linux metadata and bounded subprocesses. No vendor binaries, fake adapter, wire changes, pin switching or CAN channel use in the health utility. Local validation: 56 Python tests (including 24 new health tests), covering selection, access, USB change detection, timeout/crash reporting, missing native library, argument bounds and stop-on-failure policy. Native build and physical tests remain pending.
+
+## 0.2.2 independent review (Claude, 2026-12-02)
+
+Full evidence: `review/REVIEW-v0.2.1.md`. This section supersedes two statements above: "Full upstream
+build and C ABI check against actual header pending" and "Only … README files were examined".
+
+- **Upstream:** the pin `d146b1e` is upstream `master` HEAD (no newer commits). It was built in an Ubuntu
+  24.04 container, not CachyOS:
+  - GCC 13: no warnings; CTest 16 passed, 3 skipped (no `vcan`).
+  - Clang 18 with `-Werror`: same CTest result.
+  - GCC ASan+UBSan: same CTest result, no reports.
+  - The C ABI assertions pass with both compilers.
+- **SDK ABI:** verified against the real `.so`, both plainly and under ASan and UBSan.
+- **Windows installers (static only; nothing executed):**
+  - MSI Property table: `J2534 MongoosePro JLR` 01.01.16.00, built with WiX 3.8 on 2014-06-12.
+  - `monpj432.dll` sha256 `2710726f…6929413` is i386 in **both** installers, identical to upstream's
+    reverse-engineered DLL. On x64 Windows it installs as a 32-bit component, so it registers in the
+    32-bit registry view (`WOW6432Node`).
+  - The DLL has 18 exports: the 14 standard ones plus `PassThruFirmwareUpdate`, `PassThruReadDetails`,
+    `PassThruGetNextCarDAQ` and `PassThruSetIncomingMsgCallback`.
+  - Embedded RT_RCDATA images: firmware 1.1.16.0 and bootloader 1.1.8.0 (board 5).
+  - The registry advertises CAN, ISO15765, ISO14230, ISO9141, J1850PWM, and the `_PS` variants of CAN,
+    ISO15765, ISO14230 and ISO9141, plus UART_ECHO_BYTE_PS. It does not advertise J1850VPW.
+  - INF: `USB\VID_18E1&PID_0104` binds to the KMDF 1.9 driver `dtmonpro` (class `VehiclePassThru`).
+  - Authenticode (Drew Technologies, Inc.; VeriSign) digests match for the DLL and the driver. The
+    certificate chain was not evaluated.
+  - The vendor version string embeds the adapter **serial**; any comparison must redact it.
+- **Rules for any future Windows reference tool:**
+  - build and run it 32-bit;
+  - read `HKLM\SOFTWARE\WOW6432Node\PassThruSupport.04.04` on x64;
+  - use `__stdcall`;
+  - parse `FW:x BL:y SN:z` and redact the serial;
+  - never resolve or call `PassThruFirmwareUpdate` or `PassThruSetProgrammingVoltage`;
+  - never update firmware because a version differs.
+- **External references checked:**
+  - jakka351/j2534 has **no licence file** (direct libusb, interface 0, bulk 0x81/0x02) and is reference
+    only.
+  - MarvinParanoid/VolvoDiagToolkit is MIT, but covers a P1 V50 and is not P2 evidence.
+- **The adapter's actual firmware is still unverified.** See the acceptance procedure in `README.md`.
+- XC90 evidence already in this repository (`workbench/xc90/manufacturer_service.py`) shows that the
+  high-speed modules use 29-bit ISO15765 and the low-speed modules use CAN_PS on pins 3/11 at 125k. The
+  pinned library supports neither.

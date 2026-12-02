@@ -1,64 +1,63 @@
-test_all_14_exports_checked (test_doctor.DiscoveryTests.test_all_14_exports_checked) ... ok
-test_denied_access (test_doctor.DiscoveryTests.test_denied_access) ... ok
-test_empty (test_doctor.DiscoveryTests.test_empty) ... ok
-test_library_missing (test_doctor.DiscoveryTests.test_library_missing) ... ok
-test_library_missing_symbols (test_doctor.DiscoveryTests.test_library_missing_symbols) ... ok
-test_matched_with_tty (test_doctor.DiscoveryTests.test_matched_with_tty) ... ok
-test_matched_without_tty (test_doctor.DiscoveryTests.test_matched_without_tty) ... ok
-test_missing_export_prevents_readiness (test_doctor.DiscoveryTests.test_missing_export_prevents_readiness) ... ok
-test_missing_node (test_doctor.DiscoveryTests.test_missing_node) ... ok
-test_multiple_adapters_not_ready (test_doctor.DiscoveryTests.test_multiple_adapters_not_ready) ... ok
-test_other_vendor_device_reported_not_supported (test_doctor.DiscoveryTests.test_other_vendor_device_reported_not_supported) ... ok
-test_ready_one_adapter (test_doctor.DiscoveryTests.test_ready_one_adapter) ... ok
-test_wrong_id_ignored (test_doctor.DiscoveryTests.test_wrong_id_ignored) ... ok
-test_abi (test_sdk.SDKTests.test_abi) ... ok
-test_bad_selectors (test_sdk.SDKTests.test_bad_selectors) ... ok
-test_cli_abi (test_sdk.SDKTests.test_cli_abi) ... ok
-test_cli_missing_library (test_sdk.SDKTests.test_cli_missing_library) ... ok
-test_cli_probe_requires_confirmation (test_sdk.SDKTests.test_cli_probe_requires_confirmation) ... ok
-test_echo (test_sdk.SDKTests.test_echo) ... ok
-test_exports (test_sdk.SDKTests.test_exports) ... ok
-test_extended_frame (test_sdk.SDKTests.test_extended_frame) ... ok
-test_invalid_extra_index (test_sdk.SDKTests.test_invalid_extra_index) ... ok
-test_invalid_protocol (test_sdk.SDKTests.test_invalid_protocol) ... ok
-test_invalid_size (test_sdk.SDKTests.test_invalid_size) ... ok
-test_invalid_width (test_sdk.SDKTests.test_invalid_width) ... ok
-test_missing_library (test_sdk.SDKTests.test_missing_library) ... ok
-test_read_bounds (test_sdk.SDKTests.test_read_bounds) ... ok
-test_relative_library (test_sdk.SDKTests.test_relative_library) ... ok
-test_selector (test_sdk.SDKTests.test_selector) ... ok
-test_standard_frame (test_sdk.SDKTests.test_standard_frame) ... ok
-test_status (test_sdk.SDKTests.test_status) ... ok
-test_unknown_status (test_sdk.SDKTests.test_unknown_status) ... ok
-test_ack_required (test_health.HealthTests.test_ack_required) ... ok
-test_ambiguous (test_health.HealthTests.test_ambiguous) ... ok
-test_bench_root_refused (test_health.HealthTests.test_bench_root_refused) ... ok
-test_bench_stops_after_failed_worker (test_health.HealthTests.test_bench_stops_after_failed_worker) ... ok
-test_bench_stops_on_usb_change (test_health.HealthTests.test_bench_stops_on_usb_change) ... ok
-test_bounds (test_health.HealthTests.test_bounds) ... ok
-test_busy (test_health.HealthTests.test_busy) ... ok
-test_crash (test_health.HealthTests.test_crash) ... ok
-test_empty (test_health.HealthTests.test_empty) ... ok
-test_inventory_regular_node (test_health.HealthTests.test_inventory_regular_node) ... ok
-test_library_fail (test_health.HealthTests.test_library_fail) ... ok
-test_missing_library_actual_child (test_health.HealthTests.test_missing_library_actual_child) ... ok
-test_missing_udev (test_health.HealthTests.test_missing_udev) ... ok
-test_no_access (test_health.HealthTests.test_no_access) ... ok
-test_permission_change (test_health.HealthTests.test_permission_change) ... ok
-test_reenumeration (test_health.HealthTests.test_reenumeration) ... ok
-test_regular_file_rejected (test_health.HealthTests.test_regular_file_rejected) ... ok
-test_report_missing_library (test_health.HealthTests.test_report_missing_library) ... ok
-test_select (test_health.HealthTests.test_select) ... ok
-test_timeout (test_health.HealthTests.test_timeout) ... ok
-test_timing (test_health.HealthTests.test_timing) ... ok
-test_worker_ack_required (test_health.HealthTests.test_worker_ack_required) ... ok
-test_wrong_driver (test_health.HealthTests.test_wrong_driver) ... ok
-test_wrong_node (test_health.HealthTests.test_wrong_node) ... ok
+Mongoose JLR CachyOS edition 0.2.2 - test record (Claude, 2026-12-02), including the PR #3 corrections
+(GPT-MJ-01 to GPT-MJ-05). The commit that carries this file is the head given in CLAUDE_HANDOFF_MONGOOSE_JLR.md.
+Environment: Ubuntu 24.04 container (NOT CachyOS), x86_64, Python 3.13.18, GCC 13.3.0, Clang 18.1.3,
+CMake 3.28.3, makepkg/pacman 6.0.2 (Ubuntu package), systemd 255. No Tk, no vcan, no adapter, no vehicle.
+Upstream pin d146b1e (unchanged).
 
-----------------------------------------------------------------------
-Ran 56 tests in 6.230s
+Driver tooling (cachyos-driver/), 105 tests:
+  with MONGOOSE_TEST_LIBRARY=<build>/libmongoose_j2534.so:
+    test_doctor 15 OK, test_sdk 37 OK, test_health 42 OK, test_packaging 6 OK, test_native 5 OK
+  without it: Ran 105, OK (skipped=5) -> 100 executed and passed, 5 native tests SKIPPED
+  test_sdk + test_native against the GCC ASan+UBSan library (LD_PRELOAD libasan + libstdc++) -> 42 OK, no reports
+  extracted mongoose-python-sdk-0.2.2.tar.gz: test_sdk test_health test_native (with library) -> 84 OK
+  make-sdk-tarball.sh rerun -> byte-identical tarball
+  GPT-MJ-01 sweep run against core.py of the reviewed head 1c54de8 -> 16 failing cases (defect confirmed);
+    the corrected code passes all of them
 
-OK
+Native (pinned upstream, unchanged):
+  GCC 13: ctest 16 passed, 3 skipped (socketcan_bridge, volvo_guide, socketcan_load: no vcan)
+  GCC ASan+UBSan: ctest 16 passed, 3 skipped, no sanitizer reports
+  Clang 18 -Werror: ctest 16 passed, 3 skipped (a Clang sanitizer build is not possible here: no libclang_rt.asan)
+  mongoose-abi-check.c with gcc and clang -std=c11 -Wall -Wextra -Werror against upstream header -> pass
+  mongoose-sdk exports against the built library -> 14 exports; acceptance.eligible false (source tree, as designed)
 
-PKGBUILD bash syntax, local SHA256 sums, SDK tar extraction and extracted SDK tests passed.
-No native upstream build or hardware tests performed.
+Packaging:
+  bash -n PKGBUILD ok; test_packaging (checksums, tarball == tree, versions, manifests, drop-in, staging) ok
+  GPT-MJ-05 reproduced on the reviewed PKGBUILD: planted bytes in src/stage, `makepkg -f` without -C
+    -> exit 0 and the package contained the planted "STALE-STAGED-LIBRARY" bytes as libmongoose_j2534.so.0.1.0
+  corrected PKGBUILD, `makepkg -C`: exit 0; 0 compiler warnings; ctest 16 passed 3 skipped; doctor 15 OK;
+    SDK/health/native 84 OK; ABI check; exports 14; three packages built
+  same drill on the corrected PKGBUILD: exit 0; staged library == build output; 0 stale bytes in the package;
+    packaged library == stripped build output (sha256 9696fd90...)
+  makepkg deviations: -d (Arch dependency names absent on Ubuntu); git source seeded from a verified local
+    clone with origin set to the GitHub URL, plus --holdver (the build user cannot read the proxy CA bundle);
+    Arch default CFLAGS/CXXFLAGS/LDFLAGS supplied by hand. prepare() commit check ran.
+  pacman -U/-R into a throwaway root (-dd, no scriptlets/hooks): wrappers have "#!/usr/bin/python3 -I";
+    default package lists 0 transmit tools or units; full removal leaves 0 packages and 0 files
+
+Repository-wide:
+  workbench: Ran 386, 6 errors, all "No module named 'tkinter'" (recorded baseline; GUI tests need Tk)
+  data-collector: Ran 88, OK; tools/evidence: Ran 13, OK; Python 3.8 grammar ok; driver tooling 3.11 grammar ok
+  scan-sensitive on all changed files and tarball members: only the documented synthetic VIN in HANDOFF.md
+
+NOT run (blockers):
+  CachyOS makepkg/namcap and a real pacman -U on CachyOS (no Arch environment); SocketCAN CTests (no vcan);
+  32-bit Windows; anything with the adapter or a vehicle; MJ-01/GPT-MJ-01 on a real overflowing bus; the
+  identity checks against a real re-enumerating adapter; Python-upgrade acceptance (MJ-04).
+
+=== Post-merge regression (branch reconciled with main ce97551 by merge commit 99b57c0), 2026-12-02 ===
+Same environment. Driver code and package sources are unchanged since f538467/eb612c6 (git diff empty).
+Baseline = main ce97551 run in a separate worktree before merging:
+  main:   workbench Ran 405, 6 errors (all tkinter); collector Ran 93 OK; evidence Ran 13 OK;
+          driver 0.2.1 Ran 56 OK; py38 grammar ok; both manifests OK
+  merged: workbench Ran 405, 6 errors (all tkinter)  -> identical to main
+          collector Ran 93 OK; evidence Ran 13 OK; both manifests OK; py38 grammar ok -> identical to main
+          versions: Workbench 0.1.49, Collector 0.6.1, CachyOS tooling 0.2.2 (no rollback)
+  driver (merged): 105 tests, OK with MONGOOSE_TEST_LIBRARY (doctor 15, sdk 37, health 42, packaging 6,
+          native 5); without it Ran 105 OK (skipped=5); test_sdk+test_native vs ASan+UBSan library 42 OK
+  SDK tarball rebuilt -> byte-identical; makepkg --verifysource: all 7 local sha256 Passed (git: SKIP, pinned)
+  ABI check gcc/clang vs pinned header d146b1e -> pass; exports 14
+  upstream ctest gcc / gcc-asan-ubsan / clang-Werror: each 16 passed, 3 skipped (no vcan)
+  scan-sensitive: only the documented synthetic VIN in HANDOFF.md
+  Not run: Workbench GUI tests with Tk (no Tk here; 465 with Tk is Codex's figure, not re-run), Windows 7,
+  CachyOS, adapter, vehicle.

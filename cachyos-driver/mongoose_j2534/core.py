@@ -8,16 +8,31 @@ import threading
 from . import abi as a
 
 DEFAULT_LIBRARY = '/usr/lib/libmongoose_j2534.so'
+# Upstream ReadMsgs copies the frames received before a loss into the caller's buffer, sets the count and
+# then returns ERR_INVALID_MSG (malformed frame discarded) or ERR_BUFFER_OVERFLOW (newer frames dropped).
+READ_LOSS_STATUSES = (10, 18)
 
 class J2534Error(RuntimeError):
     def __init__(self, operation, status, detail=''):
         self.operation, self.status, self.detail = operation, int(status), detail
         try: self.status_name = a.Status(status).name
         except ValueError: self.status_name = 'UNKNOWN_STATUS'
+        self.batch = None  # ReadBatch of frames delivered with a data-loss status, if any
         super().__init__(f'{operation}: {self.status_name} ({status})' + (f': {detail}' if detail else ''))
 
+class ReadLossError(J2534Error):
+    """ReadMsgs reported lost or discarded frames (ERR_INVALID_MSG or ERR_BUFFER_OVERFLOW).
+
+    ``batch`` holds the frames the driver delivered before the loss (possibly none). The capture is
+    incomplete: frames are missing after the last one in ``batch``."""
+
 class StateError(RuntimeError): pass
-class DataError(RuntimeError): pass
+
+class DataError(RuntimeError):
+    """Native result failed validation. ``batch`` holds frames validated before the failure, or None."""
+    def __init__(self, message, batch=None):
+        super().__init__(message)
+        self.batch = batch
 
 @dataclass(frozen=True)
 class Version:
@@ -36,8 +51,34 @@ class Frame:
 
 @dataclass(frozen=True)
 class ReadBatch:
+    """Frames from one ReadMsgs call, with the native result and the SDK's own validation kept apart.
+
+    status: the native ReadMsgs status, never rewritten. 0: as many as requested, or everything queued for
+    a zero timeout; 9 (ERR_TIMEOUT): fewer than requested before the timeout; 16 (ERR_BUFFER_EMPTY): none;
+    10/18: frames lost or discarded by the driver.
+    native_count: the message count the native call reported (None if unknown).
+    invalid: ((native index, reason), ...) for messages the SDK rejected; every other message is in frames,
+    in native order.
+    problems: SDK validation failures and native data-loss conditions, as text.
+    """
     frames: tuple[Frame, ...]
     status: int
+    native_count: int | None = None
+    invalid: tuple[tuple[int, str], ...] = ()
+    problems: tuple[str, ...] = ()
+
+    @property
+    def data_lost(self):
+        """True if any delivered or reported message is missing from frames."""
+        return bool(self.invalid) or self.status in READ_LOSS_STATUSES
+
+    @property
+    def complete(self):
+        """True only when the native call succeeded (0), reported a count, returned at least one message,
+        and every message passed validation with no loss and no contract problem. Partial (9), empty (16),
+        lossy (10/18) and SDK-rejected reads are never complete."""
+        return (self.status == 0 and self.native_count is not None and self.native_count > 0
+                and len(self.frames) == self.native_count and not self.invalid and not self.problems)
 
 
 def selector_bytes(selector):
@@ -64,6 +105,16 @@ def decode_frame(msg):
     return Frame(ident, ext, raw[4:], msg.Timestamp, msg.RxStatus, bool(msg.RxStatus & a.TX_MSG_TYPE))
 
 
+def read_contract_problem(status, n, requested, timeout_ms):
+    """Check a ReadMsgs status against its count, per upstream CanReceiver::read (src/can.cpp)."""
+    if status == 16 and n: return 'Buffer-empty status with returned messages'
+    if status == 0 and not n: return 'Success status with no messages'
+    if status == 0 and timeout_ms and n != requested: return 'Success status with fewer messages than requested'
+    if status == 9 and not timeout_ms: return 'Timeout status for a zero-timeout read'
+    if status == 9 and not 0 < n < requested: return 'Timeout status with an impossible message count'
+    return None
+
+
 def _text(buf): return bytes(buf).split(b'\0',1)[0].decode('ascii', errors='replace')
 
 
@@ -87,12 +138,14 @@ class Driver:
         self._channel = None
         self._faulted = False
 
+    def _error(self, name, status, kind=J2534Error):
+        buf = C.create_string_buffer(a.VERSION_CAPACITY)
+        detail = _text(buf) if self._lib.PassThruGetLastError(buf) == 0 else ''
+        return kind(name, status, detail)
+
     def _call(self, name, *args, allowed=(0,)):
         status = int(getattr(self._lib, name)(*args))
-        if status not in allowed:
-            buf = C.create_string_buffer(a.VERSION_CAPACITY)
-            detail = _text(buf) if self._lib.PassThruGetLastError(buf) == 0 else ''
-            raise J2534Error(name, status, detail)
+        if status not in allowed: raise self._error(name, status)
         return status
 
     def _require(self):
@@ -108,7 +161,7 @@ class Driver:
         raw = selector_bytes(selector)
         with self._lock:
             if self._device is not None: raise StateError('Adapter already open')
-            if self._faulted: raise StateError('Create a fresh Driver after a failed close')
+            if self._faulted: raise StateError('Previous open or close failed; create a fresh Driver')
             out = a.U32()
             buf = C.create_string_buffer(raw)
             try: self._call('PassThruOpen', C.cast(buf, C.c_void_p), C.byref(out))
@@ -192,10 +245,31 @@ class Driver:
             if self._channel is None: raise StateError('No open CAN channel')
             msgs, actual = (a.PassThruMsg * count)(), a.U32(count)
             try:
-                status = self._call('PassThruReadMsgs', self._channel, msgs, C.byref(actual), timeout_ms, allowed=(0,9,16))
-                if actual.value > count: raise DataError('Native driver reported an impossible message count')
-                if status == 16 and actual.value: raise DataError('Buffer-empty status with returned messages')
-                return ReadBatch(tuple(decode_frame(msgs[i]) for i in range(actual.value)), status)
+                status = self._call('PassThruReadMsgs', self._channel, msgs, C.byref(actual), timeout_ms,
+                                    allowed=(0, 9, 16) + READ_LOSS_STATUSES)
+                n = actual.value
+                # Never index past the buffer we own, whatever the native side reports: decode nothing.
+                if n > count: raise DataError(f'Native driver reported {n} messages for a buffer of {count}')
+                # Each element is a fixed-size struct in our own array and raw CAN carries no state between
+                # messages, so every element is validated on its own: a malformed one does not discard the rest.
+                frames, invalid = [], []
+                for i in range(n):
+                    try: frames.append(decode_frame(msgs[i]))
+                    except DataError as exc: invalid.append((i, str(exc)))
+                problems = []
+                contract = read_contract_problem(status, n, count, timeout_ms)
+                if contract: problems.append(contract)
+                if invalid: problems.append(f'{len(invalid)} of {n} messages failed validation')
+                if status in READ_LOSS_STATUSES:
+                    problems.append(f'native {a.Status(status).name}: frames lost or discarded by the driver')
+                batch = ReadBatch(tuple(frames), status, n, tuple(invalid), tuple(problems))
+                if status in READ_LOSS_STATUSES:
+                    # Frames were lost: keep the ones delivered on the exception, and keep the fault policy.
+                    error = self._error('PassThruReadMsgs', status, ReadLossError)
+                    error.batch = batch
+                    raise error
+                if problems: raise DataError('; '.join(problems), batch)
+                return batch
             except (J2534Error, DataError):
                 self._faulted = True
                 raise
