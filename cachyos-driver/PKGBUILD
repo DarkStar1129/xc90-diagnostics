@@ -1,6 +1,6 @@
 # Local CachyOS packaging overlay; based on dgcarr's upstream Arch packaging.
 pkgname=mongoose-j2534-cachyos
-pkgver=0.2.1
+pkgver=0.2.2
 pkgrel=1
 pkgdesc='Experimental native MongoosePro JLR J2534 driver, Python SDK and adapter health diagnostics'
 arch=(x86_64)
@@ -13,9 +13,9 @@ provides=('mongoose-j2534=0.1.0')
 conflicts=(mongoose-j2534)
 options=(!lto)
 _commit=d146b1ee52cb4dbd1c53301b9a4817f7364f2050
-source=("mongoose-upstream::git+${url}.git#commit=${_commit}" 'mongoose-doctor' 'mongoose-abi-check.c' 'test_doctor.py' 'mongoose-python-sdk-0.2.1.tar.gz')
+source=("mongoose-upstream::git+${url}.git#commit=${_commit}" 'mongoose-doctor' 'mongoose-abi-check.c' 'test_doctor.py' "mongoose-python-sdk-${pkgver}.tar.gz")
 # Git source is pinned by commit and checked again in prepare; no signed tag available.
-sha256sums=('SKIP' '8c6b9a438e1d37eff9badbc4894bd5b8195cb0513341931464dc2b33ba1da8fb' 'fe24cc73d76719030e5e031afd01c037445956af6919532b42a2c73a188b8b67' '333dc25fd7b0a0a53697507751d60ad5499c0c07a593eecd9977ff55966c73c1' '31d93a2d56dd1a19f176fa26c0ea656784c76715be7da760820e6289118eb00c')
+sha256sums=('SKIP' 'a9a9acf82e8456b92a1b81e6863adba732a6b198d34df743674de8db805860ee' 'fe24cc73d76719030e5e031afd01c037445956af6919532b42a2c73a188b8b67' '333dc25fd7b0a0a53697507751d60ad5499c0c07a593eecd9977ff55966c73c1' 'a3becf845bba5bdd9a7624775618e98c2c981942f73329de13943e8cbe54d64d')
 
 prepare() {
     local actual
@@ -43,7 +43,7 @@ check() {
     cc -std=c11 -Wall -Wextra -Werror -I"$srcdir/mongoose-upstream/include" \
         "$srcdir/mongoose-abi-check.c" -o "$srcdir/abi-check"
     "$srcdir/abi-check"
-    local sdk="$srcdir/mongoose-python-sdk-0.2.1"
+    local sdk="$srcdir/mongoose-python-sdk-${pkgver}"
     (cd "$sdk" && python -m unittest -v test_sdk test_health)
     PYTHONPATH="$sdk" python -m mongoose_j2534 --library "$srcdir/build/libmongoose_j2534.so" exports
 }
@@ -51,7 +51,7 @@ check() {
 package() {
     DESTDIR="$pkgdir" cmake --install "$srcdir/build"
     install -Dm755 "$srcdir/mongoose-doctor" "$pkgdir/usr/bin/mongoose-doctor"
-    local sdk="$srcdir/mongoose-python-sdk-0.2.1" site
+    local sdk="$srcdir/mongoose-python-sdk-${pkgver}" site
     site=$(python -c 'import sysconfig; print(sysconfig.get_path("purelib", vars={"base":"/usr", "platbase":"/usr"}))') || return 1
     for f in "$sdk"/mongoose_j2534/*.py; do
         install -Dm644 "$f" "$pkgdir$site/mongoose_j2534/${f##*/}"
