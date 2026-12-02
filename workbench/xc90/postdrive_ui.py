@@ -40,7 +40,7 @@ def open_postdrive(root,path):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox,simpledialog
     win=tk.Toplevel(root);win.title('XC90 | Post-drive / service readiness');win.geometry('940x660');win.minsize(730,450)
-    ttk.Label(win,text='Offline recorded comparisons only. ECM candidate disabled. UEM and unobserved scopes remain unknown.',wraplength=880).pack(anchor='w',padx=10,pady=8)
+    ttk.Label(win,text='Offline recorded comparisons only. No service operations. UEM and unobserved scopes remain unknown.',wraplength=880).pack(anchor='w',padx=10,pady=8)
     bar=ttk.Frame(win);bar.pack(fill='x',padx=10);out=tk.Text(win,wrap='word');out.pack(fill='both',expand=True,padx=10,pady=8);out.configure(state='disabled');state=[None,None]
     def show(text):out.configure(state='normal');out.delete('1.0','end');out.insert('end',text);out.configure(state='disabled')
     def safe(fn):

@@ -1,6 +1,6 @@
-# XC90 Workbench 0.1.48 — ECM service candidate and post-drive diagnostics
+# XC90 Workbench 0.1.48 — Post-drive diagnostics
 
-See RELEASE_048.md first. ECM candidate is release-gated and not available for live use.
+See RELEASE_048.md first. The ECM service candidate was removed by owner decision (2026-12-02); no new service operation is included.
 
 # XC90 Workbench 0.1.47 — Safety hardening and recorded body diagnostics
 

@@ -119,7 +119,7 @@ def compare(paths):
                 elif state=='not observed' and seen:absent=True
             history.append(dict(scope=scope,code=code,states=timeline,status_hex=[s.get(code) if s is not None else None for s in states],reappearance_observed=returned))
     for r in rows:r.pop('vehicle_tag')
-    return dict(format='xc90-postdrive-1',sessions=rows,fault_history=history,note='Private recorded observations; same recorded VIN is not authentication. Last attempt per exact status mask; unknown is not absent. TCM positive-range values are provisional. Recorded voltage/state are not live authorization; ECM candidate disabled. No charging performance judgment from stopped engine.')
+    return dict(format='xc90-postdrive-1',sessions=rows,fault_history=history,note='Private recorded observations; same recorded VIN is not authentication. Last attempt per exact status mask; unknown is not absent. TCM positive-range values are provisional. Recorded voltage/state are not live authorization; No service operation is available. No charging performance judgment from stopped engine.')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('reports',nargs='+');p.add_argument('--output',required=True);a=p.parse_args()
