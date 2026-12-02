@@ -1,3 +1,11 @@
+# XC90 Workbench 0.1.48 — ECM service candidate and post-drive diagnostics
+
+See RELEASE_048.md first. ECM candidate is release-gated and not available for live use.
+
+# XC90 Workbench 0.1.47 — Safety hardening and recorded body diagnostics
+
+See RELEASE_047.md. No new vehicle writes.
+
 # XC90 Workbench 0.1.46 — Volvo service evidence and maintenance integration
 
 **0.1.46:** Open Integrated workspace → Service functions / maintenance reset log → VIDA service evidence. Inspect a private finalized capture ZIP, optionally compare explicit historical SQL readouts, and link the observed operation to maintenance. No new live writes or replay permissions. See RELEASE_046.md.
@@ -268,4 +276,4 @@ See NEXT_TEST_SESSION.md for the next cold and idle test sequence.
 
 Latest release: 0.1.41. See RELEASE_041.md for new workflows and limitations.
 
-Latest release: 0.1.46. See RELEASE_046.md for workflows and limitations.
+Latest release: 0.1.48. See RELEASE_048.md for workflows and limitations.

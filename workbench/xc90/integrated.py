@@ -124,6 +124,10 @@ def open_hub(app,path):
     actions.append(('Definition / service validation lab',lambda:open_lab(win,path)))
     from .service_operations import open_service
     actions.append(('Service functions / maintenance reset log',lambda:open_service(win,path)))
+    from .recorded_body_ui import open_body
+    actions.append(('Recorded REM / DIM',lambda:open_body(win)))
+    from .postdrive_ui import open_postdrive
+    actions.append(('Post-drive / service readiness',lambda:open_postdrive(win,path)))
     actions.append(('Export offline reference profile',profile))
     for i,(label,fn) in enumerate(actions):ttk.Button(nav,text=label,command=guard(fn)).grid(row=i//3,column=i%3,sticky='ew',padx=5,pady=8)
     for i in range(3):nav.columnconfigure(i,weight=1)

@@ -572,7 +572,8 @@ class Application:
             enable(widget, ready)
         for widget in (self.snapshot_button, self.log_button):
             enable(widget, ready and self.has_supported)
-        enable(self.clear_button, ready and self.session.source == "hardware" and not getattr(self.session.transport, "_service_clear_attempted", False))
+        from .active_service import available
+        enable(self.clear_button, ready and available(self.session.transport))
         enable(self.stop_button, self.busy)
         enable(self.volvo_button, ready)
         enable(self.cem_button, ready and self.session.source == "hardware")

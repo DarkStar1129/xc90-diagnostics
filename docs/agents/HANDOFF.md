@@ -9,6 +9,9 @@ excerpts or private file contents. Update with the `handoff` skill.
 
 ## Recently done
 
+- 2026-12-02, Codex: imported Workbench 0.1.48 and Collector 0.6.0. Added post-drive
+  review and export association. The ECM candidate remains disabled.
+
 - 2026-12-01, Codex: imported Workbench 0.1.46 and Collector 0.5.8. Workbench review paths
   open existing research databases read-only. Collector adds passive service evidence review
   and driver-log freshness and size advisories.
@@ -22,8 +25,8 @@ excerpts or private file contents. Update with the `handoff` skill.
 
 ## Verified vs unverified
 
-- Offline checks for this import: Workbench 431, Collector 75, CachyOS tooling 56, and
-  evidence helper 13 tests passed. Both source manifests and Python 3.8 grammar verified.
+- Offline checks for this import: Workbench 454 and Collector 88 tests passed.
+  Both source manifests and Python 3.8 grammar verified.
 - Not verified: Tk GUI, real Python 3.8 / Windows 7 runs, `makepkg`/CTest, any USB adapter or
   vehicle behaviour.
 

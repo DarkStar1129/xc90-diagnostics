@@ -21,6 +21,7 @@ def stamp():
 
 
 class Simulator:
+    service_capabilities=frozenset()
     source = "simulation"
 
     def __init__(self, trace=None):

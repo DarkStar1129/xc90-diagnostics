@@ -114,6 +114,7 @@ class RecordedDLL:
 
 class ReplayTransport(J2534):
     source='simulation'
+    service_capabilities=frozenset()
     def __init__(self,trace,scenario='recorded'):
         self.virtual_clock=Clock();self.fake=RecordedDLL(trace,self.virtual_clock,scenario)
         super().__init__('OFFLINE recorded fixture',dll=self.fake,clock=self.virtual_clock)

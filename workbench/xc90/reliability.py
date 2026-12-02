@@ -5,6 +5,7 @@ from contextlib import closing
 from statistics import mean
 from . import event_analysis as ea
 from .maintenance import db_open, miles, cents
+from .knowledge import review_tables
 from . import db_protection
 
 SCHEMA='''CREATE TABLE IF NOT EXISTS reliability_parts (
@@ -66,7 +67,8 @@ def associate(path,job_id,role,source):
         conn.execute('INSERT OR REPLACE INTO reliability_recordings VALUES (?,?,?,?,?)',(job_id,role,profile['sha256'],profile['label'],str(p)))
 
 def associations(path,job_id):
-    with closing(db(path)) as conn:return conn.execute('SELECT role,digest,label,path FROM reliability_recordings WHERE job_id=? ORDER BY role',(job_id,)).fetchall()
+    with review_tables(path,"reliability_recordings") as conn:
+        return [] if conn is None else conn.execute('SELECT role,digest,label,path FROM reliability_recordings WHERE job_id=? ORDER BY role',(job_id,)).fetchall()
 
 def linked_profile(row):
     role,digest,label,path=row;profile=load_recording(path)
@@ -88,7 +90,8 @@ def save_part(path,part,part_id=None):
         return part_id
 
 def parts(path):
-    with closing(db(path)) as conn:
+    with review_tables(path,"reliability_parts") as conn:
+        if conn is None:return []
         conn.row_factory=sqlite3.Row;return [dict(r) for r in conn.execute('SELECT * FROM reliability_parts ORDER BY description,id')]
 
 def hash_file(path):
@@ -105,7 +108,8 @@ def backup(path,dest):
     return {**result,'sha256':digest}
 
 def backup_history(path):
-    with closing(db(path)) as conn:return conn.execute('SELECT id,created,path,sha256,bytes FROM reliability_backups ORDER BY id DESC').fetchall()
+    with review_tables(path,"reliability_backups") as conn:
+        return [] if conn is None else conn.execute('SELECT id,created,path,sha256,bytes FROM reliability_backups ORDER BY id DESC').fetchall()
 
 def verify_backup(row):
     _,created,path,digest,size=row

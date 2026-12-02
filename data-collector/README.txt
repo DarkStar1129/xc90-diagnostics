@@ -1,3 +1,9 @@
+XC90 Diagnostic Data Collector 0.6.0 — Post-drive review and export association
+Read RELEASE_060.md. START_RESEARCH_CENTER.bat.
+
+XC90 Diagnostic Data Collector 0.5.9 — Evidence reliability
+Read RELEASE_059.md. START_RESEARCH_CENTER.bat.
+
 XC90 Diagnostic Data Collector 0.5.8 — Manufacturer service research
 
 0.5.8: Research Center adds Manufacturer service evidence and VIDA readout comparison. Capture checkpoints report driver log freshness and size. No new vehicle requests, SQL changes or replay permissions. See RELEASE_058.md.
@@ -164,3 +170,5 @@ Latest release: 0.5.3. See RELEASE_053.md for new workflows and limitations.
 Latest release: 0.5.4. See RELEASE_054.md for workflows and limitations.
 
 Latest release: 0.5.8. See RELEASE_058.md.
+
+Latest release: 0.6.0. See RELEASE_060.md.

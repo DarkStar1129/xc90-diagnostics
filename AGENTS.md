@@ -8,8 +8,8 @@ Markdown, so any assistant can follow them.
 
 | Component | Path | Runs on | Version |
 |---|---|---|---|
-| XC90 Workbench | `workbench/` | Windows 7, 32-bit Python 3.8.10, Tk; offline features also on Linux | 0.1.46 |
-| Diagnostic Data Collector | `data-collector/` | Windows 7 VIDA laptop, Python 3.8.10 | 0.5.8 |
+| XC90 Workbench | `workbench/` | Windows 7, 32-bit Python 3.8.10, Tk; offline features also on Linux | 0.1.48 |
+| Diagnostic Data Collector | `data-collector/` | Windows 7 VIDA laptop, Python 3.8.10 | 0.6.0 |
 | Mongoose JLR for CachyOS | `cachyos-driver/` | x86_64 CachyOS, Python 3.11+ | 0.2.1 |
 | Evidence helper | `tools/evidence/` | Linux or Windows, Python 3.8+ | — |
 

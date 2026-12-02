@@ -1,3 +1,7 @@
+## 0.1.48
+- Release-gated ECM-only service candidate; no new live capability enabled.
+- Post-drive comparison, maintenance links and associated export bundle review.
+
 ## 0.1.45
 - Dedicated, guarded experimental generic emissions broadcast clear with fresh preflight and post-read audit.
 - Offline DIM SRI metadata and maintenance-linked audit / evidence bundle review.

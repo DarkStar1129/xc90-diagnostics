@@ -68,6 +68,17 @@ def open_review(path):
         db.close();raise
 
 
+from contextlib import contextmanager
+
+@contextmanager
+def review_tables(path,*tables):
+    """Missing library/feature is empty; malformed existing library is an error."""
+    if not Path(path).exists():
+        yield None
+        return
+    with closing(open_review(path)) as db:
+        yield db if all(has_table(db,t) for t in tables) else None
+
 def has_table(db,name):
     return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(name,)).fetchone() is not None
 
