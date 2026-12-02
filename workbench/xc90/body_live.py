@@ -5,7 +5,7 @@ message are transmitted. No A3 setup, security access or programming commands.
 """
 import ctypes as C
 import time
-from .j2534 import U32, Message, DriverError, CAN_29BIT_ID, raw_message
+from .j2534 import U32, Message, DriverError, CAN_29BIT_ID, raw_message, serialized
 from .body import request_frame, cem_status_frames, cem_position_frame, REQUEST_ID
 
 CAN_PS = 0x8004
@@ -21,6 +21,7 @@ def message(address, payload=b''):
     m.ProtocolID = CAN_PS
     return m
 
+@serialized
 def capture(transport, record, stop=None, request="A66C4101", target="40"):
     """Mutates record before every risky step so failures remain exportable."""
     if not ((target == "40" and request in ("A66C4101", "A61A0401")) or (target in ("40","29","47","46","6D") and request == "AE1B")):

@@ -1,3 +1,7 @@
+## 0.1.49
+- Approved restoration of the disabled ECM candidate; durable acceptance and response audit, deferred post-read on uncertain outcomes, separate guard and class capability, per-transport exclusion.
+- Passive synthetic ECM audit review; no new live activation.
+
 ## 0.1.48
 - Release-gated ECM-only service candidate; no new live capability enabled.
 - Post-drive comparison, maintenance links and associated export bundle review.

@@ -33,9 +33,9 @@ trial is authorized.
 | Per-user data under `$XDG_DATA_HOME/xc90-workbench` on Linux | Open |
 
 **Generic and Volvo-specific ECM DTC clearing: development approved; live activation held.**
-Candidate remains removed from this baseline. Restore from `66c43d8` in a separate PR,
-apply C1–C5, preserve closed release gate and undeclared ECM write capability in shipping
-transport, and add synthetic-only regression coverage. No other module, SRI, programming,
+PR #2 is the corrected baseline. Workbench 0.1.49 restores the candidate for synthetic
+development in a separate source PR. The release gate is closed and the shipping transport
+does not declare ECM write capability. Independent review and Windows acceptance remain open. No other module, SRI, programming,
 new backend write support or physical test is authorized. Independent review and 32-bit
 Windows acceptance are required before considering live activation.
 
@@ -64,6 +64,10 @@ Windows acceptance are required before considering live activation.
     packages (on Ubuntu with pacman 6.0.2, not CachyOS); throwaway-root install and remove.
   - **Not verified:** CachyOS build and install, adapter, vehicle, Python-upgrade acceptance.
   - v0.3.0 design only: `cachyos-driver/review/V0.3.0-DESIGN.md` (reuses upstream's step-script harness).
+- 2026-12-02, Codex: prepared Workbench 0.1.49 and Collector 0.6.1 on the PR #2 baseline.
+  Linux offline suites passed (465 Workbench and 93 Collector). Both manifests and Python
+  3.8 grammar verified. No Windows acceptance or physical trial.
+
 - 2026-12-02, ChatGPT: recorded owner approval for generic/ECM clearing development only in
   PR #2; no application code changed, no new tests run, no live activation authorized.
 
@@ -240,13 +244,11 @@ All must hold before a physical trial; none is waived by a closed gate:
 
 ## Next suggested steps (in order)
 
-1. Owner: review/merge PR #2 as the corrected baseline; approval is now recorded here.
-2. Separate source PR from corrected main: restore the fixed ECM candidate from `66c43d8`,
-   apply C1–C5, ensure exclusive transport ownership and durable audit, independently track
-   acknowledgment/verification, and test failure/interrupt paths with synthetic drivers.
-   Keep the gate closed and shipping ECM capability absent; maintain generic clear safeguards.
+1. PR #2 merged as the corrected baseline; the approval is recorded above.
+2. Review the separate 0.1.49 source import and its synthetic coverage for C1–C5. Keep the
+   release gate closed and shipping ECM capability absent.
 3. Run full regression suites with Tk and Python 3.8 grammar checks; independent Claude review;
-   run 32-bit Python 3.8.10 suites on Windows 7. Baseline counts are 446/88; update after changes.
+   run 32-bit Python 3.8.10 suites on Windows 7. Current offline counts are 465/93.
 4. Owner: battery and supply checks, then separate approval decisions for activation and any
    physical dry run/trial. No physical vehicle operation is approved by this handoff.
 5. M1 and Collector reliability work remain open as above.

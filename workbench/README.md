@@ -1,3 +1,7 @@
+# XC90 Workbench 0.1.49 — Gated ECM candidate and offline acceptance review
+
+Read RELEASE_049.md. New ECM service path is synthetic-driver-only and disabled in the distributed code. No vehicle tests authorized. Generic guard and transport serialization strengthened.
+
 # XC90 Workbench 0.1.48 — Post-drive diagnostics
 
 See RELEASE_048.md first. The ECM service candidate was removed by owner decision (2026-12-02); no new service operation is included.
@@ -276,4 +280,4 @@ See NEXT_TEST_SESSION.md for the next cold and idle test sequence.
 
 Latest release: 0.1.41. See RELEASE_041.md for new workflows and limitations.
 
-Latest release: 0.1.48. See RELEASE_048.md for workflows and limitations.
+Latest release: 0.1.49. See RELEASE_049.md for workflows and limitations.
