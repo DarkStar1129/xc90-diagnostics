@@ -12,7 +12,10 @@ import unittest
 HERE = Path(__file__).resolve().parent
 SDK_FILES = ('mongoose_j2534/__init__.py', 'mongoose_j2534/__main__.py', 'mongoose_j2534/abi.py',
              'mongoose_j2534/core.py', 'mongoose_j2534/health.py', 'test_sdk.py', 'test_health.py',
-             'mongoose-sdk', 'mongoose-health')
+             'test_native.py', 'mongoose-sdk', 'mongoose-health')
+# Upstream tools that can put frames on a vehicle network, and the bridge service. Never in the default package.
+TRANSMIT_CAPABLE = ('usr/bin/mongoose-client', 'usr/bin/mongoose-diag', 'usr/bin/mongoose-example-obd',
+                    'usr/bin/mongoose-socketcan', 'usr/lib/systemd/system/mongoose-socketcan@.service')
 
 
 def pkgbuild():
@@ -22,6 +25,11 @@ def pkgbuild():
     sums = re.search(r'^sha256sums=\((.*?)\)$', text, re.M | re.S).group(1)
     names = [n.replace('${pkgver}', version) for n in re.findall(r"""['"]([^'"]+)['"]""", source)]
     return version, names, re.findall(r"'([0-9a-fA-F]{64}|SKIP)'", sums)
+
+
+def manifest(name):
+    body = re.search(rf'^{name}=\((.*?)^\)$', (HERE / 'PKGBUILD').read_text(), re.M | re.S).group(1)
+    return body.split()
 
 
 class PackagingTests(unittest.TestCase):
@@ -44,6 +52,22 @@ class PackagingTests(unittest.TestCase):
             for name in SDK_FILES:
                 with self.subTest(file=name):
                     self.assertEqual(archive.extractfile(members[name]).read(), (HERE / name).read_bytes())
+
+    def test_default_package_has_no_transmit_tools(self):
+        main, dev, can = manifest('_main_files'), manifest('_devtools_files'), manifest('_socketcan_files')
+        self.assertFalse(set(TRANSMIT_CAPABLE) & set(main))
+        for path in TRANSMIT_CAPABLE:
+            with self.subTest(path=path):
+                self.assertEqual((path in dev) + (path in can), 1)
+        self.assertFalse(set(main) & set(dev) or set(main) & set(can) or set(dev) & set(can))
+        self.assertIn('usr/lib/udev/rules.d/60-mongoose-j2534.rules', main)
+
+    def test_socketcan_dropin_disables_restart(self):
+        text = (HERE / 'socketcan-no-restart.conf').read_text()
+        self.assertIn('[Service]\nRestart=no', text)
+        pkgbuild = (HERE / 'PKGBUILD').read_text()
+        self.assertIn('mongoose-socketcan@.service.d/10-cachyos-no-restart.conf', pkgbuild)
+        self.assertNotRegex(pkgbuild, r'systemctl\s+(enable|start)|\binstall=')
 
     def test_versions_agree(self):
         version, _, _ = pkgbuild()

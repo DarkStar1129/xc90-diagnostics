@@ -1,6 +1,7 @@
 """Adapter-only health checks. No CAN channels, no writes, no automatic recovery."""
 import argparse
 from dataclasses import asdict
+import hashlib
 from datetime import datetime, timezone
 import json
 import os
@@ -131,7 +132,7 @@ def worker(library, node=None):
     def load():
         nonlocal driver
         driver=Driver(library)
-        return {'path':driver.library,'exports':len(SIGNATURES)}
+        return {'path':driver.library,'sha256':file_sha256(driver.library),'exports':len(SIGNATURES)}
     ok=step('library',load)
     if ok and node is not None:
         if os.geteuid()==0:
@@ -154,19 +155,36 @@ def worker(library, node=None):
     return out
 
 PACKAGE_ROOT=str(Path(__file__).resolve().parent.parent)
+# Isolated mode (-I) ignores PYTHONPATH/PYTHONHOME/PYTHONSTARTUP, the user site directory and the current
+# directory; the bootstrap then adds only the directory this SDK was imported from. The worker therefore
+# runs the same SDK copy as the parent plus the interpreter's own standard library and site-packages.
+WORKER_BOOTSTRAP=('import sys; sys.path.insert(0, sys.argv.pop(1)); '
+                  'from mongoose_j2534.health import main; raise SystemExit(main(sys.argv[1:]))')
+# Inherited, deliberately not removed (sanitizers and debuggers use them), but recorded: they change which
+# native code the worker loads.
+LOADER_VARIABLES=('LD_PRELOAD','LD_LIBRARY_PATH','LD_AUDIT','PYTHONPATH','PYTHONHOME')
 
-def worker_env():
-    """Pin the worker to this SDK copy. With -P the caller's working directory is never searched."""
-    env=os.environ.copy(); extra=env.get('PYTHONPATH')
-    env['PYTHONPATH']=os.pathsep.join([PACKAGE_ROOT]+([extra] if extra else []))
-    return env
+def worker_command(library, node=None):
+    args=[sys.executable,'-I','-c',WORKER_BOOTSTRAP,PACKAGE_ROOT,'--library',library,'_worker']
+    if node is not None: args.extend(['--node',node,'--adapter-only'])
+    return args
+
+def loader_environment():
+    """Names only (values can hold private paths). PYTHON* variables are ignored by the worker."""
+    return {'set':[k for k in LOADER_VARIABLES if os.environ.get(k)],
+            'note':'LD_* variables are inherited by the worker and change native library loading.'}
+
+def file_sha256(path):
+    h=hashlib.sha256()
+    with open(path,'rb') as f:
+        for block in iter(lambda: f.read(1<<16), b''): h.update(block)
+    return h.hexdigest()
 
 def isolated(library, node=None, deadline=45):
-    args=[sys.executable,'-P','-m','mongoose_j2534.health','--library',library,'_worker']
-    if node is not None: args.extend(['--node',node,'--adapter-only'])
+    args=worker_command(library, node)
     start=time.monotonic()
     try:
-        p=subprocess.run(args,capture_output=True,text=True,errors='replace',timeout=deadline,env=worker_env())
+        p=subprocess.run(args,capture_output=True,text=True,errors='replace',timeout=deadline)
     except subprocess.TimeoutExpired: return {'ok':False,'problem':problem('timeout'),'elapsed_ms':round((time.monotonic()-start)*1000,2),'cleanup_confirmed':False}
     except OSError: return {'ok':False,'problem':problem('worker_failed'),'cleanup_confirmed':False}
     try:
@@ -183,6 +201,7 @@ def base_report(library):
             'package':command(['pacman','-Q','mongoose-j2534-cachyos']),
             'tools':{n:shutil.which(n) is not None for n in ('mongoose-diag','mongoose-sdk','udevadm','lsusb','ip')},
             'abi':validate_layout(),'library':isolated(library,deadline=10), 'usb':inventory(),
+            'loader_environment':loader_environment(),
             'vehicle_communication_tested':False,'can_channel_opened':False}
 
 def assess(report,node=None):

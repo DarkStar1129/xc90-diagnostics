@@ -3,7 +3,7 @@ import argparse
 from dataclasses import asdict
 import json
 import sys
-from . import Driver, __version__
+from . import Driver, J2534Error, __version__
 from .abi import validate_layout, SIGNATURES
 from .core import DEFAULT_LIBRARY
 
@@ -31,7 +31,10 @@ def main(argv=None):
         print(json.dumps(result, indent=2))
         return 0
     except (OSError, RuntimeError, ValueError, AttributeError) as exc:
-        print(json.dumps({'sdk_version': __version__, 'command': args.command, 'error': str(exc), 'notes': getattr(exc,'__notes__',[])}, indent=2), file=sys.stderr)
+        error = {'sdk_version': __version__, 'command': args.command, 'error': str(exc), 'notes': getattr(exc,'__notes__',[])}
+        if isinstance(exc, J2534Error):
+            error.update(operation=exc.operation, status=exc.status, status_name=exc.status_name, detail=exc.detail)
+        print(json.dumps(error, indent=2), file=sys.stderr)
         return 1
 
 if __name__ == '__main__': sys.exit(main())

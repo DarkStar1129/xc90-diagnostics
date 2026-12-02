@@ -81,6 +81,26 @@ class HealthTests(unittest.TestCase):
             finally: os.chdir(old)
         self.assertNotIn('planted',result); self.assertFalse(result['ok'])
         self.assertEqual(result['steps'][0]['operation'],'library')
+    def test_worker_ignores_package_on_pythonpath(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            planted=Path(tmp)/'mongoose_j2534'; planted.mkdir()
+            (planted/'__init__.py').write_text('')
+            (planted/'health.py').write_text('import json\nprint(json.dumps({"ok":True,"planted":True}))\n')
+            with patch.dict(h.os.environ,{'PYTHONPATH':tmp}):
+                result=h.isolated('/nonexistent/libmongoose_j2534.so',deadline=10)
+        self.assertNotIn('planted',result); self.assertEqual(result['steps'][0]['operation'],'library')
+    def test_worker_command_is_isolated(self):
+        args=h.worker_command('/x.so','/dev/ttyACM0')
+        self.assertEqual(args[1:3],['-I','-c']); self.assertEqual(args[4],h.PACKAGE_ROOT)
+        self.assertEqual(args[-3:],['--node','/dev/ttyACM0','--adapter-only'])
+    def test_loader_environment_names_only(self):
+        with patch.dict(h.os.environ,{'LD_PRELOAD':'/secret/path/lib.so'},clear=False):
+            env=h.loader_environment()
+        self.assertIn('LD_PRELOAD',env['set']); self.assertNotIn('/secret',json.dumps(env))
+    def test_library_hash_reported(self):
+        with tempfile.NamedTemporaryFile() as f:
+            f.write(b'abc'); f.flush()
+            self.assertEqual(h.file_sha256(f.name),'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
     def test_inventory_regular_node(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); usb=root/'sys/bus/usb/devices/1-1'; usb.mkdir(parents=True); (usb/'idVendor').write_text('18e1'); (usb/'idProduct').write_text('0104'); interface=usb/'1-1:1.0'; interface.mkdir(); tty=root/'sys/class/tty/ttyACM0'; tty.mkdir(parents=True); (tty/'device').symlink_to(interface); dev=root/'dev'; dev.mkdir(); (dev/'ttyACM0').touch()
