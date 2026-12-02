@@ -1,4 +1,4 @@
-XC90 Diagnostic Data Collector 0.6.0 — Post-drive review and export association
+XC90 Diagnostic Data Collector 0.6.1 — ECM candidate acceptance and evidence review
 Read RELEASE_060.md. START_RESEARCH_CENTER.bat.
 
 XC90 Diagnostic Data Collector 0.5.9 — Evidence reliability
@@ -171,4 +171,6 @@ Latest release: 0.5.4. See RELEASE_054.md for workflows and limitations.
 
 Latest release: 0.5.8. See RELEASE_058.md.
 
-Latest release: 0.6.0. See RELEASE_060.md.
+Latest release: 0.6.1. See RELEASE_061.md.
+
+New: ECM candidate audit acceptance in the Research Center. Read RELEASE_061.md.

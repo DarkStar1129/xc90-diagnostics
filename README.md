@@ -4,8 +4,8 @@ Three tools from the ongoing 2007 Volvo XC90 3.2 AWD diagnostics project. Each h
 
 | Tool | Imported version | Role | Start here |
 | --- | --- | --- | --- |
-| XC90 Workbench | 0.1.48 | Windows diagnostics with Mongoose JLR, plus recorded dashboards, maintenance tracking, and VIDA research | [Workbench README](workbench/README.md) |
-| XC90 Diagnostic Data Collector | 0.6.0 | Capture session evidence, export local VIDA research and assess archive integrity and research coverage | [Collector README](data-collector/README.txt) |
+| XC90 Workbench | 0.1.49 | Windows diagnostics with Mongoose JLR, plus recorded dashboards, maintenance tracking, and VIDA research | [Workbench README](workbench/README.md) |
+| XC90 Diagnostic Data Collector | 0.6.1 | Capture session evidence, export local VIDA research and assess archive integrity and research coverage | [Collector README](data-collector/README.txt) |
 | Mongoose JLR for CachyOS | 0.2.1 | Arch packaging overlay, native Python J2534 SDK, and expanded adapter health diagnostics | [CachyOS README](cachyos-driver/README.md) |
 
 ## Getting started
@@ -34,8 +34,8 @@ Claude and ChatGPT follow [AGENTS.md](AGENTS.md). Raw vehicle data stays in the 
 
 | Tool | Planned checkpoint |
 | --- | --- |
-| Workbench | Validate the 0.1.48 Windows 7 GUI and diagnostic and audit workflows |
-| Data Collector | Validate the 0.6.0 service audit workflows on the Windows VIDA laptop |
+| Workbench | Validate the 0.1.49 Windows 7 GUI and diagnostic and audit workflows |
+| Data Collector | Validate the 0.6.1 service audit workflows on the Windows VIDA laptop |
 | CachyOS adapter tooling | Validate the 0.2.1 package build and USB-only diagnostics on CachyOS |
 
 The starting point is a source snapshot of the three available release archives. Existing platform and hardware validation notes are in the component directories.
