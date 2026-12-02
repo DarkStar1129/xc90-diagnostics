@@ -3,44 +3,210 @@
 Shared state for Claude, ChatGPT and the owner. Committed to git: no VINs, serials, raw
 excerpts or private file contents. Update with the `handoff` skill.
 
-## Current milestone
+## ECM candidate: clean baseline removal and subsequent development approval (2026-12-02)
 
-**M1: offline Workbench on CachyOS** (see `LINUX_NATIVE.md`). The read-only research database change has offline regression coverage. The overall CachyOS milestone still needs a host smoke test.
+The ECM-only clear candidate added in `66c43d8` (Workbench 0.1.48) was write-path code without
+the written approval `AGENTS.md` rule 1 requires. The owner chose **(b): not approved; keep it
+off `main`**. This branch removes:
+- `workbench/xc90/ecm_service_candidate.py`;
+- `J2534._clear_ecm_candidate_once` and the `pending_limit` handling only it used;
+- `workbench/tests/test_ecm_candidate048.py` (8 tests).
+
+The code is preserved in git history at commit `66c43d8` for review if the milestone is
+approved later. Kept, because it only restricts the existing generic emissions clear:
+class-level capability check, connection epoch, and "not sent" after a stop before
+transmission. The owner subsequently approved development and synthetic tests only (see
+Owner decisions). Keep this removal PR intact as the corrected baseline; restore and correct
+the candidate in a separate source PR after this PR is merged. No activation or physical
+trial is authorized.
+
+## Current milestones
+
+**M1: offline Workbench on CachyOS** (see `LINUX_NATIVE.md`).
+
+| M1 acceptance check | State |
+|---|---|
+| Review paths (search, library, audit, theme read) leave the research DB unchanged | Pass (0.1.46; reproduced by Claude) |
+| GUI tabs leave the DB unchanged when opened | Reported addressed in 0.1.47/0.1.48; not yet re-verified by Claude |
+| Test suites pass on CachyOS with `tk`; GUI tests skip cleanly without Tk | Open: 6 Tk-only import errors without Tk |
+| GUI starts under `xvfb-run` with no adapter; replay and synthetic import work | Codex reports a Linux Tk/Xvfb smoke of new viewers; full GUI not certified |
+| Per-user data under `$XDG_DATA_HOME/xc90-workbench` on Linux | Open |
+
+**Generic and Volvo-specific ECM DTC clearing: development approved; live activation held.**
+Candidate remains removed from this baseline. Restore from `66c43d8` in a separate PR,
+apply C1–C5, preserve closed release gate and undeclared ECM write capability in shipping
+transport, and add synthetic-only regression coverage. No other module, SRI, programming,
+new backend write support or physical test is authorized. Independent review and 32-bit
+Windows acceptance are required before considering live activation.
 
 ## Recently done
 
-- 2026-12-02, Codex: imported Workbench 0.1.48 and Collector 0.6.0. Added post-drive
-  review and export association. The ECM candidate remains disabled.
+- 2026-12-02, ChatGPT: recorded owner approval for generic/ECM clearing development only in
+  PR #2; no application code changed, no new tests run, no live activation authorized.
 
-- 2026-12-01, Codex: imported Workbench 0.1.46 and Collector 0.5.8. Workbench review paths
-  open existing research databases read-only. Collector adds passive service evidence review
-  and driver-log freshness and size advisories.
+- 2026-12-02, Claude: review of `66c43d8` (Workbench 0.1.48, Collector 0.6.0). See below.
+- 2026-12-02, Codex: imported Workbench 0.1.48 / Collector 0.6.0 (0.1.47 / 0.5.9 not committed
+  separately):
+  - ECM candidate (disabled), explicit transport capabilities, connection epoch;
+  - "not sent" reporting for a generic clear stopped before transmission;
+  - post-drive recurrence review, export association, recorded REM/DIM review;
+  - driver-log health changes.
+- 2026-12-02, Claude: review of `7a024a2` (0.1.46 / 0.5.8). Findings 1–5 from that review are
+  addressed in 0.1.48 (finding 2, J2534 read timing, intentionally unchanged).
+- 2026-12-01, owner: VIDA DTC clear captured as evidence; post-clear captures Dec 1 and Dec 2.
+- 2026-12-01, Claude: AI assistant kit.
 
-- 2026-12-01, Claude: added the AI assistant kit (`AGENTS.md`, `CLAUDE.md`, `.claude/`,
-  `docs/agents/`, `tools/evidence/`). No changes to Workbench, Collector or driver code.
-- 2026-11-30, Claude: review of commit `c6fe496`. Findings reproduced offline:
-  - read-only CLI paths modify the research database;
-  - raw-capture frames are dropped from the result when OBD restore fails;
-  - Workbench GUI tests error when Tk is missing.
+## Review of 0.1.48 / 0.6.0 (Claude, 2026-12-02)
+
+Candidate review (applies to `66c43d8`; removed here by earlier decision (b)). As shipped, it could not run: the release gate and the capability are both closed.
+Only the candidate module calls `_clear_ecm_candidate_once`; no UI or CLI path imports it.
+
+| # | Acceptance requirement | Status |
+|---|---|---|
+| 1 | Written owner approval recorded | **Met for development and synthetic testing only**; physical trial and live activation not approved |
+| 2 | Explicit Windows-only capability, never attributes | Mostly. Base guard requires `type(t) is J2534`, but reads the per-object `t.service_capabilities`, which any code can override. Fix: check `type(t).service_capabilities` |
+| 3 | One fixed frame; no arbitrary bytes; no replay/matcher imports | Met (`14 FF FF FF` to `18DA10F1`) |
+| 4 | Two-phase flow, VIN and identity, evidence hashes, expiry, one attempt, typed confirmation, "not sent" on Stop | Met; adds connection epoch and exact software identity |
+| 5 | Engine off, speed 0, 12.2–14.8 V | Met; the window is unchanged |
+| 6 | No retry, bounded pending, unknown on failure, post-read | Partly; see C2, C3 |
+| 7 | Audit order armed, then sent, then finished; crash behavior | Partly; see C1 |
+| 8 | Dry run, single physical trial, byte comparison with VIDA, VIDA readout | Not started (correct) |
+
+Candidate findings, to fix in the approved separate development PR:
+
+- **C1 (medium):** `sent` is written only after the whole exchange, up to 5 s later
+  (`ecm_service_candidate.py:101`). A crash while waiting for the reply leaves only `armed`,
+  indistinguishable from a crash before transmission. Fix: `_exchange` writes and fsyncs
+  `sent` immediately after `PassThruWriteMsgs` accepts the frame.
+- **C2 (medium; needs a real adapter):** when the pending limit (8) or the 5 s deadline is
+  reached, `execute` reads the ECM again at once (line 107), possibly while it is still
+  processing. Fix: report "unknown, ECM may still be processing", wait a settle period, and
+  mark the post-read as not authoritative. Measure real "response pending" duration first.
+- **C3 (low):** an acknowledgement (`0x54`) followed by a failed post-read gets the status
+  "unknown; possible transmission", hiding the acknowledgement. Fix: "acknowledged; post-read
+  failed".
+- **C4 (low):** the ECM guard reuses the generic emissions guard, capability and attempt flag.
+  Removing the generic capability would silently disable the ECM path. Give it its own guard
+  and flag.
+- **C5 (class-level capability check):** requirement 2 above.
+- False success: no path found. Success requires exactly `{18DAF110: 54}` from the one
+  expected responder; the receive queue is cleared first; conflicting final replies rejected.
+
+Other 0.1.48 / 0.6.0 notes:
+
+- Shared modules (`postdrive`, `export_association`, `recorded_body`, `manufacturer_service`)
+  are byte-identical between Workbench and Collector.
+- The post-drive comparison stores the VIN only as a hash; new outputs are created
+  exclusively and never overwrite.
+- Open, as noted by Codex: UEM is not covered by the post-drive comparison; live export
+  attachment and the VIDA log-rotation fix are not done.
 
 ## Verified vs unverified
 
-- Offline checks for this import: Workbench 454 and Collector 88 tests passed.
-  Both source manifests and Python 3.8 grammar verified.
-- Not verified: Tk GUI, real Python 3.8 / Windows 7 runs, `makepkg`/CTest, any USB adapter or
-  vehicle behaviour.
+- Claude, 2026-12-02, Linux Python 3.13, no Tk, commit `66c43d8`:
+  - Workbench 394 run, 6 Tk-only errors. Adjusted (394 − 5 + 65) = 454, matching Codex.
+  - Collector 88, evidence helper 13: pass.
+  - Both manifests verify; Python 3.8 grammar passes.
+- Claude, 2026-12-02, after removing the candidate (this branch): Workbench 386 run, the same
+  6 Tk-only errors (= 446 with Tk); Collector 88 and evidence helper 13 pass; both manifests
+  regenerated and verified; Python 3.8 grammar passes; shared `postdrive.py` still identical.
+- Codex, 2026-12-02: Workbench 454 and Collector 88 pass with Tk; Linux Tk/Xvfb smoke of new
+  forms.
+- **Not verified:**
+  - 32-bit Python 3.8.10 on Windows 7 (required for candidate acceptance);
+  - real J2534 behaviour of the candidate (pending timing, deadlines);
+  - `makepkg`/CTest, USB adapter, and any vehicle behaviour of new code.
+
+## Regression test counts and standard commands
+
+Without Tk, five Workbench modules (`test_additional_faults`, `test_inventory_voltage`,
+`test_readout_failure`, `test_tcm_parameters`, `test_tcm_recording`; 65 tests) each count as
+one import error, and `test_tcm_temperature` has one Tk-dependent test.
+Reported total = with-Tk total − 65 + 5.
+
+| Suite | Command (from repo root) | Expected on 0.1.48 / 0.6.0 |
+|---|---|---|
+| Workbench, with Tk (reference) | `(cd workbench && python3 -m unittest discover -s tests)` | 446, OK (454 on `66c43d8`, before removing 8 candidate tests) |
+| Workbench, no Tk | same | 386 run, 6 errors, all `No module named 'tkinter'` |
+| Workbench, Windows 7 | `py -3.8-32 -m unittest discover -s tests` in `workbench\` | 446, OK |
+| Collector | `(cd data-collector && python3 -m unittest discover)` | 88, OK |
+| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health)` | 56, OK |
+| Evidence helper | `(cd tools/evidence && python3 -m unittest -v test_xc90_evidence)` | 13, OK |
+| Python 3.8 grammar | see `AGENTS.md` | ok |
+
+Always report the environment and whether Tk was present. On CachyOS: `sudo pacman -S --needed
+tk`; headless GUI tests with `xvfb-run -a`. Regression fixtures stay synthetic-only; use
+format-valid synthetic VINs such as `YV1TEST0000000001`.
+
+## Vehicle state notes (summary only; raw data private)
+
+- ECM-U012087 recurs across recorded reports (present, absent, present). UEM-0004 was the only
+  VIDA DTC after the Dec 1 clear; UEM is not covered by Workbench's post-drive comparison.
+- Supply voltage in all three recent sessions fails the 12.2 V preflight (adapter about
+  11.4–11.9 V, ECM about 11.7–12.0 V). Check at the battery posts with the charger on and off.
+  Do not lower the guard.
+- REM alarm-history times are module-clock days, not calendar dates.
 
 ## Open questions for the owner
 
-No owner decision is pending for this release import.
+1. Approve changing the J2534 read strategy (~109 ms replies are mostly the 100 ms read
+   timeout)? Not required now.
+2. Live activation and physical testing remain separate owner decisions after independent
+   review and Windows acceptance. Do not infer approval from passing tests.
+
+## Acceptance requirements for any manufacturer write operation
+
+All must hold before a physical trial; none is waived by a closed gate:
+
+1. Written owner approval of the exact module and operation, recorded under "Owner decisions".
+2. Explicit capability declared only by the Windows `J2534` class and checked at class level;
+   simulator, replay, Linux transports and attribute-copying fakes refused.
+3. One constant frame per (module, operation) with expected ack, pending and negative
+   replies. No arbitrary bytes; no imports of evidence matchers or replay code.
+4. Two-phase prepare/execute:
+   - fresh VIN and module identity;
+   - before-state read;
+   - audit flushed before arming;
+   - 120 s expiry; one attempt per connection;
+   - typed confirmation naming the module;
+   - Stop before transmission reported as "not sent".
+5. Engine off, speed zero, adapter and module voltage within 12.2–14.8 V.
+6. One frame, no retries; bounded pending (count and deadline); unknown on Stop, timeout or
+   driver error; post-read the module and verify engine OBD replies.
+7. Synthetic-driver tests under 32-bit Python 3.8 on Windows 7, including audit order
+   (armed, then sent immediately after adapter acceptance, then finished) and interrupted runs.
+8. Dry run (prepare only), then a single physical trial with the Collector capturing;
+   Workbench's exchange matches VIDA's captured exchange byte for byte; a VIDA readout
+   confirms the result.
 
 ## Owner decisions
 
 - 2026-12-01: raw scans, screenshots and exports stay out of git.
-- No vehicle-write work is approved. A VIDA-performed DTC clear may be captured as evidence
-  only.
+- Earlier restriction: no new vehicle-write development was approved; VIDA clearing captures
+  were evidence only.
+- 2026-12-02: earlier choice (b): remove the ECM-only candidate through PR #2 and preserve it
+  at `66c43d8`. The removal remains the clean starting baseline.
+- 2026-12-02: subsequent explicit owner approval (supersedes choice (b) for development only):
 
-## Next suggested step
+  > I approve development of generic and Volvo-specific ECM DTC clearing in Workbench, including restoration and correction of the ECM candidate, implementation of Claude's review findings, and synthetic-driver testing.
+  > Keep the new manufacturer-specific live activation gate closed until independent review and Windows acceptance testing are completed.
+  > Physical vehicle testing and expansion to additional control modules will require separate approval.
+  > Record this decision in HANDOFF.md.
 
-Smoke-test the offline Workbench GUI and research review paths on CachyOS using a copy of the
-research database. Verify the file hash before and after review.
+  The approved scope is source development and synthetic tests, not hardware transmission.
+  Keep the new live gate closed; do not grant a shipping ECM capability or expose a live
+  UI/CLI route. Maintain the existing voltage safeguard, privacy rules and read-only replay.
+  Independent review and Windows acceptance are prerequisites, not automatic authorization.
+
+## Next suggested steps (in order)
+
+1. Owner: review/merge PR #2 as the corrected baseline; approval is now recorded here.
+2. Separate source PR from corrected main: restore the fixed ECM candidate from `66c43d8`,
+   apply C1–C5, ensure exclusive transport ownership and durable audit, independently track
+   acknowledgment/verification, and test failure/interrupt paths with synthetic drivers.
+   Keep the gate closed and shipping ECM capability absent; maintain generic clear safeguards.
+3. Run full regression suites with Tk and Python 3.8 grammar checks; independent Claude review;
+   run 32-bit Python 3.8.10 suites on Windows 7. Baseline counts are 446/88; update after changes.
+4. Owner: battery and supply checks, then separate approval decisions for activation and any
+   physical dry run/trial. No physical vehicle operation is approved by this handoff.
+5. M1 and Collector reliability work remain open as above.

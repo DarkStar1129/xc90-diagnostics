@@ -14,14 +14,17 @@ py -3.8-32 -m xc90.postdrive "E:\before.json" "E:\after.json" --output "E:\postd
 py -3.8-32 -m xc90.export_association --check "E:\associated-session.zip"
 ```
 
-## ECM candidate engineering scope
+## ECM service candidate removed
 
-`xc90/ecm_service_candidate.py` defines a fixed physical ECM operation with fresh VIN, exact diagnostic/software identities, stationary state, voltage, two fault masks, generic DTC/readiness checks, unchanged evidence fingerprints, a 120-second expiry, connection epoch and module-specific confirmation. The audit is flushed before arming. A single private J2534 path uses the fixed ECM target, bounded five-second response window and maximum eight pending responses, no retransmit. It rejects mismatched responders and conflicting terminal replies, distinguishes stopped-before-send from uncertainty and reads the same ECM after the attempt. The existing ordinary read, replay and simulation allowlists are unchanged. The candidate uses the same one-attempt flag as generic clearing. The default release gate and capability deny use even on Windows.
-
-Independent review is required before further release work. In particular review direct/private-call containment, exclusive transport ownership and UI lifecycle, cancellation at every boundary, actual driver deadline semantics, evidence completeness/freeze-frame coverage, and the durable audit's limitations. The `sent` audit event is recorded after the exchange returns if the adapter accepted the write; an interruption may leave only `armed`. External evidence is hashed, not authenticated or completeness-verified. The same voltage floor (12.2 V) remains. Only exact supported status masks are verified afterward; absent DTC is not a repaired fault. No new live user-facing UI, service audit import, or hardware acceptance is claimed.
+By owner decision (b) on 2026-12-02, the ECM-only manufacturer clear candidate
+(`xc90/ecm_service_candidate.py`, `J2534._clear_ecm_candidate_once` and its tests) is not part of
+this release. It was added without the written approval `AGENTS.md` rule 1 requires. The code
+is preserved in git history at commit `66c43d8` for review if the milestone is approved later.
+The generic emissions-clear hardening remains: class-level capability, connection epoch and
+"not sent" reporting for a stop before transmission.
 
 ## Validation
 
-Linux Python with Tk/Xvfb: 454 unittest tests passed (439 inherited + 15 new). Synthetic driver tests enable the candidate gate only inside the test process and use a fake DLL. No ECU was connected. Python 3.8 grammar checked; actual Windows 7/Python 3.8.10 32-bit acceptance remains pending. No raw December recordings, real VIN or personal diagnostic logs added to this release.
+As imported: 454 Workbench tests passed with Tk/Xvfb, including 8 ECM candidate tests. After removing the candidate: 446 expected with Tk (verified 386 without Tk = 446 - 65 Tk-only + 5 import placeholders). No ECU was connected. Python 3.8 grammar checked; actual Windows 7/Python 3.8.10 32-bit acceptance remains pending. No raw December recordings, real VIN or personal diagnostic logs added to this release.
 
 Standard suite: `py -3.8-32 -m unittest discover -s tests`.
