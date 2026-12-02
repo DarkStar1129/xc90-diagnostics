@@ -42,8 +42,9 @@ Windows acceptance are required before considering live activation.
 ## Recently done
 
 - 2026-12-02, Claude: **CachyOS driver tooling 0.2.2** (reliability, packaging and safety corrections).
-  Branch `claude/gifted-dirac-74nn8r`, with a draft PR (not merged). Review commits `f42d53c`, `1407b36`,
-  `35e01b1`; implementation `0bd8b06`; docs follow. Details:
+  Branch `claude/gifted-dirac-74nn8r`, draft PR
+  https://github.com/DarkStar1129/xc90-diagnostics/pull/3 (not merged). Review commits `f42d53c`,
+  `1407b36`, `35e01b1`; implementation `0bd8b06`; docs `befcc07`. Details:
   `cachyos-driver/CLAUDE_HANDOFF_MONGOOSE_JLR.md`.
   - MJ-01 (owner-approved `core.py` change): `read_can` keeps frames on overflow (`ReadLossError.batch`)
     and validates native counts.

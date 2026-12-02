@@ -11,11 +11,12 @@ release, has not been hardware-validated, and makes no XC90 compatibility claim.
 
 | Item | Value |
 |---|---|
-| Branch | `claude/gifted-dirac-74nn8r` (pushed). Draft PR, not merged: see `docs/agents/HANDOFF.md` and the PR list |
+| Branch | `claude/gifted-dirac-74nn8r` (pushed) |
+| Pull request | **Draft, not merged:** https://github.com/DarkStar1129/xc90-diagnostics/pull/3 |
 | Baseline | v0.2.1 = `1bc08ce` |
 | Review commits | `f42d53c` (worker cwd fix), `1407b36` (tarball guard), `35e01b1` (review report) |
 | Implementation | `0bd8b06` (all code, packaging and tests for 0.2.2) |
-| Documentation | the commit that follows `0bd8b06` on the branch (this file, RESEARCH, review, HANDOFF) |
+| Documentation | `befcc07` (review status, v0.3.0 design, test record, handoffs); this PR-link update follows it |
 | Upstream pin | `dgcarr/Mongoose-USB-2-OBDII-Linux-Driver` `d146b1ee52cb4dbd1c53301b9a4817f7364f2050` = upstream HEAD; unchanged |
 | Owner approvals used | 2026-12-02: push the branch; MJ-01 change to `core.py`; MJ-02/03 retained and extended; packaging split; draft PR |
 
