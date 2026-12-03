@@ -1,6 +1,7 @@
 """Hardware-free tests of actual SDK Python code; no fake adapter or fake driver."""
 import ctypes as C
 import json
+from pathlib import Path
 import subprocess
 import sys
 import unittest
@@ -152,11 +153,11 @@ class SDKTests(unittest.TestCase):
     def run_wrapper(self, python, name, tmp, env=None):
         import shutil
         shutil.copy(name, tmp)
-        flags=open(name).readline().split()[1:]  # the shebang's interpreter flags
+        flags=Path(name).read_text().splitlines()[0].split()[1:]  # the shebang's interpreter flags
         return subprocess.run([python, *flags, f'{tmp}/{name}', 'abi'], capture_output=True, text=True, env=env, cwd=tmp)
     def test_wrappers_are_isolated(self):
         for name in ('mongoose-sdk','mongoose-health'):
-            self.assertEqual(open(name).readline().strip(), '#!/usr/bin/python3 -I')
+            self.assertEqual(Path(name).read_text().splitlines()[0].strip(), '#!/usr/bin/python3 -I')
     def test_wrappers_explain_missing_sdk(self):
         import tempfile
         for name in ('mongoose-sdk','mongoose-health'):
@@ -169,7 +170,7 @@ class SDKTests(unittest.TestCase):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as plant:
                 pkg=os.path.join(plant,'mongoose_j2534'); os.mkdir(pkg)
                 for mod in ('__init__','__main__','health'):
-                    open(os.path.join(pkg,mod+'.py'),'w').write('def main(*a):\n    print("PLANTED"); return 0\n')
+                    Path(pkg, mod+'.py').write_text('def main(*a):\n    print("PLANTED"); return 0\n')
                 p=self.run_wrapper(sys.executable, name, tmp, env={**os.environ, 'PYTHONPATH': plant})
                 self.assertNotIn('PLANTED', p.stdout+p.stderr); self.assertEqual(p.returncode, 1)
     def test_wrappers_load_installed_sdk(self):

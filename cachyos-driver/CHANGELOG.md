@@ -3,6 +3,70 @@
 Development releases. None is a stable or hardware-validated release. The upstream native driver stays
 pinned at `dgcarr/Mongoose-USB-2-OBDII-Linux-Driver` `d146b1ee52cb4dbd1c53301b9a4817f7364f2050`.
 
+## 0.2.3 — Native CachyOS and adapter acceptance candidate (2026-12-03)
+
+An acceptance **candidate**: not hardware-validated and not a stable release. It adds automated FU-1
+provenance verification and the adapter-only acceptance procedure. No change to the upstream pin, native
+code, `core.py`, wire protocol, CAN behaviour or adapter commands.
+
+### FU-1 provenance (`mongoose_j2534/provenance.py`, new)
+Production integration of the reviewed prototype (`review/proposed/`, kept as review evidence), with
+Claude's review findings F1–F12 implemented.
+- **Trusted reference (F3).** The retained makepkg archive (stripped library) is the reference. It is
+  accepted only when its SHA-256 equals the digest recorded at build time, which is supplied by the user
+  and never computed during acceptance. The archive's name, architecture and version are checked, and so
+  is SDK-version consistency. The `-devtools` and `-socketcan` archives are refused. The report carries
+  the recorded digest, the archive basename and the `.BUILDINFO` hash.
+- **Exact archive reading.** bsdtar only decompresses (to a plain pax stream, `@-`); Python's `tarfile`
+  selects members by exact name. Duplicate entries, unsafe names and unexpected member types (symlink,
+  FIFO or hard link where a file is expected) are refused. Output size (128 MiB), archive size (64 MiB)
+  and tool time (30 s) are bounded, and tool errors are normalized to `ProvenanceError` codes
+  (`tool_missing`, `tool_failed`, `tool_timeout`, `output_too_large`, …).
+- **Installed SDK integrity (F1).** Every SDK `.py`, packaged `.pyc` and entry point (`mongoose-sdk`,
+  `mongoose-health`, `mongoose-doctor`) is compared byte for byte with the archive. Stray module files
+  (`.py`, `.pyc`, extension modules, `.pth`), directories and symlinks in the SDK directory fail the
+  check. The modules actually imported must come from the verified copy. pacman ownership and the
+  installed version are checked as supplementary evidence. A failed ownership query keeps the expected
+  hashes in the report and has its own reason code.
+- **Mapped library (F2).** After load, before open and after close: `/proc/self/maps` must show the
+  verified device, inode and path. Missing, deleted, conflicting or path-mismatched `libmongoose_j2534`
+  mappings fail; paths with spaces and multi-digit hex device numbers are parsed. The file fingerprint
+  (device, inode, size, mtime, ctime) must be unchanged.
+- **Standalone check.** `python3 -I provenance.py --package … --package-sha256 …` needs only the standard
+  library, so it can be run from the pinned archive before the installed SDK is trusted.
+- **Reports.** Every report lists its limitations (file identity rather than every byte; dependencies and
+  interpreter unverified; a narrowed race; no self-attestation; no defence against a compromised
+  privileged host). Non-system paths are redacted.
+
+### Acceptance mode in health and the SDK
+- `--package` and `--package-sha256` (global options, always together) on `mongoose-health report|bench`
+  and `mongoose-sdk exports|probe`.
+- The sequence is: environment → pinned package → installed SDK and library → load → mapping →
+  before-open → approved adapter-management calls only → after-close → report.
+  - A failed pre-load check means no native load.
+  - A failed post-load or before-open check means no adapter open.
+  - A failed after-close check fails the run.
+- The health parent gates before dispatching any worker. Each worker rebuilds its own reference. The
+  parent validates every worker report against its own reference and fails closed on malformed or
+  inconsistent reports. Every bench cycle uses the same reference, and a library that changes between
+  cycles fails.
+- **Public behaviour changes:**
+  - the health report schema is now 2, with new `provenance` and combined `acceptance` blocks;
+  - `mongoose-sdk exports|probe` output gains a `provenance` block;
+  - acceptance-mode failures exit 1.
+  - Development runs without the options behave as before and are labelled ineligible.
+
+### Busy-port drill
+The README step that used `screen` is replaced by an `O_PATH` holder. It is intended to avoid the tty
+driver's normal open, so no CDC-ACM control-line request is expected, though that is unverified on the
+adapter. It tests the health tool's visible-holder refusal only, not upstream's `flock`/`TIOCEXCL`.
+
+### Packaging
+- Version 0.2.3. The default package depends on `libarchive` (bsdtar).
+- The SDK tarball gains `provenance.py`, `test_provenance.py` and `test_acceptance.py`; `check()` runs
+  them.
+- The README documents recording the package digest at build time.
+
 ## 0.2.2 — Reliability, packaging and safety corrections (2026-12-02)
 
 Corrections from the independent review (`review/REVIEW-v0.2.1.md`, finding IDs MJ-nn). No new vehicle

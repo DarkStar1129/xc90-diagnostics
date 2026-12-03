@@ -5,7 +5,7 @@
 #   mongoose-j2534-cachyos-socketcan optional: SocketCAN bridge and its systemd template (never enabled)
 pkgbase=mongoose-j2534-cachyos
 pkgname=(mongoose-j2534-cachyos mongoose-j2534-cachyos-devtools mongoose-j2534-cachyos-socketcan)
-pkgver=0.2.2
+pkgver=0.2.3
 pkgrel=1
 pkgdesc='Experimental native MongoosePro JLR J2534 driver, Python SDK and adapter health diagnostics'
 arch=(x86_64)
@@ -18,13 +18,13 @@ source=("mongoose-upstream::git+${url}.git#commit=${_commit}" 'mongoose-doctor' 
         "mongoose-python-sdk-${pkgver}.tar.gz" 'socketcan-no-restart.conf' 'README.md' 'CHANGELOG.md')
 # Git source is pinned by commit and checked again in prepare; no signed tag available.
 sha256sums=('SKIP'
-            'c083b6e766864eaebb1a429ef2c162c6d85bb806aca0a4ac0fde2cc1938d5fa8'
+            '42e2ce6819496fca9a8482557d1c5fd1d2d7b6d372d9a4fcd945834f3845fa4b'
             'fe24cc73d76719030e5e031afd01c037445956af6919532b42a2c73a188b8b67'
             '36e6db56c80f78983d66c4cfeb7168b41f188865f79a887deca9354cefa407f0'
-            '3066811276497dc00e48d575f93f1878dc55ba4f2955b8f7e250a5370338575f'
+            '9e886a7686d78c62826e1639e7a3f01a3fc889524e29e35c7cc70771bd50e9d1'
             '6e258516d10bacf58dbe24a4285b4fd6b630d1085c1afa0d1883088fb7427bb0'
-            'b2a3475f39ccc4a3130541976042823dfc9a14be5f60dfaa7f93df1bcbf96dbe'
-            '4374ebc281bd2ad8d9659a9be651707aef3c57f0f8ce41663dd0e134967273d2')
+            '95ebef283c89b7f3f694816383b6d7a6da3bd0c7401baab80d2f8480a1282081'
+            'f60d3fb4a4b756eba8808f4a7d4a616fd83386e720e9e08f8bf5712ba9a07ddd')
 
 # Every file upstream `cmake --install` produces, assigned to exactly one package (paths below the root).
 _main_files=(
@@ -106,7 +106,7 @@ check() {
     local sdk="$srcdir/mongoose-python-sdk-${pkgver}"
     # test_native loads the library just built; it uses invalid handles only and opens no device.
     (cd "$sdk" && MONGOOSE_TEST_LIBRARY="$srcdir/build/libmongoose_j2534.so" \
-        python -m unittest -v test_sdk test_health test_native)
+        python -m unittest -v test_sdk test_health test_native test_provenance test_acceptance)
     PYTHONPATH="$sdk" python -m mongoose_j2534 --library "$srcdir/build/libmongoose_j2534.so" exports
 }
 
@@ -114,7 +114,8 @@ package_mongoose-j2534-cachyos() {
     pkgdesc='Experimental native MongoosePro JLR J2534 library, Python SDK, preflight and adapter health tools (no transmit tools)'
     # The SDK lives in the version-specific site-packages of the Python it was built with: rebuild this
     # package after a Python minor upgrade (the wrappers print how). See README "Python upgrades".
-    depends=(glibc gcc-libs python)
+    # libarchive provides /usr/bin/bsdtar, used by the FU-1 provenance check (pacman is always present).
+    depends=(glibc gcc-libs python libarchive)
     optdepends=('usbutils: USB device inspection'
                 'mongoose-j2534-cachyos-devtools: upstream mongoose-diag/mongoose-client (can transmit)'
                 'mongoose-j2534-cachyos-socketcan: SocketCAN bridge (never enabled by default)')

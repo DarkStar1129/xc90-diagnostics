@@ -11,8 +11,9 @@ import unittest
 
 HERE = Path(__file__).resolve().parent
 SDK_FILES = ('mongoose_j2534/__init__.py', 'mongoose_j2534/__main__.py', 'mongoose_j2534/abi.py',
-             'mongoose_j2534/core.py', 'mongoose_j2534/health.py', 'test_sdk.py', 'test_health.py',
-             'test_native.py', 'mongoose-sdk', 'mongoose-health')
+             'mongoose_j2534/core.py', 'mongoose_j2534/health.py', 'mongoose_j2534/provenance.py',
+             'test_sdk.py', 'test_health.py', 'test_native.py', 'test_provenance.py', 'test_acceptance.py',
+             'mongoose-sdk', 'mongoose-health')
 # Upstream tools that can put frames on a vehicle network, and the bridge service. Never in the default package.
 TRANSMIT_CAPABLE = ('usr/bin/mongoose-client', 'usr/bin/mongoose-diag', 'usr/bin/mongoose-example-obd',
                     'usr/bin/mongoose-socketcan', 'usr/lib/systemd/system/mongoose-socketcan@.service')
@@ -83,6 +84,19 @@ class PackagingTests(unittest.TestCase):
             with self.subTest(function=function):
                 fn = re.search(rf'^{re.escape(function)}\(\) \{{\n(.*?)^\}}$', text, re.M | re.S).group(1)
                 self.assertRegex(fn, r'(?m)^\s*_stage\s*$')
+
+    def test_readme_busy_drill_uses_the_tested_o_path_holder(self):
+        from test_acceptance import HOLDER
+        readme = (HERE / 'README.md').read_text()
+        self.assertIn(f"python3 -I -c '{HOLDER}' /dev/ttyACM0 &", readme)
+        self.assertNotRegex(readme, r'(?m)^\s*[0-9]+\. .*`screen /dev/tty')  # no screen-based step
+        self.assertIn('does **not** test the upstream driver', readme)
+
+    def test_provenance_dependencies_declared(self):
+        text = (HERE / 'PKGBUILD').read_text()
+        body = re.search(r'^package_mongoose-j2534-cachyos\(\) \{\n(.*?)^\}$', text, re.M | re.S).group(1)
+        self.assertRegex(body, r'depends=\([^)]*\blibarchive\b')
+        self.assertIn('test_provenance test_acceptance', text)
 
     def test_versions_agree(self):
         version, _, _ = pkgbuild()
