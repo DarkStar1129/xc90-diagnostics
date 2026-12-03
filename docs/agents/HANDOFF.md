@@ -49,6 +49,8 @@ Windows acceptance are required before considering live activation.
 
 ## Recently done
 
+- 2026-12-02, ChatGPT: accepted Claude's four FU-1 review notes. Offline provenance prototype and 16 passing synthetic-file tests are in `cachyos-driver/review/proposed/` with `FU1-REVIEW.md`; checked Git blob IDs against tested local files. **Not integrated or packaged**. Direct clone DNS, bsdtar/pacman/makepkg unavailable here; no native or hardware tests run. Next: independent prototype review, then health/SDK integration before and after load, README busy-port correction, tarball/checksum rebuild and full regression on a verified checkout. Do not use screen for the v0.2.3 busy-port drill; even tty open can issue CDC control-line requests. No vehicle tests or firmware changes authorized.
+
 - 2026-12-02, ChatGPT: verified final PR #3 head `f1831d4`, marked it ready and merged normally with owner approval (`ff606a5`); no tag or release published. Prepared `feature/mongoose-v0.2.3-acceptance`: `cachyos-driver/review/V0.2.3-ACCEPTANCE.md` records clean native build, independent package/library hash checks, adapter-only gates, evidence rules and FU-1 implementation criteria. Documentation only; no new software tests or hardware tests run. FU-1 remains open. All existing vehicle/write gates remain closed.
 
 - 2026-12-02, Claude: **reconciled PR #3 with main** by a normal merge of `ce97551` (Workbench 0.1.49,
