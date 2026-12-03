@@ -3,22 +3,24 @@
 Shared state for Claude, ChatGPT and the owner. Committed to git: no VINs, serials, raw
 excerpts or private file contents. Update with the `handoff` skill.
 
-## ECM candidate: clean baseline removal and subsequent development approval (2026-12-02)
+## ECM clearing: current state (GitHub baseline `main` at `c11c9f3`, 2026-12-03)
 
-The ECM-only clear candidate added in `66c43d8` (Workbench 0.1.48) was write-path code without
-the written approval `AGENTS.md` rule 1 requires. The owner chose **(b): not approved; keep it
-off `main`**. This branch removes:
-- `workbench/xc90/ecm_service_candidate.py`;
-- `J2534._clear_ecm_candidate_once` and the `pending_limit` handling only it used;
-- `workbench/tests/test_ecm_candidate048.py` (8 tests).
-
-The code is preserved in git history at commit `66c43d8` for review if the milestone is
-approved later. Kept, because it only restricts the existing generic emissions clear:
-class-level capability check, connection epoch, and "not sent" after a stop before
-transmission. The owner subsequently approved development and synthetic tests only (see
-Owner decisions). Keep this removal PR intact as the corrected baseline; restore and correct
-the candidate in a separate source PR after this PR is merged. No activation or physical
-trial is authorized.
+- History:
+  - `66c43d8` (0.1.48) added an ECM candidate without approval;
+  - PR #2 removed it (owner choice (b)) and recorded the later development-only approval;
+  - PR #4 (`6725dfb`, Workbench 0.1.49 / Collector 0.6.1) restored and corrected it for
+    synthetic development.
+- The approval covers **development and synthetic-driver testing only**. Live activation,
+  physical dry runs and trials, other modules, SRI reset, key programming, Linux writes and
+  arbitrary commands each need a separate recorded approval.
+- **The three manufacturer-specific live restrictions stay in place.** Each one alone blocks
+  live use:
+  1. `RELEASE_APPROVED = False` in `workbench/xc90/ecm_service_candidate.py`;
+  2. the shipped `J2534` class does not declare the `ecm_manufacturer_clear` capability;
+  3. the candidate refuses any non-injected (real) driver (`_injected_driver`), so activation
+     requires a source change, not a setting.
+- The existing generic emissions clear remains experimental, behind its own guard.
+- The 12.2–14.8 V development voltage window is unchanged and must not be lowered.
 
 ## Current milestones
 
@@ -33,13 +35,12 @@ trial is authorized.
 | Per-user data under `$XDG_DATA_HOME/xc90-workbench` on Linux | Open |
 
 **Generic and Volvo-specific ECM DTC clearing: development approved; live activation held.**
-PR #2 is the corrected baseline. Workbench 0.1.49 restores the candidate for synthetic
-development in a separate source PR. The release gate is closed and the shipping transport
-does not declare ECM write capability. Independent review and Windows acceptance remain open. No other module, SRI, programming,
-new backend write support or physical test is authorized. Independent review and 32-bit
-Windows acceptance are required before considering live activation.
+Workbench 0.1.49 is on `main` with C1–C5 implemented. Claude's independent review of 0.1.49 is
+complete (see "Review of 0.1.49 / 0.6.1"). Two findings must be fixed before any activation
+milestone (R1, R3); they are the focus of the proposed 0.1.50 / 0.6.2. 32-bit Windows 7
+acceptance is still open. The three live restrictions above stay in place.
 
-## Current component versions (main after PR #5 merge `542e832`)
+## Current component versions (main at `c11c9f3`, after PR #5 merge `542e832`)
 
 | Component | Version | Status |
 |---|---|---|
@@ -48,6 +49,13 @@ Windows acceptance are required before considering live activation.
 | Mongoose JLR for CachyOS | **0.2.3 acceptance candidate** on main | PR #5 merged with owner approval; FU-1 and GPT-FU1-01..04 accepted through independent source review; container software tests reported by Claude. Native CachyOS and USB-only hardware acceptance pending. Not stable or hardware-validated |
 
 ## Recently done
+
+- 2026-12-03, Claude: independent review of Workbench 0.1.49 / Collector 0.6.1 on `main`
+  (`6725dfb`, current `c11c9f3`). C1–C5 fixed; no false-success path found; findings R1–R5
+  below. Documentation only; no application code changed.
+- 2026-12-03, ChatGPT: ran Collector 0.6.1's passive manufacturer-service analyzer on the
+  original Dec 1 VIDA clearing capture. VIDA's ECM clear: `elapsed_s` 0.047, `pending_count` 1.
+  One historical operation; not a validated limit (see the review section).
 
 - ChatGPT: verified PR #5 at `eacd62b936567a3ffe118b51f68f1b4675350ab4`, accepted the four final corrections through source review, then merged with the owner's explicit approval at `542e832429015c381fcfcf0b96fd0a6e9acccdbc`. No tag or release published. Prepared `cachyos-driver/review/V0.2.3-OWNER-QUICKSTART.md` for gates A–D, separate reviewed checkout and private evidence; all actual host/adapter testing remains pending. Recorded FU-6 (strict worker operational-step schema and consistency) for 0.3.1 in `LINUX_NATIVE.md`. Manually verify each cycle's operation list and cleanup in gate E until fixed. No new runtime/packaging/vehicle code, tests, hardware operations, firmware or live vehicle approval.
 
@@ -140,6 +148,64 @@ Windows acceptance are required before considering live activation.
 - 2026-12-01, owner: VIDA DTC clear captured as evidence; post-clear captures Dec 1 and Dec 2.
 - 2026-12-01, Claude: AI assistant kit.
 
+## Review of 0.1.49 / 0.6.1 (Claude, 2026-12-03)
+
+Reviewed on `main` (`6725dfb`; current `c11c9f3`).
+- The candidate is reachable only through `J2534._clear_ecm_candidate_once`; no UI or CLI
+  path imports it.
+- `ecm_acceptance.py` is passive and its summaries carry no raw payloads or VIN.
+
+| Earlier finding | Status in 0.1.49 |
+|---|---|
+| C1 "sent" written too late | Fixed: `on_accept` fsyncs `sent` immediately after `PassThruWriteMsgs` acceptance, before tracing or reading. Remaining window (crash between the native write and the fsync) is documented |
+| C2 post-read while the ECM may be busy | Fixed: no automatic post-read after uncertain, negative, timeout, pending-limit or conflicting results; the transport object is quarantined (close only); no guessed settling time |
+| C3 hidden acknowledgement | Fixed: "acknowledged; post-read failed" preserved |
+| C4 shared guard and flag | Fixed: dedicated ECM guard and `_ecm_clear_attempted` flag; quarantine blocks both paths |
+| C5 per-object capability | Fixed in both paths (`type(t).service_capabilities`) |
+
+No false-success path found. Success requires exactly `{18DAF110: 54}` from the single
+expected responder. The receive queue is cleared first, and conflicting final replies,
+the pending limit and the deadline all end as "unknown".
+
+New findings:
+
+- **R1 (medium; blocks activation): uncertainty is not persisted.** Quarantine and attempt
+  flags live on the `J2534` object, and each Connect creates a new one. After an "unknown"
+  result, or a crash leaving an audit with only `armed`, a reconnect or restart allows a fresh
+  prepare and execute; earlier audits are not checked. Fix: a persistent unresolved-operation
+  interlock, scoped by VIN hash, that refuses preparation until an evidence-based resolution
+  is recorded (e.g. an independent VIDA readout).
+- **R2 (medium; needs evidence): pending and deadline bounds are provisional.** 8 pending
+  replies and a 5 s overall deadline are engineering bounds, not measurements.
+  - Evidence so far: VIDA's Dec 1 ECM clear completed in 0.047 s with 1 pending reply
+    (ChatGPT, Collector 0.6.1 analyzer).
+  - That's one historical operation through VIDA's own driver path, not a validated maximum
+    for Workbench.
+  - Keep the conservative provisional bounds until further authorized acceptance testing.
+    Don't tighten or relax them from this single sample.
+- **R3 (low): two writes possible on one connection.** After a successful ECM clear, the
+  generic emissions clear is still allowed on the same connection (separate flags). Fix: a
+  shared service-write attempt flag, so any second write needs a new connection and a new
+  preparation.
+- **R4 (low; accepted):** a valid final reply arriving in the same read batch as the deadline
+  is discarded, giving "unknown". Conservative; document it.
+- **R5 (information):** the per-transport lock refuses rather than queues and is not a security
+  boundary; `_injected_driver` is a source-level restriction, not a sandbox. Fits the
+  single-worker UI; confirm in the Windows Tk run.
+
+Acceptance requirements status for 0.1.49:
+
+| # | Requirement | Status |
+|---|---|---|
+| 1 | Written owner approval | Met for development and synthetic testing only |
+| 2 | Class-level, Windows-only capability | Met |
+| 3 | Fixed frame, no arbitrary bytes | Met |
+| 4 | Two-phase flow, interlocks | Met per connection; persistent interlock missing (R1, R3) |
+| 5 | Engine off, speed 0, 12.2–14.8 V | Met; window unchanged |
+| 6 | Bounded pending, unknown on failure | Met with provisional bounds (R2) |
+| 7 | Synthetic tests on 32-bit Python 3.8 / Windows 7 | Code met; Windows run pending |
+| 8 | Dry run, single physical trial, VIDA byte comparison and readout | Not started; requires separate approval |
+
 ## Review of 0.1.48 / 0.6.0 (Claude, 2026-12-02)
 
 Candidate review (applies to `66c43d8`; removed here by earlier decision (b)). As shipped, it could not run: the release gate and the capability are both closed.
@@ -187,6 +253,13 @@ Other 0.1.48 / 0.6.0 notes:
 
 ## Verified vs unverified
 
+- Claude, 2026-12-03, Linux Python 3.13, no Tk, `main` at `c11c9f3` (Workbench 0.1.49,
+  Collector 0.6.1):
+  - Workbench 405 run, 6 Tk-only errors. Adjusted (405 − 5 + 65) = 465, matching Codex.
+  - Collector 93 and evidence helper 13 pass.
+  - Both manifests verify; Python 3.8 grammar passes.
+  - Shared modules (`ecm_acceptance`, `postdrive`, `export_association`, `recorded_body`,
+    `manufacturer_service`) are byte-identical.
 - Claude, 2026-12-02, Linux Python 3.13, no Tk, commit `66c43d8`:
   - Workbench 394 run, 6 Tk-only errors. Adjusted (394 − 5 + 65) = 454, matching Codex.
   - Collector 88, evidence helper 13: pass.
@@ -208,9 +281,9 @@ Without Tk, five Workbench modules (`test_additional_faults`, `test_inventory_vo
 one import error, and `test_tcm_temperature` has one Tk-dependent test.
 Reported total = with-Tk total − 65 + 5.
 
-| Suite | Command (from repo root) | Expected on 0.1.48 / 0.6.0 |
+| Suite | Command (from repo root) | Expected on 0.1.49 / 0.6.1 (current `main`) |
 |---|---|---|
-| Workbench, with Tk (reference) | `(cd workbench && python3 -m unittest discover -s tests)` | 465, OK (0.1.49, reported by Codex; 446 on 0.1.48) |
+| Workbench, with Tk (reference) | `(cd workbench && python3 -m unittest discover -s tests)` | 465, OK (0.1.49; reported by Codex, confirmed by Claude via the no-Tk adjustment; 446 on 0.1.48) |
 | Workbench, no Tk | same | 405 run, 6 errors, all `No module named 'tkinter'` (0.1.49; verified by Claude on main and after the merge) |
 | Workbench, Windows 7 | `py -3.8-32 -m unittest discover -s tests` in `workbench\` | 465 expected; not yet run on Windows |
 | Collector | `(cd data-collector && python3 -m unittest discover)` | 93, OK (0.6.1) |
@@ -237,7 +310,9 @@ format-valid synthetic VINs such as `YV1TEST0000000001`.
 1. Approve changing the J2534 read strategy (~109 ms replies are mostly the 100 ms read
    timeout)? Not required now.
 2. Live activation and physical testing remain separate owner decisions after independent
-   review and Windows acceptance. Do not infer approval from passing tests.
+   review, Windows acceptance and the R1/R3 fixes. Do not infer approval from passing tests.
+3. R2: the pending and deadline bounds stay provisional. Revisit them only with evidence from
+   separately authorized acceptance testing.
 
 ## Acceptance requirements for any manufacturer write operation
 
@@ -253,16 +328,43 @@ All must hold before a physical trial; none is waived by a closed gate:
    - before-state read;
    - audit flushed before arming;
    - 120 s expiry; one attempt per connection;
+   - a shared service-write attempt flag across operation types (R3);
+   - a persistent unresolved-operation interlock across connections and application
+     restarts, cleared only by recorded independent diagnostic evidence (R1);
    - typed confirmation naming the module;
    - Stop before transmission reported as "not sent".
 5. Engine off, speed zero, adapter and module voltage within 12.2–14.8 V.
-6. One frame, no retries; bounded pending (count and deadline); unknown on Stop, timeout or
-   driver error; post-read the module and verify engine OBD replies.
+6. One frame, no retries; bounded pending (count and deadline), provisional until validated by
+   authorized acceptance testing (R2); unknown on Stop, timeout or driver error; post-read only
+   after an acknowledgement, then verify engine OBD replies.
 7. Synthetic-driver tests under 32-bit Python 3.8 on Windows 7, including audit order
    (armed, then sent immediately after adapter acceptance, then finished) and interrupted runs.
 8. Dry run (prepare only), then a single physical trial with the Collector capturing;
    Workbench's exchange matches VIDA's captured exchange byte for byte; a VIDA readout
    confirms the result.
+
+## Planned next releases: Workbench 0.1.50 / Collector 0.6.2 (proposed, 2026-12-03)
+
+Scope: development and synthetic testing only, under the existing approval. Gate, capability
+and injected-driver restrictions unchanged. No live clearing, no voltage change, no new modules.
+
+1. **Persistent unresolved-operation interlocks** across connections and application restarts
+   (R1).
+2. **Crash and interrupted-operation recovery:** detect audits with `armed` or `sent` but no
+   `finished`, and report them as unresolved. Never retry automatically.
+3. **Shared service-write attempt flag** across the generic and ECM paths (R3).
+4. **Resolution from independent diagnostic evidence:** an unresolved operation is cleared only
+   by recorded independent evidence (for example a VIDA readout), never by Workbench's own
+   retry.
+5. **Passive recovery and acceptance reports** in Workbench and Collector (no transport imports).
+6. **Synthetic regression tests** for all of the above, including restart, crash and
+   reconnection scenarios.
+
+Still required after 0.1.50 / 0.6.2:
+- independent review;
+- 32-bit Python 3.8.10 acceptance on Windows 7 with Tk;
+- battery support within 12.2–14.8 V;
+- separate recorded approvals for activation, a prepare-only dry run and a physical trial.
 
 ## Owner decisions
 
@@ -301,6 +403,13 @@ All must hold before a physical trial; none is waived by a closed gate:
   or auto-restarting root services; 0.2.2 as a development release only; draft PR, no merge. No physical
   or vehicle testing authorized in that session; never update adapter firmware because a version differs.
 
+- 2026-12-03, owner: plan Workbench 0.1.50 / Collector 0.6.2 as above. Preserve the existing
+  authorization for development and synthetic testing only. Keep all three
+  manufacturer-specific live restrictions. No live clearing, voltage-requirement changes or
+  additional modules. Windows acceptance and physical-testing requirements remain. The Dec 1
+  ECM timing (0.047 s, 1 pending) is historical evidence only; keep conservative provisional
+  bounds.
+
 - 2026-12-01: raw scans, screenshots and exports stay out of git.
 - Earlier restriction: no new vehicle-write development was approved; VIDA clearing captures
   were evidence only.
@@ -322,11 +431,13 @@ All must hold before a physical trial; none is waived by a closed gate:
 
 Driver: complete native CachyOS and adapter-only acceptance (gates A–E) before starting 0.3.0 Windows/Linux comparison. The owner guide is `cachyos-driver/review/V0.2.3-OWNER-QUICKSTART.md`; FU-6 is deferred to 0.3.1. The following application tasks are separate and retain their existing gates.
 
-1. PR #2 merged as the corrected baseline; the approval is recorded above.
-2. Review the separate 0.1.49 source import and its synthetic coverage for C1–C5. Keep the
-   release gate closed and shipping ECM capability absent.
-3. Run full regression suites with Tk and Python 3.8 grammar checks; independent Claude review;
-   run 32-bit Python 3.8.10 suites on Windows 7. Current offline counts are 465/93.
-4. Owner: battery and supply checks, then separate approval decisions for activation and any
-   physical dry run/trial. No physical vehicle operation is approved by this handoff.
-5. M1 and Collector reliability work remain open as above.
+1. Owner: run both suites on Windows 7 with `py -3.8-32` and Tk; expect 465 (Workbench) and 93
+   (Collector).
+2. Develop Workbench 0.1.50 / Collector 0.6.2 (R1, R3, recovery, passive reports, synthetic
+   tests) from current `main`, not from older archives. The three live restrictions stay.
+3. Independent Claude review of 0.1.50 / 0.6.2, then Windows acceptance of that release.
+4. Owner: battery and supply checks (all recent captures below 12.2 V).
+5. Only then, and each with its own recorded approval: activation decision, prepare-only dry
+   run, single physical trial. No physical vehicle operation is approved by this handoff.
+6. M1 (Tk-optional tests, XDG path, GUI DB re-verification) and Collector reliability (UEM
+   coverage, log rotation, live export attachment) remain open.
