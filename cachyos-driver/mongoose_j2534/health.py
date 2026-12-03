@@ -35,6 +35,8 @@ GUIDANCE = {
     'changed': 'USB identity changed; stop and inspect the cable/port. Do not automatically reconnect.',
     'timeout': 'Stop testing; native call exceeded its deadline. Unplug the adapter after the worker exits.',
     'worker_failed': 'Native worker failed or crashed. Inspect logs and unplug before further testing.',
+    'expected_refusal_not_observed': 'The expected refusal did not happen; no adapter operation was attempted. '
+                                     'Check that the O_PATH holder is running on the exact node before retrying.',
     'provenance': 'Package/library provenance failed (FU-1). Do not use this run as acceptance evidence; inspect '
                   'the provenance reasons, the recorded package digest and the installed package before retrying.',
 }
@@ -139,14 +141,16 @@ def visible_holders(node, procroot=Path('/proc')):
 
 def problem(code): return {'code':code,'guidance':GUIDANCE.get(code,'Inspect report before continuing.')}
 
-def worker(library, node=None, expected=None, package=None, recorded=None):
+def worker(library, node=None, expected=None, package=None, recorded=None, expected_fingerprint=None):
     """Run only inside the isolated child. Never opens a CAN channel. With a node, expected is the parent's
     identity_key for it; the worker refuses to open anything else and never switches to another adapter.
     With package/recorded (acceptance mode) the worker builds its own reference from the archive and digest:
     a failed pre-load check means no native load, a failed post-load check means no adapter open, and a
     failed check after close makes the run fail."""
     out={'ok':False,'steps':[]}; driver=None
-    check=acceptance_check(package,recorded,library) if package is not None else None
+    # expected_fingerprint comes from the parent's own verified check. It only adds a constraint: the worker
+    # still rebuilds the reference from the archive and digest and verifies hashes and ownership itself.
+    check=acceptance_check(package,recorded,library,expected_fingerprint) if package is not None else None
     required=provenance.STAGES[:2] if node is None else provenance.STAGES
     def verdict(ok):
         out['provenance']=check.report(required) if check is not None else provenance.development_report()
@@ -224,11 +228,12 @@ WORKER_BOOTSTRAP=('import sys; sys.path.insert(0, sys.argv.pop(1)); '
 # native code the worker loads.
 LOADER_VARIABLES=('LD_PRELOAD','LD_LIBRARY_PATH','LD_AUDIT','PYTHONPATH','PYTHONHOME')
 
-def worker_command(library, node=None, expected=None, package=None, recorded=None):
+def worker_command(library, node=None, expected=None, package=None, recorded=None, fingerprint=None):
     args=[sys.executable,'-I','-c',WORKER_BOOTSTRAP,PACKAGE_ROOT,'--library',library]
     if package is not None: args.extend(['--package',package,'--package-sha256',recorded])
     args.append('_worker')
     if node is not None: args.extend(['--node',node,'--adapter-only','--expect-identity',json.dumps(expected)])
+    if fingerprint is not None: args.extend(['--expect-library-fingerprint',json.dumps(list(fingerprint))])
     return args
 
 def loader_environment():
@@ -266,11 +271,40 @@ def loaded_sdk_files():
                 if path and os.path.exists(path): files.add(os.path.realpath(path))
     return sorted(files)
 
-def acceptance_check(package, recorded, library):
+def acceptance_check(package, recorded, library, expected_fingerprint=None):
     """The one place both the isolated worker and mongoose-sdk build a provenance check: always from the
     archive path and the build-time digest, never from a caller-supplied reference or verdict."""
     return provenance.AcceptanceCheck.from_package(package, recorded, library=library, environment=acceptance(),
-                                                   running_sdk_root=PACKAGE_ROOT, loaded_files=loaded_sdk_files())
+                                                   running_sdk_root=PACKAGE_ROOT, loaded_files=loaded_sdk_files(),
+                                                   expected_fingerprint=expected_fingerprint)
+
+# The success outcome of each acceptance operation. Anything else is not a pass.
+SUCCESS_OUTCOMES={'report':'software_provenance_and_preflight_accepted','bench':'adapter_bench_accepted',
+                  'refusal':'expected_refusal_confirmed','exports':'software_provenance_accepted',
+                  'probe':'adapter_probe_accepted'}
+
+def acceptance_summary(operation, environment, provenance_mode, provenance_reasons, completed, problem_code,
+                       adapter_tested, expected_refusal=None):
+    """The authoritative acceptance result, in four separate parts:
+    environment eligibility, package/native-library provenance (every worker, cycle and checkpoint), completion
+    of the requested operation, and the overall outcome. `passed` is the only pass/fail verdict; in acceptance
+    mode the exit status is 0 exactly when it is true. Development runs never pass."""
+    env_ok=environment.get('eligible') is True
+    prov_ok=provenance_mode=='acceptance' and not provenance_reasons
+    key='refusal' if expected_refusal else operation
+    if provenance_mode!='acceptance': outcome='development_only'
+    elif env_ok and prov_ok and completed: outcome=SUCCESS_OUTCOMES[key]
+    elif env_ok and prov_ok and not adapter_tested: outcome='software_provenance_only'
+    else: outcome='rejected'
+    return {'passed':outcome==SUCCESS_OUTCOMES[key],'outcome':outcome,
+            'environment':{'eligible':env_ok,'reasons':list(environment.get('reasons',[])),
+                           'sdk_root':environment.get('sdk_root'),'parent_isolated':environment.get('parent_isolated')},
+            'provenance':{'mode':provenance_mode,'eligible':prov_ok,'reasons':list(provenance_reasons)},
+            'operation':{'name':operation,'completed':bool(completed),'problem':problem_code,
+                         'adapter_tested':bool(adapter_tested),'expected_refusal':expected_refusal},
+            'note':('software provenance only: no adapter operation was accepted'
+                    if outcome in ('software_provenance_only','software_provenance_accepted',
+                                   'software_provenance_and_preflight_accepted') else None)}
 
 def file_sha256(path):
     h=hashlib.sha256()
@@ -278,63 +312,76 @@ def file_sha256(path):
         for block in iter(lambda: f.read(1<<16), b''): h.update(block)
     return h.hexdigest()
 
-def isolated(library, node=None, deadline=45, expected=None, package=None, recorded=None, reference=None):
-    args=worker_command(library, node, expected, package, recorded)
+def isolated(library, node=None, deadline=45, expected=None, package=None, recorded=None, parent_check=None):
+    fingerprint=parent_check.fingerprint_list() if package is not None and parent_check is not None else None
+    args=worker_command(library, node, expected, package, recorded, fingerprint)
     start=time.monotonic()
+    result=None
     try:
         p=subprocess.run(args,capture_output=True,text=True,errors='replace',timeout=deadline)
-    except subprocess.TimeoutExpired: return {'ok':False,'problem':problem('timeout'),'elapsed_ms':round((time.monotonic()-start)*1000,2),'cleanup_confirmed':False}
-    except OSError: return {'ok':False,'problem':problem('worker_failed'),'cleanup_confirmed':False}
-    try:
-        result=json.loads(p.stdout)
-        if not isinstance(result,dict) or not isinstance(result.get('ok'),bool) or p.returncode not in (0,1) or (p.returncode==0)!=result['ok']: raise ValueError()
-    except (ValueError,TypeError): return {'ok':False,'problem':problem('worker_failed'),'returncode':p.returncode,'cleanup_confirmed':False}
-    result['elapsed_ms']=round((time.monotonic()-start)*1000,2)
-    if node is not None: result['cleanup_confirmed']=any(isinstance(s,dict) and s.get('operation')=='close' and s.get('ok') for s in result.get('steps',[]))
+    except subprocess.TimeoutExpired:
+        result={'ok':False,'problem':problem('timeout'),'elapsed_ms':round((time.monotonic()-start)*1000,2),'cleanup_confirmed':False}
+    except OSError:
+        result={'ok':False,'problem':problem('worker_failed'),'cleanup_confirmed':False}
+    if result is None:
+        try:
+            result=json.loads(p.stdout)
+            if not isinstance(result,dict) or not isinstance(result.get('ok'),bool) or p.returncode not in (0,1) or (p.returncode==0)!=result['ok']: raise ValueError()
+            if not isinstance(result.get('steps',[]),list): raise ValueError()
+        except (ValueError,TypeError):
+            result={'ok':False,'problem':problem('worker_failed'),'returncode':p.returncode,'cleanup_confirmed':False}
+        else:
+            result['elapsed_ms']=round((time.monotonic()-start)*1000,2)
+            if node is not None: result['cleanup_confirmed']=any(isinstance(s,dict) and s.get('operation')=='close' and s.get('ok') is True for s in result.get('steps',[]))
     if package is not None:
-        # Never trust the worker's verdict alone: compare its report with the parent's own reference.
+        # Never trust the worker's verdict alone: strict comparison with the parent's own check.
         required=provenance.STAGES[:2] if node is None else provenance.STAGES
-        problems=(provenance.validate_report(result.get('provenance'),reference,required) if reference is not None
-                  else ['parent provenance reference unavailable'])
+        if parent_check is None or parent_check.reference is None:
+            problems=['parent provenance reference unavailable']
+        else:
+            problems=provenance.validate_report(result.get('provenance'),parent_check.reference,required,
+                                                expected_resolved=provenance.redact(parent_check.resolved),
+                                                expected_fingerprint=parent_check.fingerprint)
         if problems:
             result['ok']=False; result['provenance_problems']=problems
             result.setdefault('problem',problem('provenance'))
     return result
 
 def base_report(library, package=None, recorded=None):
-    report={'schema':2,'sdk_version':__version__,'utc':utc(),'upstream_commit':UPSTREAM,
+    report={'schema':3,'sdk_version':__version__,'utc':utc(),'upstream_commit':UPSTREAM,
             'kernel':platform.release(),'architecture':platform.machine(),'python':platform.python_version(),
             'package':command(['pacman','-Q','mongoose-j2534-cachyos']),
             'tools':{n:shutil.which(n) is not None for n in ('mongoose-diag','mongoose-sdk','udevadm','lsusb','ip')},
             'abi':validate_layout()}
-    environment=acceptance()
+    report['_check']=None
+    report['_environment']=acceptance()
     if package is None:
         report['provenance']=provenance.development_report()
         report['library']=isolated(library,deadline=10)
-        report['_reference']=None
     else:
         # Parent gate before any native load anywhere: environment, pinned archive, installed SDK and library.
         check=acceptance_check(package,recorded,library)
+        report['_environment']=check.environment  # one source of truth for the summary
         ready=check.preload()
         report['provenance']=check.report(required=('preload',))
-        report['_reference']=check.reference if ready else None
-        report['library']=(isolated(library,deadline=10,package=package,recorded=recorded,reference=check.reference)
+        report['_check']=check if ready else None
+        report['library']=(isolated(library,deadline=10,package=package,recorded=recorded,parent_check=check)
                            if ready else {'ok':False,'problem':problem('provenance'),'native_load':'not attempted'})
     report.update(usb=inventory(),loader_environment=loader_environment(),
                   vehicle_communication_tested=False,can_channel_opened=False)
-    report['acceptance']=combine_acceptance(environment,report)
     return report
 
-def combine_acceptance(environment, report):
-    """Formal acceptance needs an eligible environment, an eligible parent provenance check and a library
-    worker whose own provenance report the parent validated. Development runs are always ineligible."""
-    reasons=list(environment['reasons'])
+def provenance_reasons(report):
+    """Every provenance problem of the run: parent checks, the library worker and every bench cycle."""
     prov=report['provenance']
-    if prov['mode']!='acceptance': reasons.append('no trusted package reference (development run)')
-    elif not prov['eligible']: reasons.extend(f"{r['code']}: {r['detail']}" for r in prov['reasons'])
-    elif not report['library'].get('ok'): reasons.append('library worker failed or its provenance was not validated')
-    reasons.extend(report['library'].get('provenance_problems',[]))
-    return {**environment,'eligible':not reasons,'reasons':reasons,'provenance_mode':prov['mode']}
+    if prov['mode']!='acceptance': return ['no trusted package reference (development run)']
+    check=report.get('_check')
+    reasons=[f"{r['stage']}/{r['code']}: {r['detail']}" for r in (check.reasons if check is not None else prov['reasons'])]
+    if check is None and not reasons: reasons.append('parent pre-load verification failed')
+    for name,result in [('library worker',report['library'])]+[(f'cycle {i+1}',c) for i,c in enumerate(report.get('cycles',[]))]:
+        for problem_text in result.get('provenance_problems',[]):
+            reasons.append(f'{name}: {problem_text}')
+    return reasons
 
 def assess(report,node=None):
     pair, issue=select(report['usb'],node)
@@ -354,19 +401,31 @@ def summarize(cycles):
             if s['ok']: timings.setdefault(s['operation'],[]).append(s['ms'])
     return {k:{'samples':len(v),'min_ms':min(v),'median_ms':statistics.median(v),'max_ms':max(v)} for k,v in timings.items()}
 
-def bench(report,library,node,cycles,deadline,package=None,recorded=None):
+def bench(report,library,node,cycles,deadline,package=None,recorded=None,expect_refusal=None):
+    """Returns whether the requested operation completed. With expect_refusal ('busy'), completion means the
+    refusal was observed; no worker and no adapter operation is ever started in that mode."""
     pair,issue=assess(report,node)
     report['cycles']=[]
     if os.geteuid()==0: report['problem']=problem('root'); return False
+    if expect_refusal is not None:
+        if issue is not None and issue['code']==expect_refusal:
+            report['problem']=issue; report['expected_refusal_observed']=True; return True
+        report['problem']=issue or problem('expected_refusal_not_observed'); report['expected_refusal_observed']=False
+        return False
     if issue: report['problem']=issue; return False
-    if package is not None and (report.get('_reference') is None or not report['acceptance']['eligible']):
+    parent_check=report.get('_check')
+    if package is not None and (parent_check is None or not report['library'].get('ok')):
         report['problem']=problem('provenance'); return False
     initial=identity_key(pair); first_library=None
     for i in range(cycles):
         now,issue=select(inventory(),node)
         if issue or identity_key(now)!=initial: report['problem']=problem('changed'); break
-        # Every cycle: same archive and digest, a fresh worker-side check, validated against the same reference.
-        result=isolated(library,node,deadline,initial,package,recorded,report.get('_reference')); report['cycles'].append(result)
+        # Library continuity is checked by the parent before any worker starts, and enforced again by the worker
+        # before load and before open against the parent-verified fingerprint.
+        if package is not None and not parent_check.file_unchanged():
+            report['provenance']=parent_check.report(required=('preload',))
+            report['problem']=problem('provenance'); break
+        result=isolated(library,node,deadline,initial,package,recorded,parent_check); report['cycles'].append(result)
         if package is not None and result['ok']:
             library_identity=(result['provenance']['library']['observed_sha256'],result['provenance']['library']['fingerprint'])
             if first_library is None: first_library=library_identity
@@ -375,7 +434,7 @@ def bench(report,library,node,cycles,deadline,package=None,recorded=None):
                 report['problem']=problem('provenance'); break
         if not result['ok']:
             code=(result.get('problem') or {}).get('code')
-            if code in ('changed','provenance'): report['problem']=problem(code)
+            if code in ('changed','provenance','timeout','worker_failed'): report['problem']=problem(code)
             break
         now,issue=select(inventory(),node)
         if issue or identity_key(now)!=initial: report['problem']=problem('changed'); break
@@ -412,25 +471,33 @@ def main(argv=None):
     sub=p.add_subparsers(dest='mode',required=True)
     sub.add_parser('report',help='USB, permissions, udev, package, ABI and isolated export checks')
     b=sub.add_parser('bench',help='Explicit adapter-only open/version/voltage/close checks'); b.add_argument('--node',type=node_arg,required=True); b.add_argument('--adapter-only',action='store_true',required=True); b.add_argument('--cycles',type=bounded(1,5),default=1); b.add_argument('--deadline',type=bounded(5,120),default=45)
+    b.add_argument('--expect-refusal',choices=('busy',),help='negative drill: succeed only if the bench is refused for this reason; never starts a worker')
     w=sub.add_parser('watch',help='Poll USB metadata; never open adapter'); w.add_argument('--seconds',type=bounded(1,300),default=30); w.add_argument('--interval',type=bounded(1,10),default=1)
-    child=sub.add_parser('_worker',help=argparse.SUPPRESS); child.add_argument('--node',type=node_arg); child.add_argument('--adapter-only',action='store_true'); child.add_argument('--expect-identity',type=json.loads)
+    child=sub.add_parser('_worker',help=argparse.SUPPRESS); child.add_argument('--node',type=node_arg); child.add_argument('--adapter-only',action='store_true'); child.add_argument('--expect-identity',type=json.loads); child.add_argument('--expect-library-fingerprint',type=json.loads)
     args=p.parse_args(argv)
     if (args.package is None)!=(args.package_sha256 is None): p.error('--package and --package-sha256 must be given together')
     if args.mode=='_worker':
         if args.node and not args.adapter_only: p.error('Adapter-only acknowledgement required')
-        result=worker(args.library,args.node,args.expect_identity,args.package,args.package_sha256)
+        if args.package is not None and args.expect_library_fingerprint is not None and \
+                not provenance.fingerprint_valid(args.expect_library_fingerprint):
+            p.error('Malformed expected library fingerprint')
+        result=worker(args.library,args.node,args.expect_identity,args.package,args.package_sha256,
+                      args.expect_library_fingerprint)
     elif args.mode=='watch': result=watch(args.seconds,args.interval)
     else:
         result=base_report(args.library,args.package,args.package_sha256); result['mode']=args.mode
+        refusal=getattr(args,'expect_refusal',None)
         if args.mode=='report':
-            _,issue=assess(result); result['ok']=issue is None
+            _,issue=assess(result); completed=issue is None
             if issue: result['problem']=issue
-        else: result['ok']=bench(result,args.library,args.node,args.cycles,args.deadline,args.package,args.package_sha256)
-        if args.package is not None:
-            result['acceptance']=combine_acceptance(acceptance(),result)
-            if not result['acceptance']['eligible']:
-                result['ok']=False; result.setdefault('problem',problem('provenance'))
-        result.pop('_reference',None)
+        else: completed=bench(result,args.library,args.node,args.cycles,args.deadline,args.package,args.package_sha256,refusal)
+        summary=acceptance_summary(args.mode,result['_environment'],result['provenance']['mode'],provenance_reasons(result),
+                                   completed,(result.get('problem') or {}).get('code'),
+                                   args.mode=='bench' and bool(result.get('cycles')),refusal)
+        result['acceptance']=summary
+        # Acceptance mode: ok and the exit status are the acceptance verdict. Development: operation only.
+        result['ok']=summary['passed'] if args.package is not None else completed
+        result.pop('_check',None); result.pop('_environment',None)
     print(json.dumps(result,indent=2)); return 0 if result['ok'] else 1
 
 if __name__=='__main__': sys.exit(main())

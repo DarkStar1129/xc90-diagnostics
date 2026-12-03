@@ -1,9 +1,14 @@
 """FU-1 provenance: verify the installed package against an independently pinned package archive.
 
-Standard library only, and no imports from the rest of the SDK, so the same file can be extracted from the
-pinned archive and run on its own before the installed SDK is trusted:
+Standard library only, and no imports from the rest of the SDK, so it can run on its own from the reviewed
+Git checkout (never from the supplied archive) before the installed SDK is trusted:
 
-    python3 -I provenance.py --package /abs/path/pkg.pkg.tar.zst --package-sha256 <recorded digest>
+    python3 -I cachyos-driver/mongoose_j2534/provenance.py --package /abs/path/pkg.pkg.tar.zst \
+        --package-sha256 <recorded digest>
+
+Exit status: 0 verified, 1 verification failed, 2 usage error, 3 internal error. The archive digest is
+checked before bsdtar is ever started, and the verifier reports whether its own source equals the
+archive's provenance.py (a mismatch fails: the package was not built from the reviewed verifier).
 
 What this establishes, and what it does not:
 - The reference is the makepkg package archive (stripped library), accepted only when its SHA-256 equals a
@@ -14,7 +19,7 @@ What this establishes, and what it does not:
 - After the native load, /proc/self/maps must show the verified file (device, inode, path) and nothing that
   conflicts with it. This identifies the mapped file; it does not prove every mapped byte, and dependencies
   (libstdc++, libgcc_s, libc) and the Python interpreter are not verified.
-- A modified verifier cannot attest to itself: run the standalone check from the pinned archive for an
+- A modified verifier cannot attest to itself: run the standalone check from the reviewed checkout for an
   independent result. None of this protects against a compromised privileged host, and a check-to-load race
   remains (narrowed by the fingerprint and mapping checks, not eliminated).
 """
@@ -58,7 +63,7 @@ STAGES = ('preload', 'postload', 'before_open', 'after_close')
 LIMITATIONS = (
     'File and mapping identity, not attestation: every mapped byte is not proven.',
     'Dependencies (libstdc++, libgcc_s, libc) and the Python interpreter are not verified.',
-    'A modified verifier cannot attest to itself; use the standalone check from the pinned archive.',
+    'A modified installed verifier cannot attest to itself; run the standalone check from the reviewed checkout.',
     'Not protection against a compromised privileged host or a modified pacman database.',
     'A check-to-load race remains; it is narrowed by fingerprint and /proc/self/maps checks.',
 )
@@ -193,11 +198,11 @@ def environment_status(env=None, isolated=None):
 
 # ---------------------------------------------------------------- the pinned archive
 
-def archive_members(fd, *, bsdtar=BSDTAR, limit=MAX_TAR_BYTES, timeout=TOOL_TIMEOUT):
+def archive_members(fd, *, bsdtar=None, limit=MAX_TAR_BYTES, timeout=TOOL_TIMEOUT):
     """bsdtar only decompresses (package -> plain pax tar); names, types and duplicates are checked here,
     exactly, so bsdtar's pattern matching never selects members."""
     os.lseek(fd, 0, os.SEEK_SET)
-    data = run_bounded([bsdtar, '-cf', '-', '--format=pax', '@-'], stdin_fd=fd, limit=limit, timeout=timeout)
+    data = run_bounded([bsdtar or BSDTAR, '-cf', '-', '--format=pax', '@-'], stdin_fd=fd, limit=limit, timeout=timeout)
     members = {}
     try:
         with tarfile.open(fileobj=io.BytesIO(data), mode='r:') as tar:
@@ -259,7 +264,7 @@ def _parse_pkginfo(data):
 class Reference:
     """Built only by build_reference() from a pinned archive; never deserialized from a caller."""
     __slots__ = ('package_sha256', 'archive_name', 'package_version', 'buildinfo_sha256', 'library_sha256',
-                 'sdk_dir', 'sdk_version', 'files')
+                 'sdk_dir', 'sdk_version', 'files', 'verifier_sha256')
 
     def __init__(self, **values):
         for key in self.__slots__:
@@ -273,11 +278,15 @@ class Reference:
                 'name': PACKAGE, 'version': self.package_version, 'arch': ARCH,
                 'buildinfo_sha256': self.buildinfo_sha256, 'library_sha256': self.library_sha256,
                 'sdk_dir': '/' + self.sdk_dir, 'sdk_version': self.sdk_version,
-                'verified_files': 1 + len(self.files)}
+                'verifier_sha256': self.verifier_sha256, 'verified_files': 1 + len(self.files)}
 
 
-def build_reference(package, recorded_sha256, *, bsdtar=BSDTAR, tar_limit=MAX_TAR_BYTES, timeout=TOOL_TIMEOUT):
-    """Validate the retained makepkg archive against the digest recorded at build time and index it."""
+def build_reference(package, recorded_sha256, *, bsdtar=None, tar_limit=MAX_TAR_BYTES, timeout=TOOL_TIMEOUT):
+    """Validate the retained makepkg archive against the digest recorded at build time and index it.
+    The digest is compared before any tool reads the archive; bsdtar is never started for a mismatch. bsdtar
+    then reads the already-open, already-hashed descriptor and the archive is hashed again afterwards, so a
+    path replacement cannot substitute another file and an in-place change is detected (a change that is
+    reverted within that window is not)."""
     if not isinstance(recorded_sha256, str) or not SHA256.fullmatch(recorded_sha256):
         raise ProvenanceError('recorded_digest_invalid', 'lowercase 64-digit SHA-256 recorded at build time required')
     path = Path(package)
@@ -342,10 +351,11 @@ def build_reference(package, recorded_sha256, *, bsdtar=BSDTAR, tar_limit=MAX_TA
     if not found or found.group(1) != upstream_version:
         raise ProvenanceError('sdk_version_mismatch',
                               f"SDK {found.group(1) if found else '<missing>'} vs package {fields['pkgver']}")
+    verifier = next(d for n, d, _ in files if n == f'{sdk_dir}/provenance.py')
     return Reference(package_sha256=actual, archive_name=path.name, package_version=fields['pkgver'],
                      buildinfo_sha256=hashlib.sha256(buildinfo).hexdigest(),
                      library_sha256=hashlib.sha256(library).hexdigest(), sdk_dir=sdk_dir,
-                     sdk_version=found.group(1), files=tuple(files))
+                     sdk_version=found.group(1), files=tuple(files), verifier_sha256=verifier)
 
 
 # ---------------------------------------------------------------- installed system and mappings
@@ -425,8 +435,11 @@ class AcceptanceCheck:
 
     def __init__(self, reference, *, library=DEFAULT_LIBRARY, environment=None, root='/',
                  ownership=pacman_ownership, maps=read_maps, running_sdk_root=None, loaded_files=(),
-                 reference_error=None, recorded_sha256=None):
+                 reference_error=None, recorded_sha256=None, expected_fingerprint=None):
         self.reference, self.library, self.environment, self.root = reference, library, environment, root
+        # An additional constraint from the parent's own validated check (bench continuity). It can only make
+        # the check stricter; package digest, hashes and ownership are still verified independently.
+        self.expected_fingerprint = expected_fingerprint
         self.ownership, self.maps, self.running_sdk_root = ownership, maps, running_sdk_root
         self.loaded_files, self.reference_error = tuple(loaded_files), reference_error
         self.recorded_sha256 = reference.package_sha256 if reference else recorded_sha256
@@ -434,7 +447,7 @@ class AcceptanceCheck:
         self.resolved = self.observed = self.fingerprint = None
 
     @classmethod
-    def from_package(cls, package, recorded_sha256, *, bsdtar=BSDTAR, **kwargs):
+    def from_package(cls, package, recorded_sha256, *, bsdtar=None, **kwargs):
         try:
             return cls(build_reference(package, recorded_sha256, bsdtar=bsdtar), **kwargs)
         except ProvenanceError as exc:
@@ -468,6 +481,7 @@ class AcceptanceCheck:
                 problems.append(('library_path_unexpected', self.resolved))
         except ProvenanceError as exc:
             problems.append(('library_unavailable', exc.detail or exc.code))
+        problems += self._expected_fingerprint_problems(self.fingerprint)
         if ref is not None:
             if self.observed is not None and not hmac.compare_digest(self.observed, ref.library_sha256):
                 problems.append(('library_hash_mismatch', 'installed library differs from the package member'))
@@ -523,6 +537,16 @@ class AcceptanceCheck:
             problems.append(('installed_version_mismatch', f'{version} installed, {ref.package_version} pinned'))
         return problems
 
+    def _expected_fingerprint_problems(self, fingerprint):
+        expected = self.expected_fingerprint
+        if expected is None:
+            return []
+        if not fingerprint_valid(expected):
+            return [('expected_fingerprint_invalid', 'malformed expected library fingerprint')]
+        if fingerprint is None or tuple(fingerprint) != tuple(expected):
+            return [('library_fingerprint_changed', 'library differs from the fingerprint the parent verified')]
+        return []
+
     def _identity_problems(self, mapped):
         if self.fingerprint is None:
             return [('preload_not_verified', 'no verified library')]
@@ -531,6 +555,7 @@ class AcceptanceCheck:
             resolved, sha, fingerprint = snapshot(_rooted(self.root, self.library))
             if (resolved, sha, fingerprint) != (self.resolved, self.observed, self.fingerprint):
                 problems.append(('library_changed', 'path, content or metadata changed since preload'))
+            problems += self._expected_fingerprint_problems(fingerprint)
         except ProvenanceError as exc:
             problems.append(('library_changed', exc.code))
         if mapped:
@@ -540,6 +565,15 @@ class AcceptanceCheck:
                 return problems + [('maps_unavailable', exc.strerror or str(exc))]
             problems += mapping_problems(text, self.resolved, self.fingerprint[0], self.fingerprint[1])
         return problems
+
+    def fingerprint_list(self):
+        """The verified fingerprint as JSON-ready [dev, inode, size, mtime_ns, ctime_ns], or None."""
+        return list(self.fingerprint) if self.fingerprint is not None else None
+
+    def file_unchanged(self):
+        """Parent-side continuity check between bench cycles: no native load involved."""
+        problems = self._identity_problems(mapped=False)
+        return self._finish('between_cycles', problems) if problems else True
 
     def postload(self):
         """After Driver(): False means do not open the adapter."""
@@ -582,50 +616,132 @@ def development_report(reason='no trusted package reference supplied'):
             'limitations': list(LIMITATIONS)}
 
 
-def validate_report(report, reference, required):
-    """Parent-side check of a worker's provenance report against the parent's own reference.
-    Returns a list of problems; empty means consistent and eligible."""
+def fingerprint_valid(value):
+    """[dev, inode, size, mtime_ns, ctime_ns] of plain non-negative ints (bool is rejected)."""
+    return (isinstance(value, (list, tuple)) and len(value) == 5
+            and all(type(v) is int and v >= 0 for v in value) and value[1] > 0)
+
+
+_FINGERPRINT_FIELDS = (('device', str), ('inode', int), ('size', int), ('mtime_ns', int), ('ctime_ns', int))
+_REPORT_FIELDS = ('mode', 'eligible', 'required_stages', 'checkpoints', 'reasons', 'recorded_package_sha256',
+                  'package', 'library', 'limitations')
+
+
+def validate_report(report, reference, required, *, expected_resolved=None, expected_fingerprint=None):
+    """Strict parent-side check of a worker's provenance report against the parent's own reference.
+
+    Returns a list of problems; empty means structurally valid, consistent with the reference (and with the
+    parent's resolved path and fingerprint when given) and eligible. Never raises on malformed input."""
+    try:
+        return _validate_report(report, reference, tuple(required), expected_resolved, expected_fingerprint)
+    except Exception as exc:  # malformed values of unexpected types must not escape as uncontrolled errors
+        return [f'worker provenance report malformed ({type(exc).__name__})']
+
+
+def _validate_report(report, reference, required, expected_resolved, expected_fingerprint):
     if not isinstance(report, dict):
-        return ['worker provenance report missing or malformed']
+        return ['worker provenance report missing or not an object']
+    missing = [k for k in _REPORT_FIELDS if k not in report]
+    if missing:
+        return ['worker provenance report lacks: ' + ', '.join(missing)]
     problems = []
-    if report.get('mode') != 'acceptance':
+    if report['mode'] != 'acceptance':
         problems.append('worker did not run in acceptance mode')
-    if report.get('eligible') is not True:
+    if type(report['eligible']) is not bool:
+        problems.append('worker eligibility is not a boolean')
+    elif not report['eligible']:
         problems.append('worker verification not eligible')
-    if report.get('recorded_package_sha256') != reference.package_sha256:
+    if report['required_stages'] != list(required):
+        problems.append('worker required stages differ from the parent')
+    if report['recorded_package_sha256'] != reference.package_sha256:
         problems.append('worker used a different recorded package digest')
-    library = report.get('library') if isinstance(report.get('library'), dict) else {}
+    package = report['package']
+    if not isinstance(package, dict):
+        problems.append('worker package summary missing')
+    else:
+        want = reference.summary()
+        for key in ('recorded_package_sha256', 'name', 'version', 'arch', 'library_sha256', 'buildinfo_sha256'):
+            if package.get(key) != want[key]:
+                problems.append(f'worker package {key} differs from the parent reference')
+    library = report['library']
+    if not isinstance(library, dict):
+        return problems + ['worker library section missing']
     if library.get('expected_sha256') != reference.library_sha256:
         problems.append('worker expected library hash differs from the parent reference')
     if library.get('observed_sha256') != reference.library_sha256:
         problems.append('worker observed library hash differs from the reference')
-    checkpoints = report.get('checkpoints')
-    stages = {c.get('stage'): c.get('ok') for c in checkpoints if isinstance(c, dict)} \
-        if isinstance(checkpoints, list) else {}
+    if not isinstance(library.get('resolved'), str) or not library['resolved']:
+        problems.append('worker resolved library path missing')
+    elif expected_resolved is not None and library['resolved'] != expected_resolved:
+        problems.append('worker resolved library path differs from the parent')
+    fp = library.get('fingerprint')
+    if not isinstance(fp, dict) or set(fp) != {k for k, _ in _FINGERPRINT_FIELDS} or any(
+            type(fp[k]) is not t for k, t in _FINGERPRINT_FIELDS) or any(
+            fp[k] < 0 for k, t in _FINGERPRINT_FIELDS if t is int) or not re.fullmatch(r'[0-9]+:[0-9]+', fp['device']):
+        problems.append('worker library fingerprint missing or malformed')
+    elif expected_fingerprint is not None:
+        dev, inode, size, mtime, ctime = expected_fingerprint
+        if (fp['device'], fp['inode'], fp['size'], fp['mtime_ns'], fp['ctime_ns']) != (
+                f'{os.major(dev)}:{os.minor(dev)}', inode, size, mtime, ctime):
+            problems.append('worker library fingerprint differs from the parent-verified fingerprint')
+    checkpoints = report['checkpoints']
+    if not isinstance(checkpoints, list) or not all(
+            isinstance(c, dict) and set(c) == {'stage', 'ok'} and isinstance(c['stage'], str)
+            and type(c['ok']) is bool for c in checkpoints):
+        return problems + ['worker checkpoints malformed']
+    stages = [c['stage'] for c in checkpoints]
+    if len(stages) != len(set(stages)):
+        problems.append('worker checkpoints contain duplicates')
+    if any(stage not in STAGES for stage in stages):
+        problems.append('worker checkpoints contain an unknown stage')
+    elif stages != sorted(stages, key=STAGES.index):
+        problems.append('worker checkpoints out of order')
     for stage in required:
-        if stages.get(stage) is not True:
-            problems.append(f'worker checkpoint {stage} missing or failed')
-    if any(ok is not True for ok in stages.values()):
+        if stage not in stages:
+            problems.append(f'worker checkpoint {stage} missing')
+    if any(not c['ok'] for c in checkpoints):
         problems.append('a worker checkpoint failed')
+    reasons = report['reasons']
+    if not isinstance(reasons, list) or not all(isinstance(r, dict) and isinstance(r.get('code'), str)
+                                                for r in reasons):
+        problems.append('worker reasons malformed')
+    elif report['eligible'] is True and (reasons or any(not c['ok'] for c in checkpoints)
+                                         or any(stage not in stages for stage in required)):
+        problems.append('worker report claims eligibility that contradicts its reasons or checkpoints')
+    elif report['eligible'] is False and not reasons:
+        problems.append('worker report is ineligible without any reason')
     return problems
 
 
 # ---------------------------------------------------------------- standalone independent check
 
 def main(argv=None):
-    p = argparse.ArgumentParser(description='Offline FU-1 check of the installed package against a pinned '
-                                            'archive. Run as: python3 -I provenance.py ... from the archive.')
+    p = argparse.ArgumentParser(description='Offline FU-1 check of the installed package against the retained '
+                                            'makepkg archive. Run with python3 -I from the reviewed Git checkout. '
+                                            'Exit: 0 verified, 1 failed, 2 usage, 3 internal error.')
     p.add_argument('--package', required=True, help='absolute path of the retained makepkg archive')
     p.add_argument('--package-sha256', required=True, help='digest recorded at build time')
     p.add_argument('--library', default=DEFAULT_LIBRARY)
     args = p.parse_args(argv)
-    check = AcceptanceCheck.from_package(args.package, args.package_sha256, library=args.library,
-                                         environment=environment_status())
-    check.preload()
-    report = check.report(required=('preload',))
-    report['standalone'] = True
-    print(json.dumps(report, indent=2))
-    return 0 if report['eligible'] else 1
+    try:
+        check = AcceptanceCheck.from_package(args.package, args.package_sha256, library=args.library,
+                                             environment=environment_status())
+        check.preload()
+        if check.reference is not None:
+            # Ties the archive to the reviewed source: the package must carry this exact verifier.
+            with open(os.path.realpath(__file__), 'rb') as own:
+                own_sha = hashlib.sha256(own.read()).hexdigest()
+            if not hmac.compare_digest(own_sha, check.reference.verifier_sha256):
+                check.reasons.append({'stage': 'preload', 'code': 'verifier_source_mismatch',
+                                      'detail': 'package provenance.py differs from the running verifier'})
+        report = check.report(required=('preload',))
+        report['standalone'] = True
+        print(json.dumps(report, indent=2))
+        return 0 if report['eligible'] else 1
+    except Exception as exc:  # never a traceback or ambiguous status
+        print(json.dumps({'mode': 'acceptance', 'eligible': False, 'standalone': True,
+                          'internal_error': redact(f'{type(exc).__name__}: {exc}')}, indent=2))
+        return 3
 
 
 if __name__ == '__main__':

@@ -69,9 +69,56 @@ class AcceptanceTests(unittest.TestCase):
         Recorder.calls = []
 
     def factory(self, **overrides):
-        def make(package, recorded, library):
-            return self.fx.check(digest=recorded, **overrides)
+        def make(package, recorded, library, expected_fingerprint=None):
+            return self.fx.check(digest=recorded, expected_fingerprint=expected_fingerprint, **overrides)
         return make
+
+    def parent(self, **overrides):
+        check = self.fx.check(**overrides)
+        self.assertTrue(check.preload(), check.reasons)
+        return check
+
+    def run_health(self, *argv, usb=None, holders=(), worker_run=None, after_worker=None, **overrides):
+        """mongoose-health main() end to end. The worker subprocess is replaced by an in-process call of the
+        real worker entry point with the same argv, so argv handoff and parent-side validation are real."""
+        usb = sample() if usb is None else usb
+        def fake_run(args, **kwargs):
+            if worker_run is not None:
+                worker_run(args)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = h.main(args[5:])
+            if after_worker is not None:
+                after_worker(args)
+            return subprocess.CompletedProcess(args, code, out.getvalue(), '')
+        out = io.StringIO()
+        with patch.object(h, 'acceptance_check', self.factory(**overrides)), patch.object(h, 'Driver', Recorder), \
+             patch.object(h, 'file_sha256', return_value='0' * 64), patch.object(h.os, 'geteuid', return_value=1000), \
+             patch.object(h, 'visible_holders', return_value=list(holders)), \
+             patch.object(h, 'inventory', return_value=usb), patch.object(h, 'command', return_value=None), \
+             patch.object(h.subprocess, 'run', side_effect=fake_run), patch.object(h.time, 'sleep'), \
+             contextlib.redirect_stdout(out):
+            code = h.main(list(argv))
+        report = json.loads(out.getvalue())
+        self.assert_consistent(code, report, acceptance_mode='--package' in argv)
+        return code, report
+
+    def acc(self, *argv):
+        return ('--package', str(self.fx.pkg), '--package-sha256', self.fx.digest) + argv
+
+    def assert_consistent(self, code, report, acceptance_mode):
+        """GPT-FU1-03: the four results never contradict each other, and exit status agrees with JSON."""
+        a = report['acceptance']
+        self.assertEqual(a['passed'], a['outcome'] in h.SUCCESS_OUTCOMES.values())
+        if a['passed']:
+            self.assertTrue(a['environment']['eligible'] and a['provenance']['eligible'] and a['operation']['completed'])
+            self.assertEqual(a['provenance']['mode'], 'acceptance')
+        if a['provenance']['mode'] == 'development':
+            self.assertFalse(a['passed']); self.assertFalse(a['provenance']['eligible'])
+            self.assertEqual(a['outcome'], 'development_only')
+        self.assertEqual(code == 0, report['ok'])
+        if acceptance_mode:
+            self.assertEqual(report['ok'], a['passed'])
 
     @contextlib.contextmanager
     def seams(self, inventories=None, **overrides):
@@ -200,10 +247,10 @@ class AcceptanceTests(unittest.TestCase):
 
     # -- parent validation of workers
     def isolated_with(self, stdout, returncode=0, node=None):
-        ref = pv.build_reference(str(self.fx.pkg), self.fx.digest, bsdtar=self.fx.cat)
         done = subprocess.CompletedProcess([], returncode, stdout, '')
         with patch.object(h.subprocess, 'run', return_value=done):
-            return h.isolated('/usr/lib/libmongoose_j2534.so', node, 5, None, str(self.fx.pkg), self.fx.digest, ref)
+            return h.isolated('/usr/lib/libmongoose_j2534.so', node, 5, None, str(self.fx.pkg), self.fx.digest,
+                              self.parent())
 
     def test_malformed_worker_reports_fail_closed(self):
         check = self.fx.check()
@@ -225,8 +272,7 @@ class AcceptanceTests(unittest.TestCase):
         first = check.report(pv.STAGES)
         second = json.loads(json.dumps(first)); second['library']['fingerprint']['inode'] += 1
         cycles = iter([{'ok': True, 'steps': [{'operation': 'close', 'ok': True, 'ms': 1.0}], 'provenance': p} for p in (first, second)])
-        report = {'usb': sample(), 'library': {'ok': True}, 'acceptance': {'eligible': True},
-                  '_reference': check.reference}
+        report = {'usb': sample(), 'library': {'ok': True}, '_check': self.parent()}
         with patch.object(h.os, 'geteuid', return_value=1000), patch.object(h, 'visible_holders', return_value=[]), \
              patch.object(h, 'inventory', return_value=sample()), patch.object(h, 'isolated', side_effect=lambda *a: next(cycles)), \
              patch.object(h.time, 'sleep'):
@@ -235,7 +281,7 @@ class AcceptanceTests(unittest.TestCase):
         self.assertIn('library changed between bench cycles', report['cycles'][1]['provenance_problems'])
 
     def test_bench_refuses_without_validated_parent_reference(self):
-        report = {'usb': sample(), 'library': {'ok': True}, 'acceptance': {'eligible': False}, '_reference': None}
+        report = {'usb': sample(), 'library': {'ok': True}, '_check': None}
         with patch.object(h.os, 'geteuid', return_value=1000), patch.object(h, 'visible_holders', return_value=[]), \
              patch.object(h, 'isolated') as run:
             self.assertFalse(h.bench(report, '/usr/lib/libmongoose_j2534.so', NODE, 1, 5, str(self.fx.pkg), self.fx.digest))
@@ -248,7 +294,153 @@ class AcceptanceTests(unittest.TestCase):
             report = h.base_report('/usr/lib/libmongoose_j2534.so', str(self.fx.pkg), self.fx.digest)
         run.assert_not_called()
         self.assertEqual(report['library']['native_load'], 'not attempted')
-        self.assertFalse(report['acceptance']['eligible'])
+        self.assertEqual(report['provenance']['mode'], 'acceptance'); self.assertFalse(report['provenance']['eligible'])
+        self.assertIn('environment_ineligible', h.provenance_reasons(report)[0])
+
+    # -- GPT-FU1-02: library continuity across bench cycles
+    def changed_fingerprint(self):
+        fp = list(self.parent().fingerprint)
+        fp[3] += 1  # mtime differs
+        return fp
+
+    def test_worker_rejects_fingerprint_change_before_load(self):
+        with self.seams():
+            out = h.worker('/usr/lib/libmongoose_j2534.so', NODE, self.expected(), str(self.fx.pkg), self.fx.digest,
+                           self.changed_fingerprint())
+        self.assertFalse(out['ok']); self.assertEqual(ops(), [])  # no Driver construction
+        self.assertIn('library_fingerprint_changed', {r['code'] for r in out['provenance']['reasons']})
+
+    def test_worker_rejects_change_before_open(self):
+        lib = self.fx.root / 'usr/lib/libmongoose_j2534.so.0.1.0'
+        good = self.fx.maps()
+        def maps():  # the library's metadata (ctime) changes while it is loaded, before the open
+            os.chmod(lib, 0o600)
+            return good()
+        with self.seams(maps=maps):
+            out = h.worker('/usr/lib/libmongoose_j2534.so', NODE, self.expected(), str(self.fx.pkg), self.fx.digest,
+                           self.parent().fingerprint_list())
+        self.assertFalse(out['ok']); self.assertEqual(ops(), ['construct'])  # loaded, never opened
+        self.assertIn('provenance_before_open', [s['operation'] for s in out['steps']])
+        codes = {(r['stage'], r['code']) for r in out['provenance']['reasons']}
+        self.assertIn(('before_open', 'library_fingerprint_changed'), codes)  # checked against the parent's value
+
+    def test_parent_passes_its_fingerprint_to_every_worker(self):
+        parent = self.parent()
+        with patch.object(h.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, '{}', '')) as run:
+            h.isolated('/usr/lib/libmongoose_j2534.so', NODE, 5, self.expected(), str(self.fx.pkg), self.fx.digest, parent)
+        args = run.call_args.args[0]
+        self.assertEqual(json.loads(args[args.index('--expect-library-fingerprint') + 1]), parent.fingerprint_list())
+
+    def test_worker_cli_rejects_malformed_fingerprint(self):
+        for bad in ('[1, true, 3, 4, 5]', '[1, 2, 3]', '"x"', '[1, 0, 3, 4, 5]'):
+            with self.subTest(bad=bad), self.assertRaises(SystemExit) as ctx, contextlib.redirect_stderr(io.StringIO()):
+                h.main(['--package', str(self.fx.pkg), '--package-sha256', self.fx.digest, '_worker',
+                        '--expect-library-fingerprint', bad])
+            self.assertEqual(ctx.exception.code, 2)
+
+    def test_parent_stops_bench_when_library_changes_between_cycles(self):
+        lib = self.fx.root / 'usr/lib/libmongoose_j2534.so.0.1.0'
+        calls = []
+        def run_worker(args):
+            if '--node' in args:
+                calls.append(1)
+                if len(calls) == 1:
+                    os.chmod(lib, 0o600)  # after the first cycle's worker
+        code, report = self.run_health(*self.acc('bench', '--node', NODE, '--adapter-only', '--cycles', '3'),
+                                       after_worker=run_worker)
+        self.assertEqual(len(calls), 1)  # no second worker was started
+        self.assertEqual(len(report['cycles']), 1); self.assertTrue(report['cycles'][0]['ok'])
+        self.assertEqual(ops().count('open'), 1)  # no adapter operation after the change
+        self.assertEqual(report['problem']['code'], 'provenance')
+        self.assertEqual(report['acceptance']['outcome'], 'rejected')
+        self.assertIn('library_changed', json.dumps(report['acceptance']['provenance']['reasons']))
+
+    # -- GPT-FU1-03: authoritative acceptance results
+    def test_report_without_adapter_is_software_provenance_only(self):
+        code, report = self.run_health(*self.acc('report'), usb={'devices': [], 'unsupported_vendor_devices': []})
+        a = report['acceptance']
+        self.assertEqual((code, a['passed'], a['outcome']), (1, False, 'software_provenance_only'))
+        self.assertTrue(a['provenance']['eligible'] and a['environment']['eligible'])
+        self.assertEqual((a['operation']['completed'], a['operation']['problem'], a['operation']['adapter_tested']),
+                         (False, 'no_device', False))
+        self.assertNotIn('open', ops())
+
+    def test_report_with_adapter_preflight(self):
+        code, report = self.run_health(*self.acc('report'))
+        a = report['acceptance']
+        self.assertEqual((code, a['outcome'], a['operation']['adapter_tested']),
+                         (0, 'software_provenance_and_preflight_accepted', False))
+        self.assertIn('no adapter operation', a['note'])
+
+    def test_bench_accepted_only_with_every_cycle(self):
+        code, report = self.run_health(*self.acc('bench', '--node', NODE, '--adapter-only', '--cycles', '2'))
+        a = report['acceptance']
+        self.assertEqual((code, a['outcome'], a['operation']['adapter_tested']), (0, 'adapter_bench_accepted', True))
+        self.assertEqual(ops().count('open'), 2)
+        self.assertTrue(all(c['ok'] and not c.get('provenance_problems') for c in report['cycles']))
+
+    def test_bench_cycle_after_close_failure_rejects(self):
+        # maps calls: library worker postload (1), cycle 1 postload (2), before_open (3), after_close (4)
+        code, report = self.run_health(*self.acc('bench', '--node', NODE, '--adapter-only', '--cycles', '2'),
+                                       maps=self.maps_failing_on(4))
+        a = report['acceptance']
+        self.assertEqual((code, a['passed'], a['outcome']), (1, False, 'rejected'))
+        self.assertFalse(a['provenance']['eligible'])
+        self.assertIn('cycle 1', ' '.join(a['provenance']['reasons']))
+        self.assertEqual(ops().count('open'), 1)  # no second cycle
+
+    def test_bench_timeout_rejects(self):
+        def timeout(args):
+            if '--node' in args:
+                raise subprocess.TimeoutExpired(args, 5)
+        code, report = self.run_health(*self.acc('bench', '--node', NODE, '--adapter-only'), worker_run=timeout)
+        a = report['acceptance']
+        self.assertEqual((code, a['outcome'], report['problem']['code']), (1, 'rejected', 'timeout'))
+        self.assertFalse(a['provenance']['eligible'])
+
+    def test_development_bench_never_claims_acceptance(self):
+        code, report = self.run_health('bench', '--node', NODE, '--adapter-only')
+        a = report['acceptance']
+        self.assertEqual((code, a['passed'], a['outcome']), (0, False, 'development_only'))  # exit = operation only
+
+    def test_expected_busy_refusal_is_distinguishable(self):
+        code, report = self.run_health(*self.acc('bench', '--node', NODE, '--adapter-only', '--expect-refusal', 'busy'),
+                                       holders=[4242])
+        a = report['acceptance']
+        self.assertEqual((code, a['outcome'], a['operation']['adapter_tested']), (0, 'expected_refusal_confirmed', False))
+        self.assertEqual(report['cycles'], []); self.assertNotIn('open', ops())
+        Recorder.calls = []
+        code, report = self.run_health(*self.acc('bench', '--node', NODE, '--adapter-only', '--expect-refusal', 'busy'))
+        self.assertEqual((code, report['problem']['code']), (1, 'expected_refusal_not_observed'))
+        self.assertEqual(report['acceptance']['outcome'], 'software_provenance_only')
+        self.assertNotIn('open', ops())  # no adapter operation when the refusal is missing
+        code, report = self.run_health(*self.acc('bench', '--node', NODE, '--adapter-only'), holders=[4242])
+        self.assertEqual((code, report['acceptance']['outcome'], report['problem']['code']),
+                         (1, 'software_provenance_only', 'busy'))  # ordinary bench: a refusal is a failure
+
+    def test_report_provenance_failure_never_passes(self):
+        code, report = self.run_health(*self.acc('report'), ownership=self.fx.owners(version='0.2.2-1'))
+        a = report['acceptance']
+        self.assertEqual((code, a['outcome'], a['provenance']['eligible']), (1, 'rejected', False))
+        self.assertNotIn('construct', ops())
+
+    def test_sdk_summary_matches_exit_status(self):
+        for args, overrides, outcome, code_expected in (
+                (('exports',), {}, 'software_provenance_accepted', 0),
+                (('probe', '--device', 'tty:' + NODE, '--adapter-only'), {}, 'adapter_probe_accepted', 0),
+                (('exports',), {'environment': {'eligible': False, 'reasons': ['x']}}, 'rejected', 1),
+                (('probe', '--device', 'tty:' + NODE, '--adapter-only'), {'maps': self.maps_failing_on(3)}, 'rejected', 1)):
+            with self.subTest(args=args[0], outcome=outcome):
+                Recorder.calls = []
+                code, report = self.run_cli(*args, **overrides)
+                a = report['acceptance']
+                self.assertEqual((code, a['outcome'], a['passed']), (code_expected, outcome, code_expected == 0))
+                self.assertEqual(a['provenance']['eligible'], outcome != 'rejected')
+        out = io.StringIO()
+        with patch.object(cli, 'Driver', Recorder), contextlib.redirect_stdout(out):
+            code = cli.main(['exports'])
+        a = json.loads(out.getvalue())['acceptance']
+        self.assertEqual((code, a['outcome'], a['passed']), (0, 'development_only', False))
 
     # -- busy-port drill (O_PATH holder)
     def test_o_path_holder_is_detected_without_tty_open(self):

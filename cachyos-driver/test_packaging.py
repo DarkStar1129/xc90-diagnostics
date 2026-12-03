@@ -4,6 +4,9 @@ The PKGBUILD installs the SDK from a local tarball, not from this tree. If the t
 repository tests pass while users get different code. Runs from the repository only (not in makepkg).
 """
 import hashlib
+import shutil
+import os
+import json
 from pathlib import Path
 import re
 import tarfile
@@ -91,6 +94,52 @@ class PackagingTests(unittest.TestCase):
         self.assertIn(f"python3 -I -c '{HOLDER}' /dev/ttyACM0 &", readme)
         self.assertNotRegex(readme, r'(?m)^\s*[0-9]+\. .*`screen /dev/tty')  # no screen-based step
         self.assertIn('does **not** test the upstream driver', readme)
+
+    def readme_step2(self):
+        readme = (HERE / 'README.md').read_text()
+        block = re.search(r'```bash\n(\s*\( set -euo pipefail  # FU-1 standalone check\n.*?)\n\s*```', readme, re.S)
+        self.assertIsNotNone(block, 'README step 2 block not found')
+        return '\n'.join(line[3:] if line.startswith('   ') else line for line in block.group(1).splitlines())
+
+    def test_readme_step2_never_executes_archive_code(self):
+        step = self.readme_step2()
+        self.assertNotIn('bsdtar', step)
+        self.assertNotIn('mktemp', step)
+        self.assertIn('python3 -I "$repo/cachyos-driver/mongoose_j2534/provenance.py"', step)
+
+    @unittest.skipUnless((HERE.parent / '.git').exists() and shutil.which('bash') and shutil.which('git'),
+                         'needs the Git checkout and bash')
+    def test_readme_step2_fails_closed(self):
+        """GPT-FU1-01: a mismatched or invalid digest cannot reach execution of code from the archive."""
+        import io, subprocess, tarfile, tempfile
+        step = self.readme_step2()
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / 'ARCHIVE-CODE-EXECUTED'
+            trap = f'open({str(marker)!r}, "w").write("x")\n'.encode()
+            pkg = Path(tmp) / 'mongoose-j2534-cachyos-0.2.3-1-x86_64.pkg.tar'
+            with tarfile.open(pkg, 'w') as tar:
+                for name in ('usr/lib/python3.13/site-packages/mongoose_j2534/provenance.py', 'provenance.py'):
+                    info = tarfile.TarInfo(name); info.size = len(trap)
+                    tar.addfile(info, io.BytesIO(trap))
+            right = hashlib.sha256(pkg.read_bytes()).hexdigest()
+            for label, pinned in (('mismatch', '0' * 64), ('invalid', 'not-a-digest'), ('missing', ''),
+                                  ('uppercase', right.upper()), ('recorded', right)):
+                with self.subTest(case=label):
+                    script = (f'repo={str(HERE.parent)!r}\npkg={str(pkg)!r}\npinned={pinned!r}\n'
+                              'acc=(--package "$pkg" --package-sha256 "$pinned")\n' + step + '\n')
+                    result = subprocess.run(['bash', '-c', script], cwd=tmp, capture_output=True, text=True,
+                                            env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'LC_ALL': 'C'})
+                    status = re.search(r'step2-exit=([0-9]+)', result.stdout)  # the status the README tells you to read
+                    self.assertIsNotNone(status, result.stdout + result.stderr)
+                    self.assertNotEqual(status.group(1), '0', result.stdout + result.stderr)
+                    self.assertFalse(marker.exists(), 'code from the supplied archive was executed')
+                    report = Path(tmp) / 'accept-00-provenance.json'
+                    if report.exists():
+                        data = json.loads(report.read_text())
+                        self.assertFalse(data['eligible'])
+                        if label == 'mismatch':
+                            self.assertIn('package_digest_mismatch', {r['code'] for r in data['reasons']})
+                        report.unlink()
 
     def test_provenance_dependencies_declared(self):
         text = (HERE / 'PKGBUILD').read_text()

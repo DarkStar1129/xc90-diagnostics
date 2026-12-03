@@ -3,6 +3,7 @@
 The package fixture is an uncompressed tar, so a stand-in `bsdtar` (cat) can play the decompression role;
 real bsdtar is exercised when /usr/bin/bsdtar exists. Ownership and /proc/self/maps are injected seams.
 """
+import contextlib
 import hashlib
 import io
 import json
@@ -15,6 +16,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import unittest.mock
 from mongoose_j2534 import provenance as pv
 
 PY = 'usr/lib/python3.13/site-packages/mongoose_j2534'
@@ -388,6 +390,146 @@ class ProvenanceTests(unittest.TestCase):
             with self.subTest(bad=str(bad)[:60]):
                 self.assertTrue(pv.validate_report(bad, check.reference, pv.STAGES[:2]))
         self.assertTrue(pv.validate_report(good, check.reference, pv.STAGES))  # missing before_open/after_close
+
+    # -- GPT-FU1-04: strict parent-side validation
+    def good_report(self, stages=pv.STAGES[:2]):
+        check = self.fx.check()
+        for stage in [check.preload, check.postload, check.before_open, check.after_close][:len(stages)]:
+            self.assertTrue(stage())
+        return check, check.report(stages)
+
+    def assert_rejected(self, report, check, stages=pv.STAGES[:2], **kwargs):
+        problems = pv.validate_report(report, check.reference, stages, **kwargs)
+        self.assertTrue(problems, report if not isinstance(report, dict) else {k: report.get(k) for k in ('checkpoints', 'eligible')})
+        return problems
+
+    def test_strict_report_accepts_only_consistent_reports(self):
+        check, good = self.good_report()
+        self.assertEqual(pv.validate_report(good, check.reference, pv.STAGES[:2],
+                                            expected_resolved=pv.redact(check.resolved),
+                                            expected_fingerprint=check.fingerprint), [])
+        check4, good4 = self.good_report(pv.STAGES)
+        self.assertEqual(pv.validate_report(good4, check4.reference, pv.STAGES), [])
+
+    def test_strict_report_fields_and_types(self):
+        check, good = self.good_report()
+        for field in ('mode', 'eligible', 'required_stages', 'checkpoints', 'reasons', 'recorded_package_sha256',
+                      'package', 'library', 'limitations'):
+            with self.subTest(missing=field):
+                self.assert_rejected({k: v for k, v in good.items() if k != field}, check)
+        for bad in (None, [], 'x', 1, {}, {**good, 'eligible': 'true'}, {**good, 'eligible': 1},
+                    {**good, 'mode': 'development'}, {**good, 'recorded_package_sha256': '1' * 64},
+                    {**good, 'required_stages': list(pv.STAGES)}, {**good, 'package': 'x'},
+                    {**good, 'package': {**good['package'], 'version': '0.2.2-1'}},
+                    {**good, 'library': None}, {**good, 'library': []}, {**good, 'reasons': 'x'},
+                    {**good, 'reasons': [{'detail': 'no code'}]}):
+            with self.subTest(bad=str(bad)[:50]):
+                self.assert_rejected(bad, check)
+
+    def test_strict_report_library_identity(self):
+        check, good = self.good_report()
+        lib = good['library']
+        fp = lib['fingerprint']
+        for name, library in (
+                ('expected hash', {**lib, 'expected_sha256': '0' * 64}), ('observed hash', {**lib, 'observed_sha256': '0' * 64}),
+                ('no resolved', {**lib, 'resolved': None}), ('no fingerprint', {**lib, 'fingerprint': None}),
+                ('missing field', {**lib, 'fingerprint': {k: v for k, v in fp.items() if k != 'ctime_ns'}}),
+                ('extra field', {**lib, 'fingerprint': {**fp, 'x': 1}}),
+                ('bool inode', {**lib, 'fingerprint': {**fp, 'inode': True}}),
+                ('str size', {**lib, 'fingerprint': {**fp, 'size': '29'}}),
+                ('negative', {**lib, 'fingerprint': {**fp, 'mtime_ns': -1}}),
+                ('device format', {**lib, 'fingerprint': {**fp, 'device': 'fd01'}})):
+            with self.subTest(name=name):
+                self.assert_rejected({**good, 'library': library}, check)
+        self.assert_rejected(good, check, expected_resolved='/usr/lib/other.so')
+        other = list(check.fingerprint); other[4] += 1
+        self.assertIn('worker library fingerprint differs from the parent-verified fingerprint',
+                      self.assert_rejected(good, check, expected_fingerprint=other))
+
+    def test_strict_report_checkpoints(self):
+        check, good = self.good_report()
+        pre, post = good['checkpoints']
+        cases = {
+            'duplicate (later entry would overwrite)': [pre, {'stage': 'preload', 'ok': False}, post],
+            'duplicate ok entries': [pre, post, post],
+            'out of order': [post, pre],
+            'unknown stage': [pre, post, {'stage': 'between_cycles', 'ok': True}],
+            'missing required': [pre],
+            'non-bool ok': [pre, {'stage': 'postload', 'ok': 'true'}],
+            'int ok': [pre, {'stage': 'postload', 'ok': 1}],
+            'extra key': [pre, {**post, 'note': 'x'}],
+            'non-str stage': [pre, {'stage': ['postload'], 'ok': True}],
+            'failed': [pre, {'stage': 'postload', 'ok': False}],
+            'not a list': {'preload': True, 'postload': True},
+        }
+        for name, checkpoints in cases.items():
+            with self.subTest(name=name):
+                self.assert_rejected({**good, 'checkpoints': checkpoints}, check)
+
+    def test_strict_report_eligibility_consistency(self):
+        check, good = self.good_report()
+        reason = {'stage': 'postload', 'code': 'mapping_conflict', 'detail': 'x'}
+        self.assertIn('worker report claims eligibility that contradicts its reasons or checkpoints',
+                      self.assert_rejected({**good, 'reasons': [reason]}, check))
+        self.assertIn('worker report is ineligible without any reason',
+                      self.assert_rejected({**good, 'eligible': False}, check))
+
+    def test_strict_report_never_raises(self):
+        import random
+        check, good = self.good_report()
+        rng = random.Random(1234)
+        values = [None, True, 0, -1, 1.5, '', 'x', [], {}, [None], {'a': []}, '0' * 64, [{'stage': [], 'ok': {}}]]
+        for _ in range(500):
+            report = json.loads(json.dumps(good))
+            for _ in range(rng.randint(1, 4)):
+                target = report
+                path = rng.choice([('mode',), ('eligible',), ('checkpoints',), ('reasons',), ('library',),
+                                   ('library', 'fingerprint'), ('library', 'resolved'), ('package',),
+                                   ('package', 'version'), ('required_stages',)])
+                for key in path[:-1]:
+                    target = target.get(key) if isinstance(target, dict) else None
+                if isinstance(target, dict):
+                    target[path[-1]] = rng.choice(values)
+            result = pv.validate_report(report, check.reference, pv.STAGES[:2], expected_fingerprint=check.fingerprint)
+            self.assertIsInstance(result, list)
+
+    def test_strict_report_contains_unexpected_exceptions(self):
+        check, good = self.good_report()
+        class Hostile(dict):
+            def __getitem__(self, key):
+                raise RuntimeError('hostile value')
+        result = pv.validate_report(Hostile(good), check.reference, pv.STAGES[:2])
+        self.assertEqual(result, ['worker provenance report malformed (RuntimeError)'])
+
+    # -- GPT-FU1-01: standalone verifier fails closed
+    def run_standalone(self, *args):
+        out = io.StringIO()
+        with unittest.mock.patch.object(pv, 'BSDTAR', self.marker_tool), contextlib.redirect_stdout(out):
+            code = pv.main(list(args))
+        return code, json.loads(out.getvalue())
+
+    def test_standalone_mismatched_digest_never_reaches_bsdtar(self):
+        marker = self.fx.base / 'bsdtar-ran'
+        self.marker_tool = script(self.fx.tools, 'bsdtar-marker', f'touch {marker}; exec cat')
+        for digest in ('0' * 64, sha(b'other'), '', 'ABC', self.fx.digest.upper()):
+            with self.subTest(digest=digest[:8]):
+                code, report = self.run_standalone('--package', str(self.fx.pkg), '--package-sha256', digest)
+                self.assertEqual(code, 1); self.assertFalse(report['eligible'])
+                self.assertFalse(marker.exists())  # no tool ever read the archive
+        code, report = self.run_standalone('--package', str(self.fx.pkg), '--package-sha256', self.fx.digest)
+        self.assertTrue(marker.exists())  # with the recorded digest the archive is read ...
+        self.assertEqual(code, 1)  # ... and this fixture's provenance.py is not the running verifier
+        self.assertIn('verifier_source_mismatch', {r['code'] for r in report['reasons']})
+
+    def test_standalone_exit_codes(self):
+        self.marker_tool = self.fx.cat
+        with self.assertRaises(SystemExit) as ctx, contextlib.redirect_stderr(io.StringIO()):
+            pv.main(['--package', str(self.fx.pkg)])
+        self.assertEqual(ctx.exception.code, 2)
+        with unittest.mock.patch.object(pv.AcceptanceCheck, 'from_package', side_effect=RuntimeError('boom /home/x/y')):
+            code, report = self.run_standalone('--package', str(self.fx.pkg), '--package-sha256', self.fx.digest)
+        self.assertEqual(code, 3); self.assertFalse(report['eligible'])
+        self.assertNotIn('/home/x', report['internal_error'])
 
     def test_standalone_cli(self):
         script_path = Path(pv.__file__)

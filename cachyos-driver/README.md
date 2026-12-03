@@ -92,6 +92,7 @@ result and keep its output. Do not retry in a loop, reflash or reset.
 Set these once. `pinned` is the digest you recorded at build time; do not recompute it here.
 
 ```bash
+repo=/absolute/path/to/xc90-diagnostics                       # the reviewed Git checkout you built from
 pkg=/absolute/path/to/mongoose-j2534-cachyos-0.2.3-1-x86_64.pkg.tar.zst
 read -r -p 'Package SHA-256 recorded at build time: ' pinned
 acc=(--package "$pkg" --package-sha256 "$pinned")
@@ -100,19 +101,26 @@ acc=(--package "$pkg" --package-sha256 "$pinned")
 1. Prepare: close VIDA, the Windows VM, any bridge and serial terminals. Install only the default
    package. Make sure `LD_PRELOAD`, `LD_LIBRARY_PATH`, `LD_AUDIT` and `PYTHONPATH` are unset. Unplug and
    replug the USB cable.
-2. **Independent provenance check, before trusting the installed SDK** (FU-1). A modified verifier
-   cannot vouch for itself, so this runs the verifier taken from the pinned archive, not the installed
-   copy:
+2. **Independent provenance check, before trusting the installed SDK** (FU-1). A modified installed
+   verifier cannot vouch for itself, so this runs the verifier from the **reviewed Git checkout**. No code
+   from the supplied archive is ever extracted or executed:
    ```bash
-   test "$(sha256sum "$pkg" | cut -d' ' -f1)" = "$pinned" && echo 'archive matches the build record'
-   tmp=$(mktemp -d)
-   bsdtar -xf "$pkg" -C "$tmp" 'usr/lib/python3.*/site-packages/mongoose_j2534/provenance.py'
-   python3 -I "$tmp"/usr/lib/python3.*/site-packages/mongoose_j2534/provenance.py "${acc[@]}" > accept-00-provenance.json
-   echo "exit=$?"; rm -rf "$tmp"
+   ( set -euo pipefail  # FU-1 standalone check
+     [[ "$pinned" =~ ^[0-9a-f]{64}$ ]] || { echo 'recorded digest missing or malformed' >&2; exit 1; }
+     git -C "$repo" diff --quiet HEAD -- cachyos-driver/mongoose_j2534/provenance.py   # verifier unmodified
+     python3 -I "$repo/cachyos-driver/mongoose_j2534/provenance.py" "${acc[@]}" > accept-00-provenance.json
+   ); echo "step2-exit=$?"
    ```
-   Expect exit 0 and `"eligible": true`. It compares the installed library, SDK sources, bytecode and
-   entry points with the archive, and checks for stray module files and package ownership and version.
-   Any failure: stop.
+   Expect `step2-exit=0` and `"eligible": true`. Any other exit status is a failure; stop:
+   - 1: verification failed (reason codes in the JSON);
+   - 2: usage error;
+   - 3: internal error.
+
+   The verifier compares the archive with the recorded digest **before** any tool reads it. It then:
+   - compares the installed library, SDK sources, bytecode and entry points with the archive;
+   - checks for stray module files, and package ownership and version;
+   - confirms the archive's `provenance.py` equals this reviewed verifier (`verifier_source_mismatch`
+     otherwise).
 3. USB identity:
    ```bash
    lsusb -d 18e1:
@@ -127,10 +135,12 @@ acc=(--package "$pkg" --package-sha256 "$pinned")
    mongoose-health "${acc[@]}" report > accept-02-report.json; echo "exit=$?"
    ```
    Expect:
-   - `ready_for_bench` and `"ok": true`;
+   - `ready_for_bench`, exit 0 and `"ok": true`;
    - driver `cdc_acm`, `ID_MM_DEVICE_IGNORE` 1, access true, an empty `loader_environment.set`;
-   - **`"acceptance": {"eligible": true}`** and `provenance.mode` `acceptance`. A run without the package
-     options is a development run and is never acceptance evidence;
+   - **`acceptance.passed: true`**, with outcome `software_provenance_and_preflight_accepted`.
+     `acceptance.operation.adapter_tested` is false: a report never accepts the adapter. Without an
+     adapter attached the outcome is `software_provenance_only`, and the exit status is 1. A run without
+     the package options is a development run (`development_only`) and is never acceptance evidence;
    - the library worker's provenance checkpoints `preload` and `postload` both `ok`;
    - the same library sha256 in doctor, the report and the archive (`provenance.package.library_sha256`).
 
@@ -140,6 +150,7 @@ acc=(--package "$pkg" --package-sha256 "$pinned")
    mongoose-health "${acc[@]}" bench --node /dev/ttyACM0 --adapter-only > accept-03-bench.json; echo "exit=$?"
    ```
    Expect:
+   - exit 0, `acceptance.passed: true`, outcome `adapter_bench_accepted`;
    - open, version, battery_mv and close all `ok`, and `cleanup_confirmed: true`;
    - provenance checkpoints `preload`, `postload`, `before_open` and `after_close` all `ok`;
    - firmware should read `1.1.16.0`. **Any other firmware: stop and record it. Do not update the
@@ -153,15 +164,21 @@ acc=(--package "$pkg" --package-sha256 "$pinned")
    mongoose-health "${acc[@]}" bench --node /dev/ttyACM0 --adapter-only --cycles 3 --deadline 45 > accept-04-repeat.json
    mongoose-health watch --seconds 60 --interval 1 > accept-05-watch.json
    ```
-   Every cycle must verify against the same reference; a library that changes between cycles fails.
+   Expect exit 0 and `adapter_bench_accepted` only if **every** cycle passed, including all of its provenance
+   checkpoints. Every cycle verifies against the same reference. Before each cycle the health parent
+   re-checks the library it verified, and each worker enforces that fingerprint before loading and before
+   opening. A library that changes stops the run before any further adapter operation (`rejected`).
 7. **Busy-port refusal** (tests the health tool's visible-holder refusal only):
    ```bash
    python3 -I -c 'import os, signal, sys; os.open(sys.argv[1], os.O_PATH | os.O_CLOEXEC); signal.pause()' /dev/ttyACM0 &
    holder=$!; sleep 1
-   mongoose-health "${acc[@]}" bench --node /dev/ttyACM0 --adapter-only > accept-06-busy.json; echo "exit=$?"
+   mongoose-health "${acc[@]}" bench --node /dev/ttyACM0 --adapter-only --expect-refusal busy > accept-06-busy.json; echo "exit=$?"
    kill "$holder"
    ```
-   Expect exit 1 with problem `busy`, and no bench cycle.
+   Expect exit 0 with outcome `expected_refusal_confirmed`, problem `busy`, and no bench cycle.
+   `--expect-refusal busy` never starts a worker or opens the adapter. If the refusal does not happen, it
+   exits 1 with `expected_refusal_not_observed`. The same holder with an ordinary `bench` (no
+   `--expect-refusal`) exits 1, so a refusal can never be mistaken for a successful bench.
    - The holder opens the node with `O_PATH`, which is intended to avoid the tty driver's normal open
      operation: no serial bytes, and no deliberate modem-control change.
    - An ordinary serial-port open (a terminal program, or even `exec 3<>/dev/ttyACM0`) runs the cdc_acm
@@ -175,6 +192,7 @@ acc=(--package "$pkg" --package-sha256 "$pinned")
    ```bash
    mongoose-sdk "${acc[@]}" probe --device tty:/dev/ttyACM0 --adapter-only > accept-07-probe.json; echo "exit=$?"
    ```
+   Expect exit 0, with outcome `adapter_probe_accepted`.
 9. Replug drill: with no command running, unplug, wait 10 s, replug, and repeat steps 4 and 5. Record any
    change of node or devnum. Never unplug during an active native call.
 10. Repeat step 2 at the end; the installed files must still match.
@@ -284,7 +302,9 @@ behaviour are established.
 `--package <archive> --package-sha256 <digest recorded at build time>` (global options, before the
 subcommand, always together) switch `mongoose-health report|bench` and `mongoose-sdk exports|probe` into
 acceptance mode. Each process builds its own reference from the archive; no verdict or reference is ever
-passed in. The sequence is:
+passed in. The health parent passes its verified file fingerprint to each worker only as a continuity check:
+a worker refuses before load and before open if its library differs from it, and it never takes the value
+as provenance. The sequence is:
 
 1. environment eligibility (installed SDK copy, isolated interpreter, no `LD_*` overrides);
 2. the pinned archive: digest equals the recorded one; name `mongoose-j2534-cachyos`, `x86_64`; version
@@ -306,8 +326,42 @@ passed in. The sequence is:
    and `.BUILDINFO` hash, expected and observed library hashes, and the file fingerprint. Non-system
    paths are redacted.
 
-The health parent also validates every worker's provenance report against its own reference, and fails
-closed on a missing, malformed or inconsistent report, or on a library that changes between bench cycles.
+The health parent also validates every worker's provenance report strictly against its own check:
+- fields and types;
+- the recorded digest, the package summary, and the expected and observed hashes;
+- the resolved path and the complete fingerprint;
+- unique, ordered and boolean checkpoints, with the required stages present;
+- eligibility consistent with the reasons.
+
+It fails closed on anything missing, malformed or contradictory, and on a library that changes between
+bench cycles.
+
+**The `acceptance` block** (health report/bench and `mongoose-sdk exports`/`probe`) has four separate
+parts:
+1. `environment`: eligibility of the interpreter, SDK copy and loader environment;
+2. `provenance`: package and native library across the parent, every worker, every cycle and every
+   checkpoint;
+3. `operation`: whether the requested operation completed, its problem code, and whether the adapter was
+   exercised (`adapter_tested`);
+4. `outcome` and `passed`.
+
+`passed` is the only pass/fail verdict. In acceptance mode the exit status is 0 exactly when it is true,
+and `ok` equals it. The success outcomes are:
+
+| Command | Success outcome | Adapter accepted? |
+|---|---|---|
+| `report` | `software_provenance_and_preflight_accepted` | no |
+| `exports` | `software_provenance_accepted` | no |
+| `bench` | `adapter_bench_accepted` | yes |
+| `probe` | `adapter_probe_accepted` | yes |
+| `bench --expect-refusal busy` | `expected_refusal_confirmed` (negative drill) | no |
+
+Other outcomes:
+- `software_provenance_only`: the software verified, but the operation did not complete, for example no
+  adapter;
+- `rejected`;
+- `development_only`: no package options. It never passes, and the exit status then reflects the
+  operation only.
 An explicitly supplied reference that fails is an acceptance failure; it never falls back to a development
 run. Without the options, runs are development runs (`provenance.mode: development`, never eligible).
 
@@ -366,7 +420,7 @@ Run before tagging any development release; record the results in `TEST-RESULTS.
    strips while packaging, which is why the package member, never the build tree, is the FU-1 reference).
    `_stage` always restages, and verifies the staged library against the build.
 4. Record the package digest at build time, install, check with `pacman -Ql`, run the standalone
-   provenance check from the archive (acceptance step 2), and remove.
+   provenance check from the reviewed checkout (acceptance step 2), and remove.
 5. Adapter acceptance: the procedure above, as a separate milestone.
 
 ## Tests

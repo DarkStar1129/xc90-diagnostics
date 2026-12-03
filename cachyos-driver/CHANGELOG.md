@@ -33,7 +33,8 @@ Claude's review findings F1–F12 implemented.
   mappings fail; paths with spaces and multi-digit hex device numbers are parsed. The file fingerprint
   (device, inode, size, mtime, ctime) must be unchanged.
 - **Standalone check.** `python3 -I provenance.py --package … --package-sha256 …` needs only the standard
-  library, so it can be run from the pinned archive before the installed SDK is trusted.
+  library. It is run from the reviewed Git checkout, never from code taken out of the archive under test
+  (GPT-FU1-01).
 - **Reports.** Every report lists its limitations (file identity rather than every byte; dependencies and
   interpreter unverified; a narrowed race; no self-attestation; no defence against a compromised
   privileged host). Non-system paths are redacted.
@@ -51,10 +52,49 @@ Claude's review findings F1–F12 implemented.
   inconsistent reports. Every bench cycle uses the same reference, and a library that changes between
   cycles fails.
 - **Public behaviour changes:**
-  - the health report schema is now 2, with new `provenance` and combined `acceptance` blocks;
+  - the health report schema is now 3 (see FU1-03), with new `provenance` and `acceptance` blocks;
   - `mongoose-sdk exports|probe` output gains a `provenance` block;
   - acceptance-mode failures exit 1.
   - Development runs without the options behave as before and are labelled ineligible.
+
+### Independent acceptance review corrections (GPT-FU1-01 … 04)
+- **Standalone verification fails closed (FU1-01).**
+  - The README step 2 is a `set -euo pipefail` subshell. It refuses a missing or malformed recorded
+    digest before anything runs. It runs `provenance.py` from the reviewed checkout, after checking with
+    `git diff` that the file is unmodified, and it prints `step2-exit=N`.
+  - The recorded digest is checked before bsdtar is started. The verifier compares its own bytes with
+    the archive's `provenance.py` (reason `verifier_source_mismatch`).
+  - Exit codes: 0 verified, 1 failed, 2 usage, 3 internal error (as redacted JSON).
+  - An executable test runs the README block with a booby-trapped archive. Across a mismatched, invalid,
+    missing, uppercase or swapped digest, the archive's code never executes and the printed status is
+    nonzero.
+- **Library continuity before each bench cycle (FU1-02).**
+  - The health parent passes its verified fingerprint to each worker as
+    `--expect-library-fingerprint`; a malformed value exits 2. The worker still rebuilds its own reference
+    from the pinned archive, and it refuses before the native load and before the open if its fingerprint
+    differs (`library_fingerprint_changed`). The fingerprint is a continuity check, not provenance.
+  - The parent re-checks the file before every cycle (`between_cycles`), and post-load and after-close
+    checks remain. A change stops the bench without further adapter operations.
+- **Authoritative acceptance result (FU1-03).**
+  - The health report schema is now 3. Its `acceptance` block (also in `mongoose-sdk` output) has
+    separate `environment`, `provenance` and `operation` parts, plus `outcome` and `passed`.
+  - Provenance reasons include every bench cycle's worker. In acceptance mode, `ok` and the exit code
+    equal `acceptance.passed`.
+  - Outcomes:
+    - `adapter_bench_accepted`;
+    - `software_provenance_and_preflight_accepted` (report without an adapter: no adapter acceptance
+      implied);
+    - `expected_refusal_confirmed` (`bench --expect-refusal busy`, which starts no worker);
+    - `software_provenance_only`, `rejected` and `development_only` (development runs never claim
+      eligibility).
+- **Strict parent-side report validation (FU1-04).** `validate_report` checks:
+  - required fields, types and mode, and the recorded digest;
+  - the package summary, the expected and observed hashes and the resolved path;
+  - the complete fingerprint, compared with the parent's;
+  - checkpoints: unique, in canonical order, every required stage present, boolean results;
+  - consistency between `eligible`, the reasons and the checkpoints.
+
+  Malformed input of any type yields a problem list and never an uncontrolled exception.
 
 ### Busy-port drill
 The README step that used `screen` is replaced by an `O_PATH` holder. It is intended to avoid the tty

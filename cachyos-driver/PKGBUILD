@@ -21,10 +21,10 @@ sha256sums=('SKIP'
             '42e2ce6819496fca9a8482557d1c5fd1d2d7b6d372d9a4fcd945834f3845fa4b'
             'fe24cc73d76719030e5e031afd01c037445956af6919532b42a2c73a188b8b67'
             '36e6db56c80f78983d66c4cfeb7168b41f188865f79a887deca9354cefa407f0'
-            '9e886a7686d78c62826e1639e7a3f01a3fc889524e29e35c7cc70771bd50e9d1'
+            'fc41263448977548fbd3115ede306cbcffe679939c1a2d7a90d085212626a4a8'
             '6e258516d10bacf58dbe24a4285b4fd6b630d1085c1afa0d1883088fb7427bb0'
-            '95ebef283c89b7f3f694816383b6d7a6da3bd0c7401baab80d2f8480a1282081'
-            'f60d3fb4a4b756eba8808f4a7d4a616fd83386e720e9e08f8bf5712ba9a07ddd')
+            '7eb1743ecfda608d666d5d9c726d9f7d18b5d072045134f59b300f5483f187ed'
+            '936c1205f72c9e0659ff051affa8ab0310737374f70730926dc3bd9a92f68e8b')
 
 # Every file upstream `cmake --install` produces, assigned to exactly one package (paths below the root).
 _main_files=(
