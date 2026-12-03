@@ -21,7 +21,7 @@ stable.** The v0.2.2 handoff is kept below as history.
 | Area | Change | Files |
 |---|---|---|
 | FU-1 core | `provenance.py`: pinned-archive reference (`build_reference`), exact archive reading via bsdtar `@-` + `tarfile`, bounded tools (`run_bounded`), `AcceptanceCheck` with stages `preload`/`postload`/`before_open`/`after_close`, `/proc/self/maps` parsing and identity (`parse_maps`, `mapping_problems`), `validate_report` for worker reports, `development_report`, standalone `main()` | `mongoose_j2534/provenance.py` |
-| Health | `--package`/`--package-sha256`; the parent gates before any worker; the worker builds its own check (`acceptance_check()`), with no load on a pre-load failure and no open on a post-load or before-open failure; the after-close check is part of the verdict; the parent validates each worker report; the same reference every bench cycle; a changed library between cycles fails; report schema 2 with `provenance` and combined `acceptance` | `mongoose_j2534/health.py` |
+| Health | `--package`/`--package-sha256`; the parent gates before any worker; the worker builds its own check (`acceptance_check()`), with no load on a pre-load failure and no open on a post-load or before-open failure; the after-close check is part of the verdict; the parent validates each worker report; the same reference every bench cycle; the parent re-checks the file before every cycle and passes its fingerprint to each worker, which refuses before load or open on a change; report schema 3 with `provenance` and an `acceptance` block (environment / provenance / operation / outcome / passed; `--expect-refusal busy`) | `mongoose_j2534/health.py` |
 | SDK CLI | The same sequence for `exports`/`probe`; acceptance failures exit 1, with the provenance report on stderr | `mongoose_j2534/__main__.py` |
 | Tests | 27 provenance tests (synthetic trees/archives, fake bsdtar for timeout/oversize/failure, real-bsdtar zstd case) and 15 integration tests (Driver replaced by a call recorder; worker and SDK gating; consistency; bench cycles; malformed worker reports; O_PATH holder); 2 new packaging tests | `test_provenance.py`, `test_acceptance.py`, `test_packaging.py` |
 | Packaging | 0.2.3; `libarchive` dependency; tarball/script/checksums/`check()` include the new module and tests | `PKGBUILD`, `make-sdk-tarball.sh`, tarball |
@@ -60,16 +60,32 @@ Design notes for review:
 - **Not run:** CachyOS build, namcap and install; vcan tests; Tk GUI tests; Windows; adapter (gates C–D);
   vehicle; the O_PATH holder on a real ttyACM node and its USB behaviour; Python-upgrade acceptance.
 
+## GPT-FU1-01..04 corrections (2026-12-03, implementation `99261a2`)
+
+- FU1-01: README step 2 is a fail-closed subshell that runs `provenance.py` from the reviewed checkout (never
+  archive code), refuses a malformed digest, checks `git diff`, and prints `step2-exit`. The verifier
+  compares the digest before bsdtar starts and self-checks against the archive copy. Exit codes are 0/1/2/3.
+- FU1-02: `--expect-library-fingerprint` from the parent is a continuity check only. The worker still
+  rebuilds its own reference and refuses before load and before open on a change, and the parent runs
+  `file_unchanged()` before each bench cycle.
+- FU1-03: health schema 3; `acceptance_summary()` is the single verdict for health and the SDK. Every
+  cycle's provenance problems feed it, and the exit code and `ok` equal `passed`. A no-adapter report is
+  `software_provenance_only`, and `--expect-refusal busy` gives `expected_refusal_confirmed`.
+- FU1-04: `validate_report()` is strict and never raises.
+- Evidence: `TEST-RESULTS.txt` (174 tests, 15/15 mutants caught, makepkg, real-tool E2E).
+
 ## Known limitations (also in every acceptance report)
 
 - File and mapping identity, not attestation of every mapped byte. Dependencies (libstdc++, libgcc_s,
   libc) and the Python interpreter are not verified.
-- A modified installed verifier cannot attest to itself. The standalone check from the pinned archive is
-  the independent path, but it still trusts the interpreter and the standard library.
+- A modified installed verifier cannot attest to itself. The standalone check run from the reviewed Git
+  checkout (unmodified per `git diff`, self-compared with the archive's copy) is the independent path, but it still trusts the interpreter and the standard library.
 - Trust rests on the digest recorded at build time. The code cannot tell whether a digest was recorded
   honestly and independently; gate E review must match it to the build log.
 - A check-to-load race remains, narrowed by the fingerprint and mapping checks. There is no protection
   against a compromised privileged host or a modified pacman database (pacman evidence is supplementary).
+- The worker's expected fingerprint is supplied by the parent and is only a continuity check, not
+  provenance. These checks are not cryptographic attestation of a running process.
 - The O_PATH drill tests only the health tool's holder refusal. Its USB silence is unverified, and
   upstream `flock`/`TIOCEXCL` is not exercised.
 

@@ -45,10 +45,26 @@ Windows acceptance are required before considering live activation.
 |---|---|---|
 | XC90 Workbench | 0.1.49 | from main (PR #4); Linux offline suites pass; Windows 7 acceptance open |
 | Diagnostic Data Collector | 0.6.1 | from main (PR #4); Linux suites pass; Windows acceptance open |
-| Mongoose JLR for CachyOS | 0.2.2 on main; **0.2.3 acceptance candidate** on `feature/mongoose-v0.2.3-acceptance` | FU-1 integrated and software-verified in a container (draft PR, not merged). Not hardware-validated, not production-ready |
+| Mongoose JLR for CachyOS | 0.2.2 on main; **0.2.3 acceptance candidate** on `feature/mongoose-v0.2.3-acceptance` | FU-1 integrated; GPT-FU1-01..04 review corrections applied (PR #5, draft, not merged); software-verified in a container. Not hardware-validated, not production-ready |
 
 ## Recently done
 
+- 2026-12-03, Claude: **GPT-FU1-01..04 acceptance-review corrections** on `feature/mongoose-v0.2.3-acceptance`
+  (PR #5; implementation `99261a2`, docs follow; version stays 0.2.3; not merged).
+  - FU1-01: README step 2 runs the verifier from the reviewed checkout and fails closed (digest format,
+    `git diff`, printed `step2-exit`). The digest is checked before bsdtar starts, there is a verifier
+    self-check, and exit codes are 0/1/2/3.
+  - FU1-02: the parent passes its fingerprint to each worker, which refuses before load and open on a
+    change; the parent re-checks the file between cycles.
+  - FU1-03: health schema 3 with an `acceptance` block (environment / provenance / operation / outcome /
+    passed); exit code and `ok` equal `passed`; `bench --expect-refusal busy`.
+  - FU1-04: strict `validate_report` that never raises.
+  - Verified here (Ubuntu container):
+    - 174 driver tests; 15/15 mutants caught; ASan+UBSan;
+    - reproducible tarball; makepkg of all three packages;
+    - throwaway install and removal;
+    - real-tool E2E: step 2 positive plus 4 fail-closed cases; SDK and health outcomes; negatives.
+    The repo suites equal main's. Not run: CachyOS, adapter, vehicle. Details: `cachyos-driver/TEST-RESULTS.txt`.
 - 2026-12-03, Claude: **FU-1 production integration → CachyOS tooling 0.2.3 acceptance candidate** on
   `feature/mongoose-v0.2.3-acceptance` (implementation `fd68ec4`; docs follow; draft PR opened, not merged).
   - `mongoose_j2534/provenance.py` implements F1–F3 and F4–F12: a reference from the retained makepkg
@@ -196,7 +212,7 @@ Reported total = with-Tk total − 65 + 5.
 | Workbench, no Tk | same | 405 run, 6 errors, all `No module named 'tkinter'` (0.1.49; verified by Claude on main and after the merge) |
 | Workbench, Windows 7 | `py -3.8-32 -m unittest discover -s tests` in `workbench\` | 465 expected; not yet run on Windows |
 | Collector | `(cd data-collector && python3 -m unittest discover)` | 93, OK (0.6.1) |
-| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native)` | 105 run, OK; 5 native tests skip unless `MONGOOSE_TEST_LIBRARY` names a built `.so` (0.2.2 with PR #3 corrections) |
+| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native test_provenance test_acceptance)` | 174 run, OK; 5 native tests skip unless `MONGOOSE_TEST_LIBRARY` names a built `.so` (0.2.3 candidate, PR #5; main 0.2.2: 105) |
 | Evidence helper | `(cd tools/evidence && python3 -m unittest -v test_xc90_evidence)` | 13, OK |
 | Python 3.8 grammar | see `AGENTS.md` | ok |
 
@@ -215,7 +231,7 @@ format-valid synthetic VINs such as `YV1TEST0000000001`.
 
 ## Open questions for the owner
 
-0. CachyOS driver: FU-1 is implemented in the 0.2.3 candidate (draft PR). Next: ChatGPT's independent review,
+0. CachyOS driver: FU-1 and the GPT-FU1-01..04 corrections are in the 0.2.3 candidate (PR #5, draft). Next: ChatGPT's re-review,
    then the owner runs gates A–D on CachyOS (`cachyos-driver/README.md` procedure; OBD disconnected),
    recording the package digest at build time, then gate E sign-off. Owner supplies sanitized evidence; no
    vehicle-connected testing is approved.

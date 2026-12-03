@@ -1,4 +1,67 @@
 Mongoose JLR CachyOS edition 0.2.3 (acceptance candidate) - test record (Claude, 2026-12-03)
+
+== Independent acceptance review corrections GPT-FU1-01..04 (implementation commit 99261a2) ==
+Same environment as below (Ubuntu 24.04 container, NOT CachyOS; Python 3.13.18; no Tk, vcan, adapter or vehicle).
+core.py, abi.py, the upstream pin d146b1e, workbench/ and data-collector/: unchanged (git diff vs origin/main empty).
+
+Driver tooling, 174 tests:
+  with MONGOOSE_TEST_LIBRARY=<gcc build>: test_doctor 15, test_sdk 37, test_health 42, test_packaging 10,
+    test_native 5, test_provenance 36, test_acceptance 29 -> all OK
+  without it, -W error::ResourceWarning: Ran 174, OK (skipped=5: native tests)
+  test_sdk + test_native vs the GCC ASan+UBSan library: 42 OK, no sanitizer reports
+  extracted mongoose-python-sdk-0.2.3.tar.gz: 144 OK; make-sdk-tarball.sh rerun -> byte-identical
+    (sha256 fc41263448977548fbd3115ede306cbcffe679939c1a2d7a90d085212626a4a8)
+  New regression tests (one per condition): strict validate_report (missing fields, wrong types, mode, digest,
+    package summary, hashes, resolved path, fingerprint shape/type/mismatch, duplicate, out-of-order, unknown,
+    missing and non-boolean checkpoints, eligibility contradicting reasons or checkpoints, ineligible without a
+    reason, a 500-case fuzz and a hostile mapping that raises -> never an uncontrolled exception); worker
+    refuses before load and before open on a changed fingerprint; parent passes its fingerprint; malformed
+    --expect-library-fingerprint exits 2; parent stops the bench between cycles; acceptance outcomes and
+    exit/JSON agreement for report without and with an adapter, bench accepted, after-close failure, timeout,
+    development bench, expected busy refusal, provenance failure, SDK exports/probe; standalone exit codes 0/1/2/3,
+    digest checked before bsdtar starts, verifier_source_mismatch; README step 2 executed in bash with a
+    booby-trapped archive (mismatched, invalid, missing, uppercase and swapped digests): archive code never
+    runs, printed step2-exit nonzero.
+  Mutation check (scratch copies, each safeguard removed alone, 15 mutants): worker preload and before-open
+    fingerprint checks, parent between-cycle gate, fingerprint passed to worker, passed ignoring provenance,
+    cycle problems dropped from provenance, summary environment from a separate source, expected refusal
+    starting workers, duplicate-checkpoint, ordering and eligibility-consistency checks, fingerprint vs parent,
+    exception guard, verifier self-check, internal-error exit 3 -> all 15 caught. (Two survived the first run
+    - before-open fingerprint reason and the exception guard; tests were added and both are now caught.)
+
+Native: ctest gcc, gcc-ASan+UBSan, clang -Werror: 16 passed, 3 skipped each (no vcan). Exports 14.
+
+Packaging: checksums regenerated; bash -n PKGBUILD ok; makepkg -C (Arch default flags by hand, -d, --holdver,
+  local verified git mirror): exit 0, 0 warnings, check(): ctest 19/19 run (16 pass + 3 skip), doctor 15 OK,
+  SDK-side 149 OK, exports 14; three packages built (0.2.3-1).
+  Build-time digest of the default package here:
+    09697d9e614c152933697afecc9dbefd8d2899b2dd4a74c8f202f2d85aa2d8aa (environment-specific; record your own)
+  Throwaway root: pacman -U of all three ok; default package has 0 transmit tools/units; removing the main
+    package alone refused; full removal leaves 0 packages, 0 files.
+
+Real-tool end-to-end (default package installed into this disposable container root with pacman -Udd
+--noscriptlet, -Qkk 0 altered; removed afterwards, 0 files left):
+  README step 2 exactly as written (verifier from this checkout at 99261a2, git diff clean) -> step2-exit=0, eligible
+    wrong recorded digest -> step2-exit=1, package_digest_mismatch; empty digest -> step2-exit=1 before Python;
+    locally modified checkout verifier -> step2-exit=1 (git diff); verifier differing from the archive copy ->
+    exit 1, verifier_source_mismatch
+  mongoose-sdk exports (acceptance) -> exit 0, passed, software_provenance_accepted, adapter_tested false
+  mongoose-health report (acceptance, no adapter) -> exit 1, ok false, software_provenance_only, problem no_device
+    (provenance eligible; adapter acceptance not implied)
+  mongoose-health bench, and bench --expect-refusal busy, as root without an adapter -> exit 1,
+    software_provenance_only, problem root, no worker started
+  development report -> exit 1, development_only; wrong digest -> rejected, package_digest_mismatch;
+  installed health.py modified -> rejected (sdk_source_modified, sdk_bytecode_modified), native library not loaded;
+  LD_PRELOAD -> rejected, environment_ineligible; restored -> exit 0, passed.
+
+Repository: workbench 405 run, 6 errors all "No module named 'tkinter'" (= main); collector 93 OK; evidence 13 OK;
+  both manifests OK; Python 3.8 grammar ok; driver 3.11 grammar ok. scan-sensitive: see the handoff entry.
+
+NOT run: CachyOS makepkg/namcap/pacman; vcan CTests; Tk GUI tests; Windows; the adapter (gates C-D, so no
+  real bench cycle, busy refusal or between-cycle change against hardware) or a vehicle; the O_PATH holder on a
+  real ttyACM node; MJ-04 Python-upgrade acceptance.
+
+== Earlier record: FU-1 integration (commit fd68ec4) ==
 Implementation commit fd68ec4 on feature/mongoose-v0.2.3-acceptance (base 2fed5aa). Earlier records: git history.
 Environment: Ubuntu 24.04 container (NOT CachyOS), x86_64, Python 3.13.18, GCC 13.3.0, Clang 18.1.3, CMake 3.28.3,
 bsdtar 3.7.2 (libarchive 3.7.2, libzstd 1.5.5), makepkg/pacman 6.0.2 (Ubuntu packages), systemd 255.
