@@ -45,9 +45,25 @@ Windows acceptance are required before considering live activation.
 |---|---|---|
 | XC90 Workbench | 0.1.49 | from main (PR #4); Linux offline suites pass; Windows 7 acceptance open |
 | Diagnostic Data Collector | 0.6.1 | from main (PR #4); Linux suites pass; Windows acceptance open |
-| Mongoose JLR for CachyOS | 0.2.2 (development) | PR #3 merged with owner approval; 0.2.3 preparation only. Not hardware-validated, not production-ready |
+| Mongoose JLR for CachyOS | 0.2.2 on main; **0.2.3 acceptance candidate** on `feature/mongoose-v0.2.3-acceptance` | FU-1 integrated and software-verified in a container (draft PR, not merged). Not hardware-validated, not production-ready |
 
 ## Recently done
+
+- 2026-12-03, Claude: **FU-1 production integration → CachyOS tooling 0.2.3 acceptance candidate** on
+  `feature/mongoose-v0.2.3-acceptance` (implementation `fd68ec4`; docs follow; draft PR opened, not merged).
+  - `mongoose_j2534/provenance.py` implements F1–F3 and F4–F12: a reference from the retained makepkg
+    archive plus the build-time digest (never computed); exact archive members; bounded tools; SDK
+    source, bytecode and entry-point integrity; stray-artifact rejection; `/proc/self/maps` identity
+    after load, before open and after close; redacted reports.
+  - `mongoose-health report|bench` and `mongoose-sdk exports|probe` gain `--package`/`--package-sha256`
+    acceptance mode: no load on a pre-load failure, no open on a post-load failure, and a failure after
+    close fails the run. The parent validates every worker report.
+  - The README busy-port drill now uses an O_PATH holder (screen removed); its USB behaviour is unverified.
+  - Verified in an Ubuntu container: 149 driver tests (5 native skips without a library), upstream builds,
+    `makepkg -C` of all three packages, throwaway install and removal, and real-tool end-to-end runs on an
+    installed 0.2.3 package (positive and 11 negative scenarios). The repo suites equal main's.
+  - **Not verified:** CachyOS, adapter (gates C–D), vehicle. `core.py`, the upstream pin, Workbench and the
+    Collector are unchanged. See `cachyos-driver/CLAUDE_HANDOFF_MONGOOSE_JLR.md` and `TEST-RESULTS.txt`.
 
 - 2026-12-02, ChatGPT: accepted Claude's independent FU-1 prototype review (reported 16/16 tests, real bsdtar 3.7.2/zstd archive extraction and pacman 6.0.2 ownership scenarios in a disposable environment; no CachyOS or hardware runs). Updated `cachyos-driver/review/V0.2.3-ACCEPTANCE.md` with F1 SDK integrity, F2 mapped device/inode verification, F3 independent build-time pin, fail-closed shell checks, and O_PATH-only holder-drill candidate. Gate B shell changes have not been run against real tools here. All findings are to be implemented in one focused integration change; propose Claude perform it in its verified build environment upon owner instruction, then ChatGPT independently reviews. Prototype remains unintegrated, package version 0.2.2; no SDK or native transport code changes in this documentation update. No hardware or vehicle approval, firmware changes, new protocol work or stable publication.
 
@@ -199,7 +215,10 @@ format-valid synthetic VINs such as `YV1TEST0000000001`.
 
 ## Open questions for the owner
 
-0. CachyOS driver: PR #3 merged. Next: implement and review FU-1, then perform native CachyOS and adapter-only acceptance under `cachyos-driver/review/V0.2.3-ACCEPTANCE.md`. Owner supplies sanitized evidence from their laptop; no vehicle-connected testing is approved.
+0. CachyOS driver: FU-1 is implemented in the 0.2.3 candidate (draft PR). Next: ChatGPT's independent review,
+   then the owner runs gates A–D on CachyOS (`cachyos-driver/README.md` procedure; OBD disconnected),
+   recording the package digest at build time, then gate E sign-off. Owner supplies sanitized evidence; no
+   vehicle-connected testing is approved.
 1. Approve changing the J2534 read strategy (~109 ms replies are mostly the 100 ms read
    timeout)? Not required now.
 2. Live activation and physical testing remain separate owner decisions after independent
@@ -231,6 +250,12 @@ All must hold before a physical trial; none is waived by a closed gate:
    confirms the result.
 
 ## Owner decisions
+
+- 2026-12-03 (CachyOS driver): approved the FU-1 production integration (Claude's F1–F3 and the
+  lower-severity corrections), O_PATH busy-drill design and hardware-independent testing, and v0.2.3
+  candidate packaging, with push to `feature/mongoose-v0.2.3-acceptance` and a draft PR. No merge,
+  stable release, `core.py` change, upstream change, new protocol, simulated adapter, hardware or vehicle
+  work, firmware change or automatic recovery.
 
 - 2026-12-02, owner: "I approve merging PR #3 into main as Mongoose JLR CachyOS v0.2.2, an experimental development release. Do not publish it as hardware-validated or stable. Proceed with preparing v0.2.3 Native CachyOS and Adapter Acceptance." Executed merge `ff606a5`; no stable release, vehicle operation or firmware change authorized.
 

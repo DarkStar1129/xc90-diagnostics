@@ -1,5 +1,26 @@
 # FU-1 review candidate — 2026-12-02
 
+> **Superseded by the production integration in v0.2.3 (2026-12-03, Claude).** This directory is kept
+> unchanged as review evidence (prototype blobs `c812e7d6…`, `90cddc7e…`). The production code is
+> `cachyos-driver/mongoose_j2534/provenance.py`, with its tests in `cachyos-driver/test_provenance.py`
+> and `cachyos-driver/test_acceptance.py`. Disposition of Claude's prototype review findings:
+>
+> | Finding | Disposition in v0.2.3 |
+> |---|---|
+> | F1 SDK integrity | Every SDK `.py`, packaged `.pyc` and entry point is compared with the pinned archive. Stray module files, directories and symlinks are rejected. Imported modules must come from the verified copy. A standalone verifier runs from the archive (README acceptance step 2) |
+> | F2 mapped library | `/proc/self/maps` device, inode and path checks, plus an unchanged fingerprint including ctime, after load, before open and after close. Missing, deleted, conflicting and path-mismatched mappings are rejected |
+> | F3 trusted pin | The digest is supplied by the user from the build-time record and never computed. The report includes the recorded digest, archive basename and `.BUILDINFO` hash |
+> | F4 error normalization | `ProvenanceError` codes for all tool and archive failures |
+> | F5 misleading reason | `owner_query_failed` / `owner_mismatch` / `installed_version_mismatch` are kept apart from reference errors; the expected hash is preserved |
+> | F6 bsdtar patterns | bsdtar only decompresses (`@-`); Python `tarfile` selects members by exact name; duplicates and wrong types are refused |
+> | F7 unbounded output | Archive (64 MiB), decompressed stream (128 MiB), pacman output (1 MiB) and tool time (30 s) are bounded |
+> | F8 gate-B shell | ChatGPT's revision was run against real tools: it passes, and fails closed on a typo |
+> | F9 report privacy | Non-system paths are redacted; the archive basename is reported, never its full path |
+> | F10 pacman symlink ownership | Documented in code and README; the resolved-path check binds the default path |
+> | F11 test gaps | 27 provenance and 15 integration tests, including a real-bsdtar zstd case, plus the real-tool end-to-end runs in TEST-RESULTS.txt |
+> | F12 dependency | `libarchive` added to the default package's `depends` |
+
+
 Status: **offline prototype tested; not integrated, not an acceptance release**.
 Baseline 8acb7ba on feature/mongoose-v0.2.3-acceptance. The source below is deliberately
 under review/proposed, not the installed SDK. The package source tree, tarball, checksums,
