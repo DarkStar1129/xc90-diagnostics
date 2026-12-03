@@ -39,15 +39,17 @@ does not declare ECM write capability. Independent review and Windows acceptance
 new backend write support or physical test is authorized. Independent review and 32-bit
 Windows acceptance are required before considering live activation.
 
-## Current component versions (main after PR #3 merge `ff606a5`)
+## Current component versions (main after PR #5 merge `542e832`)
 
 | Component | Version | Status |
 |---|---|---|
 | XC90 Workbench | 0.1.49 | from main (PR #4); Linux offline suites pass; Windows 7 acceptance open |
 | Diagnostic Data Collector | 0.6.1 | from main (PR #4); Linux suites pass; Windows acceptance open |
-| Mongoose JLR for CachyOS | 0.2.2 on main; **0.2.3 acceptance candidate** on `feature/mongoose-v0.2.3-acceptance` | FU-1 integrated; GPT-FU1-01..04 review corrections applied (PR #5, draft, not merged); software-verified in a container. Not hardware-validated, not production-ready |
+| Mongoose JLR for CachyOS | **0.2.3 acceptance candidate** on main | PR #5 merged with owner approval; FU-1 and GPT-FU1-01..04 accepted through independent source review; container software tests reported by Claude. Native CachyOS and USB-only hardware acceptance pending. Not stable or hardware-validated |
 
 ## Recently done
+
+- ChatGPT: verified PR #5 at `eacd62b936567a3ffe118b51f68f1b4675350ab4`, accepted the four final corrections through source review, then merged with the owner's explicit approval at `542e832429015c381fcfcf0b96fd0a6e9acccdbc`. No tag or release published. Prepared `cachyos-driver/review/V0.2.3-OWNER-QUICKSTART.md` for gates A–D, separate reviewed checkout and private evidence; all actual host/adapter testing remains pending. Recorded FU-6 (strict worker operational-step schema and consistency) for 0.3.1 in `LINUX_NATIVE.md`. Manually verify each cycle's operation list and cleanup in gate E until fixed. No new runtime/packaging/vehicle code, tests, hardware operations, firmware or live vehicle approval.
 
 - 2026-12-03, Claude: **GPT-FU1-01..04 acceptance-review corrections** on `feature/mongoose-v0.2.3-acceptance`
   (PR #5; implementation `99261a2`, docs follow; version stays 0.2.3; not merged).
@@ -212,7 +214,7 @@ Reported total = with-Tk total − 65 + 5.
 | Workbench, no Tk | same | 405 run, 6 errors, all `No module named 'tkinter'` (0.1.49; verified by Claude on main and after the merge) |
 | Workbench, Windows 7 | `py -3.8-32 -m unittest discover -s tests` in `workbench\` | 465 expected; not yet run on Windows |
 | Collector | `(cd data-collector && python3 -m unittest discover)` | 93, OK (0.6.1) |
-| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native test_provenance test_acceptance)` | 174 run, OK; 5 native tests skip unless `MONGOOSE_TEST_LIBRARY` names a built `.so` (0.2.3 candidate, PR #5; main 0.2.2: 105) |
+| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native test_provenance test_acceptance)` | 174 run, OK; 5 native tests skip unless `MONGOOSE_TEST_LIBRARY` names a built `.so` (0.2.3 candidate on main, PR #5; previous 0.2.2: 105; Claude reported, not rerun by ChatGPT) |
 | Evidence helper | `(cd tools/evidence && python3 -m unittest -v test_xc90_evidence)` | 13, OK |
 | Python 3.8 grammar | see `AGENTS.md` | ok |
 
@@ -231,10 +233,7 @@ format-valid synthetic VINs such as `YV1TEST0000000001`.
 
 ## Open questions for the owner
 
-0. CachyOS driver: FU-1 and the GPT-FU1-01..04 corrections are in the 0.2.3 candidate (PR #5, draft). Next: ChatGPT's re-review,
-   then the owner runs gates A–D on CachyOS (`cachyos-driver/README.md` procedure; OBD disconnected),
-   recording the package digest at build time, then gate E sign-off. Owner supplies sanitized evidence; no
-   vehicle-connected testing is approved.
+0. CachyOS driver: PR #5 merged. Next: owner runs gates A–C on CachyOS per `cachyos-driver/review/V0.2.3-OWNER-QUICKSTART.md`, then reviews preflight before gate D (USB only, OBD disconnected), with recorded build-time package digest and manual worker-step checks; gate E sign-off pending. Share sanitized summaries only. Vehicle communication and all existing write gates remain closed.
 1. Approve changing the J2534 read strategy (~109 ms replies are mostly the 100 ms read
    timeout)? Not required now.
 2. Live activation and physical testing remain separate owner decisions after independent
@@ -266,6 +265,8 @@ All must hold before a physical trial; none is waived by a closed gate:
    confirms the result.
 
 ## Owner decisions
+
+- Owner: "I approve merging PR #5 into main as Mongoose JLR CachyOS v0.2.3, an experimental acceptance candidate. Do not publish it as stable or hardware-validated. Record the remaining worker-step validation observation for v0.3.1. Proceed with preparing native CachyOS and adapter-only acceptance." Executed merge `542e832`. Acceptance preparation only by ChatGPT; actual testing belongs to the owner. No firmware changes, vehicle operations, new protocols, automatic recovery, or stable publication authorized.
 
 - 2026-12-03 (CachyOS driver): approved the FU-1 production integration (Claude's F1–F3 and the
   lower-severity corrections), O_PATH busy-drill design and hardware-independent testing, and v0.2.3
@@ -318,6 +319,8 @@ All must hold before a physical trial; none is waived by a closed gate:
   Independent review and Windows acceptance are prerequisites, not automatic authorization.
 
 ## Next suggested steps (in order)
+
+Driver: complete native CachyOS and adapter-only acceptance (gates A–E) before starting 0.3.0 Windows/Linux comparison. The owner guide is `cachyos-driver/review/V0.2.3-OWNER-QUICKSTART.md`; FU-6 is deferred to 0.3.1. The following application tasks are separate and retain their existing gates.
 
 1. PR #2 merged as the corrected baseline; the approval is recorded above.
 2. Review the separate 0.1.49 source import and its synthetic coverage for C1–C5. Keep the

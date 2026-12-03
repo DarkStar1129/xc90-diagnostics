@@ -40,6 +40,17 @@ Collector 0.5.7, CachyOS tooling 0.2.1).
   - 0.3.1: isolate doctor's library check; keep valid partial data on other terminating errors (after
     confirming upstream's contract); stronger identity at the native boundary (upstream-first); bind only
     the functions the SDK uses.
+- **FU-6 (0.3.1, owner-approved deferral after PR #5): strict worker operational-step validation.**
+  Provenance schema validation is present, but the separate `steps` payload and cleanup evidence are
+  not comprehensively validated by the parent. Require a well-typed, finite, nonnegative duration and
+  boolean result for each expected unique ordered operation; validate required library/open/version/
+  battery_mv/close values, reject missing/duplicate/unexpected steps, contradictory success/cleanup,
+  malformed errors, timeouts and incomplete sequences without exceptions or false acceptance. Keep
+  expected-refusal and no-adapter outcomes separate; no new adapter operations. Add targeted regression
+  tests for missing or malformed steps despite eligible provenance, failed or absent close, contradictory
+  `ok`/exit/result, and malformed timing data. Until then, manually inspect every cycle and require
+  explicit successful open, version, battery_mv, close, all provenance checkpoints, and
+  `cleanup_confirmed: true` before gate E. No aggregate-only hardware acceptance.
 
 ## Capability matrix
 

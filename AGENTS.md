@@ -10,7 +10,7 @@ Markdown, so any assistant can follow them.
 |---|---|---|---|
 | XC90 Workbench | `workbench/` | Windows 7, 32-bit Python 3.8.10, Tk; offline features also on Linux | 0.1.49 |
 | Diagnostic Data Collector | `data-collector/` | Windows 7 VIDA laptop, Python 3.8.10 | 0.6.1 |
-| Mongoose JLR for CachyOS | `cachyos-driver/` | x86_64 CachyOS, Python 3.11+ | 0.2.3 acceptance candidate on `feature/mongoose-v0.2.3-acceptance` (main: 0.2.2); not hardware-validated |
+| Mongoose JLR for CachyOS | `cachyos-driver/` | x86_64 CachyOS, Python 3.11+ | 0.2.3 acceptance candidate on main (PR #5 merged); not hardware-validated |
 | Evidence helper | `tools/evidence/` | Linux or Windows, Python 3.8+ | — |
 
 Vehicle: 2007 Volvo XC90 3.2 AWD (P2). Adapter: MongoosePro JLR. VIDA 2014D runs on a
