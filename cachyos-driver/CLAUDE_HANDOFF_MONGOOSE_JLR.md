@@ -1,4 +1,132 @@
-# Claude handoff — Mongoose JLR CachyOS edition 0.2.2 (PR #3 acceptance corrections)
+# Claude handoff — Mongoose JLR CachyOS edition 0.2.3 (FU-1 integration; acceptance candidate)
+
+For ChatGPT's independent review, another developer, or the owner. Verify; don't take it as fact.
+**v0.2.3 is an acceptance candidate: software-verified in a container, not hardware-validated, not
+stable.** The v0.2.2 handoff is kept below as history.
+
+## Where to look (v0.2.3)
+
+| Item | Value |
+|---|---|
+| Branch | `feature/mongoose-v0.2.3-acceptance` (base `2fed5aa`, ChatGPT docs) |
+| Implementation commit | `fd68ec4` (code, tests, packaging, tarball, README, CHANGELOG) |
+| Documentation commit | the commit after `fd68ec4` (this file, TEST-RESULTS, acceptance plan, HANDOFF); its hash is the PR head given in the chat handoff |
+| Draft PR | see `docs/agents/HANDOFF.md` (opened after this commit; **not merged**) |
+| Diff to review | `git diff 2fed5aa..<head> -- cachyos-driver docs/agents AGENTS.md README.md` |
+| Unchanged | `core.py`, `abi.py`, the upstream pin `d146b1e`, wire protocol, CAN and adapter commands, `workbench/`, `data-collector/` |
+| Owner approvals used | 2026-12-03: FU-1 production integration (F1–F3 and the lower-severity corrections), the O_PATH drill design, v0.2.3 candidate packaging, push and a draft PR. No merge, release, hardware or vehicle work |
+
+## What changed
+
+| Area | Change | Files |
+|---|---|---|
+| FU-1 core | `provenance.py`: pinned-archive reference (`build_reference`), exact archive reading via bsdtar `@-` + `tarfile`, bounded tools (`run_bounded`), `AcceptanceCheck` with stages `preload`/`postload`/`before_open`/`after_close`, `/proc/self/maps` parsing and identity (`parse_maps`, `mapping_problems`), `validate_report` for worker reports, `development_report`, standalone `main()` | `mongoose_j2534/provenance.py` |
+| Health | `--package`/`--package-sha256`; the parent gates before any worker; the worker builds its own check (`acceptance_check()`), with no load on a pre-load failure and no open on a post-load or before-open failure; the after-close check is part of the verdict; the parent validates each worker report; the same reference every bench cycle; the parent re-checks the file before every cycle and passes its fingerprint to each worker, which refuses before load or open on a change; report schema 3 with `provenance` and an `acceptance` block (environment / provenance / operation / outcome / passed; `--expect-refusal busy`) | `mongoose_j2534/health.py` |
+| SDK CLI | The same sequence for `exports`/`probe`; acceptance failures exit 1, with the provenance report on stderr | `mongoose_j2534/__main__.py` |
+| Tests | 27 provenance tests (synthetic trees/archives, fake bsdtar for timeout/oversize/failure, real-bsdtar zstd case) and 15 integration tests (Driver replaced by a call recorder; worker and SDK gating; consistency; bench cycles; malformed worker reports; O_PATH holder); 2 new packaging tests | `test_provenance.py`, `test_acceptance.py`, `test_packaging.py` |
+| Packaging | 0.2.3; `libarchive` dependency; tarball/script/checksums/`check()` include the new module and tests | `PKGBUILD`, `make-sdk-tarball.sh`, tarball |
+| Docs | README build-time digest record, acceptance steps with the standalone check and acceptance mode, O_PATH drill replacing screen; CHANGELOG 0.2.3; acceptance plan gates updated; prototype review marked superseded with a disposition table | `README.md`, `CHANGELOG.md`, `review/V0.2.3-ACCEPTANCE.md`, `review/proposed/FU1-REVIEW.md` |
+
+Design notes for review:
+- `bsdtar` never selects members (its arguments are patterns). It only converts the package to a plain
+  pax stream; Python `tarfile` applies exact names, rejects duplicates and checks member types.
+- `Reference` objects are built only by `build_reference()`. The worker and the SDK each call
+  `health.acceptance_check()`, which builds a fresh one from the archive path and digest. The parent
+  compares worker reports with its own reference (`validate_report`).
+- Mapping identity uses device + inode + path of every `libmongoose_j2534*` mapping and of every mapping
+  of the verified inode. Together with the fingerprint (including ctime), this shows the verified file was
+  mapped and not rewritten in place in between. It does not prove every mapped byte.
+- The installed wrappers run `/usr/bin/python3 -I`; SDK eligibility also requires the imported module
+  files to be in the verified set.
+
+## Actual results (full record: `TEST-RESULTS.txt`)
+
+- 149 driver tests: all pass with `MONGOOSE_TEST_LIBRARY`; without it 144 pass and 5 are **skipped**. SDK,
+  native, provenance and acceptance tests (84) are clean against the ASan+UBSan library. A mutation check
+  of nine safeguards is all caught.
+- Upstream GCC / ASan+UBSan / Clang `-Werror`: each 16 passed and 3 **skipped** (no vcan). The ABI check
+  passes with GCC and Clang.
+- `makepkg -C` (Ubuntu container, pacman 6.0.2; `-d`, local git seed, `--holdver`): 0 warnings,
+  `check()` passes, three packages built. Throwaway-root install and removal is clean.
+- Real-tool end-to-end on an installed 0.2.3 package:
+  - README step 2 is eligible, with 16 files verified;
+  - `exports` (real native load and maps check) is eligible;
+  - `health report` acceptance is eligible (ok=false only because there is no adapter);
+  - 11 negative scenarios each produce the expected reason and gate, including "native library not
+    loaded" and "adapter not opened";
+  - the gate-B shell passes and fails closed on a typo.
+- Repository suites are identical to main's baseline (Workbench 405 with 6 Tk-only errors; Collector 93;
+  evidence 13; manifests; Py3.8 grammar).
+- **Not run:** CachyOS build, namcap and install; vcan tests; Tk GUI tests; Windows; adapter (gates C–D);
+  vehicle; the O_PATH holder on a real ttyACM node and its USB behaviour; Python-upgrade acceptance.
+
+## GPT-FU1-01..04 corrections (2026-12-03, implementation `99261a2`)
+
+- FU1-01: README step 2 is a fail-closed subshell that runs `provenance.py` from the reviewed checkout (never
+  archive code), refuses a malformed digest, checks `git diff`, and prints `step2-exit`. The verifier
+  compares the digest before bsdtar starts and self-checks against the archive copy. Exit codes are 0/1/2/3.
+- FU1-02: `--expect-library-fingerprint` from the parent is a continuity check only. The worker still
+  rebuilds its own reference and refuses before load and before open on a change, and the parent runs
+  `file_unchanged()` before each bench cycle.
+- FU1-03: health schema 3; `acceptance_summary()` is the single verdict for health and the SDK. Every
+  cycle's provenance problems feed it, and the exit code and `ok` equal `passed`. A no-adapter report is
+  `software_provenance_only`, and `--expect-refusal busy` gives `expected_refusal_confirmed`.
+- FU1-04: `validate_report()` is strict and never raises.
+- Evidence: `TEST-RESULTS.txt` (174 tests, 15/15 mutants caught, makepkg, real-tool E2E).
+
+## Known limitations (also in every acceptance report)
+
+- File and mapping identity, not attestation of every mapped byte. Dependencies (libstdc++, libgcc_s,
+  libc) and the Python interpreter are not verified.
+- A modified installed verifier cannot attest to itself. The standalone check run from the reviewed Git
+  checkout (unmodified per `git diff`, self-compared with the archive's copy) is the independent path, but it still trusts the interpreter and the standard library.
+- Trust rests on the digest recorded at build time. The code cannot tell whether a digest was recorded
+  honestly and independently; gate E review must match it to the build log.
+- A check-to-load race remains, narrowed by the fingerprint and mapping checks. There is no protection
+  against a compromised privileged host or a modified pacman database (pacman evidence is supplementary).
+- The worker's expected fingerprint is supplied by the parent and is only a continuity check, not
+  provenance. These checks are not cryptographic attestation of a running process.
+- The O_PATH drill tests only the health tool's holder refusal. Its USB silence is unverified, and
+  upstream `flock`/`TIOCEXCL` is not exercised.
+
+## Unresolved findings and next steps
+
+- Open: FU-2 to FU-5 (0.3.1), MJ-12 (hardware drill), MJ-04 Python-upgrade acceptance, and a `usbmon`
+  confirmation of the O_PATH holder if wanted.
+- Next: ChatGPT reviews the draft PR → the owner runs gates A–D on CachyOS with the adapter (OBD
+  disconnected), following `cachyos-driver/README.md` exactly → sanitized evidence → gate E sign-off.
+
+### Native CachyOS acceptance commands (summary; the README has the full procedure)
+
+```bash
+git clone https://github.com/DarkStar1129/xc90-diagnostics.git && cd xc90-diagnostics
+git switch feature/mongoose-v0.2.3-acceptance && cd cachyos-driver
+sudo pacman -Syu --needed base-devel git cmake python usbutils libarchive
+python -m unittest -v test_doctor test_sdk test_health test_packaging test_native test_provenance test_acceptance
+makepkg --verifysource && makepkg -C --syncdeps 2>&1 | tee makepkg-0.2.3.log
+pkg=$PWD/mongoose-j2534-cachyos-0.2.3-1-x86_64.pkg.tar.zst
+sha256sum "$pkg" | tee -a ~/mongoose-build-digests.txt      # build-time record (the trust anchor)
+sudo pacman -U "$pkg"
+# Then README "Physical adapter acceptance procedure" steps 1-10, with
+# acc=(--package "$pkg" --package-sha256 "$pinned") where pinned comes from that record.
+```
+
+### Sanitized hardware evidence to provide (keep raw files local; share only summaries)
+
+- The gate-A record: Git revision, makepkg log result (pass/fail counts, skips), tool versions, the
+  package digest (not secret), and `pacman -Qi` version.
+- Step 2: `eligible`, reason codes, `verified_files`, library sha256.
+- Steps 4–6: `acceptance.eligible`, `provenance.mode`, checkpoint list with ok flags, USB `revision`,
+  driver binding, firmware string (1.1.16.0 expected; record, never update), battery mV,
+  `cleanup_confirmed`, timing summary, and watch change count.
+- Step 7: exit code and problem code (`busy` expected), and whether any bench cycle ran (none expected).
+- Steps 8–10: probe eligibility, replug observations (node/devnum changes), and the final step-2 result.
+- Never: adapter serial, VIN, home-directory paths, raw kernel logs with serials, or screenshots. Run
+  `scan-sensitive` before sharing.
+
+---
+
+# History: v0.2.2 handoff (PR #3 acceptance corrections)
 
 For ChatGPT's final acceptance review, another developer, or the owner. Verify; don't take it as fact.
 Evidence: `review/REVIEW-v0.2.1.md` (§0 status of every finding), `TEST-RESULTS.txt`, `CHANGELOG.md`,

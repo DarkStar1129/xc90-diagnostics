@@ -39,15 +39,53 @@ does not declare ECM write capability. Independent review and Windows acceptance
 new backend write support or physical test is authorized. Independent review and 32-bit
 Windows acceptance are required before considering live activation.
 
-## Current component versions (branch `claude/gifted-dirac-74nn8r` after merging main `ce97551`)
+## Current component versions (main after PR #3 merge `ff606a5`)
 
 | Component | Version | Status |
 |---|---|---|
 | XC90 Workbench | 0.1.49 | from main (PR #4); Linux offline suites pass; Windows 7 acceptance open |
 | Diagnostic Data Collector | 0.6.1 | from main (PR #4); Linux suites pass; Windows acceptance open |
-| Mongoose JLR for CachyOS | 0.2.2 (development) | PR #3: ChatGPT **CONDITIONAL GO** as a development baseline. Not hardware-validated, not production-ready |
+| Mongoose JLR for CachyOS | 0.2.2 on main; **0.2.3 acceptance candidate** on `feature/mongoose-v0.2.3-acceptance` | FU-1 integrated; GPT-FU1-01..04 review corrections applied (PR #5, draft, not merged); software-verified in a container. Not hardware-validated, not production-ready |
 
 ## Recently done
+
+- 2026-12-03, Claude: **GPT-FU1-01..04 acceptance-review corrections** on `feature/mongoose-v0.2.3-acceptance`
+  (PR #5; implementation `99261a2`, docs follow; version stays 0.2.3; not merged).
+  - FU1-01: README step 2 runs the verifier from the reviewed checkout and fails closed (digest format,
+    `git diff`, printed `step2-exit`). The digest is checked before bsdtar starts, there is a verifier
+    self-check, and exit codes are 0/1/2/3.
+  - FU1-02: the parent passes its fingerprint to each worker, which refuses before load and open on a
+    change; the parent re-checks the file between cycles.
+  - FU1-03: health schema 3 with an `acceptance` block (environment / provenance / operation / outcome /
+    passed); exit code and `ok` equal `passed`; `bench --expect-refusal busy`.
+  - FU1-04: strict `validate_report` that never raises.
+  - Verified here (Ubuntu container):
+    - 174 driver tests; 15/15 mutants caught; ASan+UBSan;
+    - reproducible tarball; makepkg of all three packages;
+    - throwaway install and removal;
+    - real-tool E2E: step 2 positive plus 4 fail-closed cases; SDK and health outcomes; negatives.
+    The repo suites equal main's. Not run: CachyOS, adapter, vehicle. Details: `cachyos-driver/TEST-RESULTS.txt`.
+- 2026-12-03, Claude: **FU-1 production integration → CachyOS tooling 0.2.3 acceptance candidate** on
+  `feature/mongoose-v0.2.3-acceptance` (implementation `fd68ec4`; docs follow; draft PR opened, not merged).
+  - `mongoose_j2534/provenance.py` implements F1–F3 and F4–F12: a reference from the retained makepkg
+    archive plus the build-time digest (never computed); exact archive members; bounded tools; SDK
+    source, bytecode and entry-point integrity; stray-artifact rejection; `/proc/self/maps` identity
+    after load, before open and after close; redacted reports.
+  - `mongoose-health report|bench` and `mongoose-sdk exports|probe` gain `--package`/`--package-sha256`
+    acceptance mode: no load on a pre-load failure, no open on a post-load failure, and a failure after
+    close fails the run. The parent validates every worker report.
+  - The README busy-port drill now uses an O_PATH holder (screen removed); its USB behaviour is unverified.
+  - Verified in an Ubuntu container: 149 driver tests (5 native skips without a library), upstream builds,
+    `makepkg -C` of all three packages, throwaway install and removal, and real-tool end-to-end runs on an
+    installed 0.2.3 package (positive and 11 negative scenarios). The repo suites equal main's.
+  - **Not verified:** CachyOS, adapter (gates C–D), vehicle. `core.py`, the upstream pin, Workbench and the
+    Collector are unchanged. See `cachyos-driver/CLAUDE_HANDOFF_MONGOOSE_JLR.md` and `TEST-RESULTS.txt`.
+
+- 2026-12-02, ChatGPT: accepted Claude's independent FU-1 prototype review (reported 16/16 tests, real bsdtar 3.7.2/zstd archive extraction and pacman 6.0.2 ownership scenarios in a disposable environment; no CachyOS or hardware runs). Updated `cachyos-driver/review/V0.2.3-ACCEPTANCE.md` with F1 SDK integrity, F2 mapped device/inode verification, F3 independent build-time pin, fail-closed shell checks, and O_PATH-only holder-drill candidate. Gate B shell changes have not been run against real tools here. All findings are to be implemented in one focused integration change; propose Claude perform it in its verified build environment upon owner instruction, then ChatGPT independently reviews. Prototype remains unintegrated, package version 0.2.2; no SDK or native transport code changes in this documentation update. No hardware or vehicle approval, firmware changes, new protocol work or stable publication.
+
+- 2026-12-02, ChatGPT: accepted Claude's four FU-1 review notes. Offline provenance prototype and 16 passing synthetic-file tests are in `cachyos-driver/review/proposed/` with `FU1-REVIEW.md`; checked Git blob IDs against tested local files. **Not integrated or packaged**. Direct clone DNS, bsdtar/pacman/makepkg unavailable here; no native or hardware tests run. Next: independent prototype review, then health/SDK integration before and after load, README busy-port correction, tarball/checksum rebuild and full regression on a verified checkout. Do not use screen for the v0.2.3 busy-port drill; even tty open can issue CDC control-line requests. No vehicle tests or firmware changes authorized.
+
+- 2026-12-02, ChatGPT: verified final PR #3 head `f1831d4`, marked it ready and merged normally with owner approval (`ff606a5`); no tag or release published. Prepared `feature/mongoose-v0.2.3-acceptance`: `cachyos-driver/review/V0.2.3-ACCEPTANCE.md` records clean native build, independent package/library hash checks, adapter-only gates, evidence rules and FU-1 implementation criteria. Documentation only; no new software tests or hardware tests run. FU-1 remains open. All existing vehicle/write gates remain closed.
 
 - 2026-12-02, Claude: **reconciled PR #3 with main** by a normal merge of `ce97551` (Workbench 0.1.49,
   Collector 0.6.1). No rebase and no force-push.
@@ -174,7 +212,7 @@ Reported total = with-Tk total − 65 + 5.
 | Workbench, no Tk | same | 405 run, 6 errors, all `No module named 'tkinter'` (0.1.49; verified by Claude on main and after the merge) |
 | Workbench, Windows 7 | `py -3.8-32 -m unittest discover -s tests` in `workbench\` | 465 expected; not yet run on Windows |
 | Collector | `(cd data-collector && python3 -m unittest discover)` | 93, OK (0.6.1) |
-| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native)` | 105 run, OK; 5 native tests skip unless `MONGOOSE_TEST_LIBRARY` names a built `.so` (0.2.2 with PR #3 corrections) |
+| CachyOS tooling | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native test_provenance test_acceptance)` | 174 run, OK; 5 native tests skip unless `MONGOOSE_TEST_LIBRARY` names a built `.so` (0.2.3 candidate, PR #5; main 0.2.2: 105) |
 | Evidence helper | `(cd tools/evidence && python3 -m unittest -v test_xc90_evidence)` | 13, OK |
 | Python 3.8 grammar | see `AGENTS.md` | ok |
 
@@ -193,8 +231,10 @@ format-valid synthetic VINs such as `YV1TEST0000000001`.
 
 ## Open questions for the owner
 
-0. CachyOS driver 0.2.2: final acceptance and merge of PR #3 after ChatGPT's re-review. Next step: the
-   v0.2.3 adapter-only acceptance on CachyOS (README procedure; OBD disconnected).
+0. CachyOS driver: FU-1 and the GPT-FU1-01..04 corrections are in the 0.2.3 candidate (PR #5, draft). Next: ChatGPT's re-review,
+   then the owner runs gates A–D on CachyOS (`cachyos-driver/README.md` procedure; OBD disconnected),
+   recording the package digest at build time, then gate E sign-off. Owner supplies sanitized evidence; no
+   vehicle-connected testing is approved.
 1. Approve changing the J2534 read strategy (~109 ms replies are mostly the 100 ms read
    timeout)? Not required now.
 2. Live activation and physical testing remain separate owner decisions after independent
@@ -226,6 +266,14 @@ All must hold before a physical trial; none is waived by a closed gate:
    confirms the result.
 
 ## Owner decisions
+
+- 2026-12-03 (CachyOS driver): approved the FU-1 production integration (Claude's F1–F3 and the
+  lower-severity corrections), O_PATH busy-drill design and hardware-independent testing, and v0.2.3
+  candidate packaging, with push to `feature/mongoose-v0.2.3-acceptance` and a draft PR. No merge,
+  stable release, `core.py` change, upstream change, new protocol, simulated adapter, hardware or vehicle
+  work, firmware change or automatic recovery.
+
+- 2026-12-02, owner: "I approve merging PR #3 into main as Mongoose JLR CachyOS v0.2.2, an experimental development release. Do not publish it as hardware-validated or stable. Proceed with preparing v0.2.3 Native CachyOS and Adapter Acceptance." Executed merge `ff606a5`; no stable release, vehicle operation or firmware change authorized.
 
 - 2026-12-02 (CachyOS driver, ChatGPT final review of `eb612c6`): **CONDITIONAL GO** for 0.2.2 as a
   development baseline only.

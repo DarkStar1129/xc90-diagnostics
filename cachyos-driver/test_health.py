@@ -120,7 +120,9 @@ class HealthTests(unittest.TestCase):
                 self.assertFalse(r['eligible']); self.assertIn(var,r['reasons'][0]); self.assertNotIn('/secret',json.dumps(r))
     def test_report_contains_acceptance(self):
         p=self.cli('--library','/nonexistent/libmongoose_j2534.so','report'); report=json.loads(p.stdout)
-        self.assertFalse(report['acceptance']['eligible'])  # run from the source tree
+        a=report['acceptance']  # development run from the source tree: never an acceptance pass
+        self.assertEqual((a['passed'],a['outcome'],a['provenance']['mode']),(False,'development_only','development'))
+        self.assertFalse(a['environment']['eligible']); self.assertFalse(a['provenance']['eligible'])
     # GPT-MJ-04 / MJ-11: the worker opens only the adapter the parent selected.
     def stub_driver(self):
         calls=[]

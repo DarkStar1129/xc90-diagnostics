@@ -8,8 +8,8 @@ name="mongoose-python-sdk-$version"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/$name/mongoose_j2534"
 cp mongoose_j2534/__init__.py mongoose_j2534/__main__.py mongoose_j2534/abi.py mongoose_j2534/core.py \
-   mongoose_j2534/health.py "$tmp/$name/mongoose_j2534/"
-cp test_sdk.py test_health.py test_native.py mongoose-sdk mongoose-health "$tmp/$name/"
+   mongoose_j2534/health.py mongoose_j2534/provenance.py "$tmp/$name/mongoose_j2534/"
+cp test_sdk.py test_health.py test_native.py test_provenance.py test_acceptance.py mongoose-sdk mongoose-health "$tmp/$name/"
 chmod 644 "$tmp/$name"/mongoose_j2534/*.py "$tmp/$name"/test_*.py
 chmod 755 "$tmp/$name/mongoose-sdk" "$tmp/$name/mongoose-health"
 rm -f mongoose-python-sdk-*.tar.gz

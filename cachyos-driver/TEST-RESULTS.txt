@@ -1,63 +1,134 @@
-Mongoose JLR CachyOS edition 0.2.2 - test record (Claude, 2026-12-02), including the PR #3 corrections
-(GPT-MJ-01 to GPT-MJ-05). The commit that carries this file is the head given in CLAUDE_HANDOFF_MONGOOSE_JLR.md.
-Environment: Ubuntu 24.04 container (NOT CachyOS), x86_64, Python 3.13.18, GCC 13.3.0, Clang 18.1.3,
-CMake 3.28.3, makepkg/pacman 6.0.2 (Ubuntu package), systemd 255. No Tk, no vcan, no adapter, no vehicle.
-Upstream pin d146b1e (unchanged).
+Mongoose JLR CachyOS edition 0.2.3 (acceptance candidate) - test record (Claude, 2026-12-03)
 
-Driver tooling (cachyos-driver/), 105 tests:
+== Independent acceptance review corrections GPT-FU1-01..04 (implementation commit 99261a2) ==
+Same environment as below (Ubuntu 24.04 container, NOT CachyOS; Python 3.13.18; no Tk, vcan, adapter or vehicle).
+core.py, abi.py, the upstream pin d146b1e, workbench/ and data-collector/: unchanged (git diff vs origin/main empty).
+
+Driver tooling, 174 tests:
+  with MONGOOSE_TEST_LIBRARY=<gcc build>: test_doctor 15, test_sdk 37, test_health 42, test_packaging 10,
+    test_native 5, test_provenance 36, test_acceptance 29 -> all OK
+  without it, -W error::ResourceWarning: Ran 174, OK (skipped=5: native tests)
+  test_sdk + test_native vs the GCC ASan+UBSan library: 42 OK, no sanitizer reports
+  extracted mongoose-python-sdk-0.2.3.tar.gz: 144 OK; make-sdk-tarball.sh rerun -> byte-identical
+    (sha256 fc41263448977548fbd3115ede306cbcffe679939c1a2d7a90d085212626a4a8)
+  New regression tests (one per condition): strict validate_report (missing fields, wrong types, mode, digest,
+    package summary, hashes, resolved path, fingerprint shape/type/mismatch, duplicate, out-of-order, unknown,
+    missing and non-boolean checkpoints, eligibility contradicting reasons or checkpoints, ineligible without a
+    reason, a 500-case fuzz and a hostile mapping that raises -> never an uncontrolled exception); worker
+    refuses before load and before open on a changed fingerprint; parent passes its fingerprint; malformed
+    --expect-library-fingerprint exits 2; parent stops the bench between cycles; acceptance outcomes and
+    exit/JSON agreement for report without and with an adapter, bench accepted, after-close failure, timeout,
+    development bench, expected busy refusal, provenance failure, SDK exports/probe; standalone exit codes 0/1/2/3,
+    digest checked before bsdtar starts, verifier_source_mismatch; README step 2 executed in bash with a
+    booby-trapped archive (mismatched, invalid, missing, uppercase and swapped digests): archive code never
+    runs, printed step2-exit nonzero.
+  Mutation check (scratch copies, each safeguard removed alone, 15 mutants): worker preload and before-open
+    fingerprint checks, parent between-cycle gate, fingerprint passed to worker, passed ignoring provenance,
+    cycle problems dropped from provenance, summary environment from a separate source, expected refusal
+    starting workers, duplicate-checkpoint, ordering and eligibility-consistency checks, fingerprint vs parent,
+    exception guard, verifier self-check, internal-error exit 3 -> all 15 caught. (Two survived the first run
+    - before-open fingerprint reason and the exception guard; tests were added and both are now caught.)
+
+Native: ctest gcc, gcc-ASan+UBSan, clang -Werror: 16 passed, 3 skipped each (no vcan). Exports 14.
+
+Packaging: checksums regenerated; bash -n PKGBUILD ok; makepkg -C (Arch default flags by hand, -d, --holdver,
+  local verified git mirror): exit 0, 0 warnings, check(): ctest 19/19 run (16 pass + 3 skip), doctor 15 OK,
+  SDK-side 149 OK, exports 14; three packages built (0.2.3-1).
+  Build-time digest of the default package here:
+    09697d9e614c152933697afecc9dbefd8d2899b2dd4a74c8f202f2d85aa2d8aa (environment-specific; record your own)
+  Throwaway root: pacman -U of all three ok; default package has 0 transmit tools/units; removing the main
+    package alone refused; full removal leaves 0 packages, 0 files.
+
+Real-tool end-to-end (default package installed into this disposable container root with pacman -Udd
+--noscriptlet, -Qkk 0 altered; removed afterwards, 0 files left):
+  README step 2 exactly as written (verifier from this checkout at 99261a2, git diff clean) -> step2-exit=0, eligible
+    wrong recorded digest -> step2-exit=1, package_digest_mismatch; empty digest -> step2-exit=1 before Python;
+    locally modified checkout verifier -> step2-exit=1 (git diff); verifier differing from the archive copy ->
+    exit 1, verifier_source_mismatch
+  mongoose-sdk exports (acceptance) -> exit 0, passed, software_provenance_accepted, adapter_tested false
+  mongoose-health report (acceptance, no adapter) -> exit 1, ok false, software_provenance_only, problem no_device
+    (provenance eligible; adapter acceptance not implied)
+  mongoose-health bench, and bench --expect-refusal busy, as root without an adapter -> exit 1,
+    software_provenance_only, problem root, no worker started
+  development report -> exit 1, development_only; wrong digest -> rejected, package_digest_mismatch;
+  installed health.py modified -> rejected (sdk_source_modified, sdk_bytecode_modified), native library not loaded;
+  LD_PRELOAD -> rejected, environment_ineligible; restored -> exit 0, passed.
+
+Repository: workbench 405 run, 6 errors all "No module named 'tkinter'" (= main); collector 93 OK; evidence 13 OK;
+  both manifests OK; Python 3.8 grammar ok; driver 3.11 grammar ok. scan-sensitive: see the handoff entry.
+
+NOT run: CachyOS makepkg/namcap/pacman; vcan CTests; Tk GUI tests; Windows; the adapter (gates C-D, so no
+  real bench cycle, busy refusal or between-cycle change against hardware) or a vehicle; the O_PATH holder on a
+  real ttyACM node; MJ-04 Python-upgrade acceptance.
+
+== Earlier record: FU-1 integration (commit fd68ec4) ==
+Implementation commit fd68ec4 on feature/mongoose-v0.2.3-acceptance (base 2fed5aa). Earlier records: git history.
+Environment: Ubuntu 24.04 container (NOT CachyOS), x86_64, Python 3.13.18, GCC 13.3.0, Clang 18.1.3, CMake 3.28.3,
+bsdtar 3.7.2 (libarchive 3.7.2, libzstd 1.5.5), makepkg/pacman 6.0.2 (Ubuntu packages), systemd 255.
+No Tk, no vcan, no adapter, no vehicle. Upstream pin d146b1e (unchanged). core.py/abi.py unchanged.
+
+Driver tooling (cachyos-driver/), 149 tests:
   with MONGOOSE_TEST_LIBRARY=<build>/libmongoose_j2534.so:
-    test_doctor 15 OK, test_sdk 37 OK, test_health 42 OK, test_packaging 6 OK, test_native 5 OK
-  without it: Ran 105, OK (skipped=5) -> 100 executed and passed, 5 native tests SKIPPED
-  test_sdk + test_native against the GCC ASan+UBSan library (LD_PRELOAD libasan + libstdc++) -> 42 OK, no reports
-  extracted mongoose-python-sdk-0.2.2.tar.gz: test_sdk test_health test_native (with library) -> 84 OK
-  make-sdk-tarball.sh rerun -> byte-identical tarball
-  GPT-MJ-01 sweep run against core.py of the reviewed head 1c54de8 -> 16 failing cases (defect confirmed);
-    the corrected code passes all of them
+    test_doctor 15 OK, test_sdk 37 OK, test_health 42 OK, test_packaging 8 OK, test_native 5 OK,
+    test_provenance 27 OK, test_acceptance 15 OK
+  without it, with -W error::ResourceWarning: Ran 149, OK (skipped=5) -> 144 passed, 5 native tests SKIPPED
+  test_sdk + test_native + test_provenance + test_acceptance vs the GCC ASan+UBSan library: 84 OK, no reports
+  extracted mongoose-python-sdk-0.2.3.tar.gz (as check()): 126 OK
+  test_provenance includes a real-bsdtar zstd archive case (ran here and inside makepkg, not skipped)
+  Mutation check (scratch copies; each safeguard removed alone): conflicting-mapping check, unexpected-artifact
+    check, ctime in fingerprint, worker preload gate, parent validation of worker reports, SDK and worker
+    postload gates, SDK and worker before-open gates -> each caught by the suite. (An initial version of the
+    gate tests masked the postload gate; tests were corrected so each gate is pinned individually.)
 
 Native (pinned upstream, unchanged):
   GCC 13: ctest 16 passed, 3 skipped (socketcan_bridge, volvo_guide, socketcan_load: no vcan)
   GCC ASan+UBSan: ctest 16 passed, 3 skipped, no sanitizer reports
-  Clang 18 -Werror: ctest 16 passed, 3 skipped (a Clang sanitizer build is not possible here: no libclang_rt.asan)
-  mongoose-abi-check.c with gcc and clang -std=c11 -Wall -Wextra -Werror against upstream header -> pass
-  mongoose-sdk exports against the built library -> 14 exports; acceptance.eligible false (source tree, as designed)
+  Clang 18 -Werror: ctest 16 passed, 3 skipped (Clang sanitizers unavailable here: no libclang_rt.asan)
+  mongoose-abi-check.c, gcc and clang -std=c11 -Wall -Wextra -Werror against the pinned header -> pass
+  mongoose-sdk exports against the built library -> 14 exports
 
 Packaging:
-  bash -n PKGBUILD ok; test_packaging (checksums, tarball == tree, versions, manifests, drop-in, staging) ok
-  GPT-MJ-05 reproduced on the reviewed PKGBUILD: planted bytes in src/stage, `makepkg -f` without -C
-    -> exit 0 and the package contained the planted "STALE-STAGED-LIBRARY" bytes as libmongoose_j2534.so.0.1.0
-  corrected PKGBUILD, `makepkg -C`: exit 0; 0 compiler warnings; ctest 16 passed 3 skipped; doctor 15 OK;
-    SDK/health/native 84 OK; ABI check; exports 14; three packages built
-  same drill on the corrected PKGBUILD: exit 0; staged library == build output; 0 stale bytes in the package;
-    packaged library == stripped build output (sha256 9696fd90...)
-  makepkg deviations: -d (Arch dependency names absent on Ubuntu); git source seeded from a verified local
-    clone with origin set to the GitHub URL, plus --holdver (the build user cannot read the proxy CA bundle);
-    Arch default CFLAGS/CXXFLAGS/LDFLAGS supplied by hand. prepare() commit check ran.
-  pacman -U/-R into a throwaway root (-dd, no scriptlets/hooks): wrappers have "#!/usr/bin/python3 -I";
-    default package lists 0 transmit tools or units; full removal leaves 0 packages and 0 files
+  bash -n PKGBUILD ok; test_packaging ok; make-sdk-tarball.sh rerun -> byte-identical tarball
+  makepkg -C (Arch default flags supplied by hand; -d; git source seeded from a verified local clone with
+    origin = GitHub URL; --holdver): exit 0, 0 compiler warnings, 0 test warnings; ctest 16 passed 3 skipped;
+    doctor 15 OK; SDK-side 126 OK; ABI check; exports 14; three packages built (0.2.3-1).
+    Default package depends: glibc gcc-libs python libarchive; contains provenance.py + bytecode; no
+    transmit tools or units (devtools/socketcan unchanged in content).
+  Build-time digest of the default package in this environment:
+    537687b63754320ed6f7da52aee5399878cbd991e475964dfbf9a18d35db00fd (environment-specific; record your own)
+  pacman -U/-R of all three into a throwaway root (-dd, no scriptlets/hooks): ok; default package has 0
+    transmit tools/units; removing the main package while optional packages are installed is refused;
+    full removal leaves 0 packages and 0 files.
 
-Repository-wide:
-  workbench: Ran 386, 6 errors, all "No module named 'tkinter'" (recorded baseline; GUI tests need Tk)
-  data-collector: Ran 88, OK; tools/evidence: Ran 13, OK; Python 3.8 grammar ok; driver tooling 3.11 grammar ok
-  scan-sensitive on all changed files and tarball members: only the documented synthetic VIN in HANDOFF.md
+Real-tool end-to-end with the integrated implementation (default package installed into this disposable
+container's root with pacman -Udd, removed afterwards; 0 packages/files left):
+  README acceptance step 2 as written (verifier extracted from the pinned archive with a bsdtar pattern,
+    python3 -I) -> exit 0, eligible, 16 files verified (library, 6 .py, 6 .pyc, 3 entry points), real
+    pacman -Qoq -- ownership and version.
+  Installed SDK in acceptance mode (run with /usr/local/bin/python3 -I plus the installed site directory,
+    because Ubuntu's /usr/bin/python3 is 3.12 and the package targets 3.13):
+    mongoose-sdk exports -> exit 0, eligible, checkpoints preload+postload ok, real /proc/self/maps identity
+    mongoose-health report -> acceptance eligible; worker provenance validated by the parent; ok=false only
+      because no adapter is attached (no_device)
+    development run without package options -> mode development, ineligible
+  Negative scenarios (each restored; final state verified eligible again):
+    wrong recorded digest -> package_digest_mismatch; devtools archive with its own digest -> wrong_package;
+    installed health.py modified -> sdk_source_modified; .pyc modified -> sdk_bytecode_modified;
+    stray evil.py -> unexpected_module_artifact; /usr/bin/mongoose-sdk modified -> entry_point_modified;
+    library bytes changed -> library_hash_mismatch, SDK exits 1 "native library not loaded";
+    LD_PRELOAD set -> environment_ineligible, SDK exits 1 "native library not loaded";
+    --library override -> library_override;
+    a copy of the library mapped first -> mapping_conflict, SDK exits 1 "adapter not opened".
+  ChatGPT's revised gate-B shell (V0.2.3-ACCEPTANCE.md, 0.2.3 name) with real tools: passes; mistyped
+    member -> exit 1 (fails closed).
+
+Repository-wide (compared with main ff606a5):
+  workbench: Ran 405, 6 errors, all "No module named 'tkinter'" (same as main); data-collector: Ran 93 OK;
+  tools/evidence: Ran 13 OK; both manifests OK; Python 3.8 grammar ok; driver tooling 3.11 grammar ok;
+  workbench/ and data-collector/ identical to main.
+  scan-sensitive on all changed files and tarball members: see the commit's handoff entry.
 
 NOT run (blockers):
-  CachyOS makepkg/namcap and a real pacman -U on CachyOS (no Arch environment); SocketCAN CTests (no vcan);
-  32-bit Windows; anything with the adapter or a vehicle; MJ-01/GPT-MJ-01 on a real overflowing bus; the
-  identity checks against a real re-enumerating adapter; Python-upgrade acceptance (MJ-04).
-
-=== Post-merge regression (branch reconciled with main ce97551 by merge commit 99b57c0), 2026-12-02 ===
-Same environment. Driver code and package sources are unchanged since f538467/eb612c6 (git diff empty).
-Baseline = main ce97551 run in a separate worktree before merging:
-  main:   workbench Ran 405, 6 errors (all tkinter); collector Ran 93 OK; evidence Ran 13 OK;
-          driver 0.2.1 Ran 56 OK; py38 grammar ok; both manifests OK
-  merged: workbench Ran 405, 6 errors (all tkinter)  -> identical to main
-          collector Ran 93 OK; evidence Ran 13 OK; both manifests OK; py38 grammar ok -> identical to main
-          versions: Workbench 0.1.49, Collector 0.6.1, CachyOS tooling 0.2.2 (no rollback)
-  driver (merged): 105 tests, OK with MONGOOSE_TEST_LIBRARY (doctor 15, sdk 37, health 42, packaging 6,
-          native 5); without it Ran 105 OK (skipped=5); test_sdk+test_native vs ASan+UBSan library 42 OK
-  SDK tarball rebuilt -> byte-identical; makepkg --verifysource: all 7 local sha256 Passed (git: SKIP, pinned)
-  ABI check gcc/clang vs pinned header d146b1e -> pass; exports 14
-  upstream ctest gcc / gcc-asan-ubsan / clang-Werror: each 16 passed, 3 skipped (no vcan)
-  scan-sensitive: only the documented synthetic VIN in HANDOFF.md
-  Not run: Workbench GUI tests with Tk (no Tk here; 465 with Tk is Codex's figure, not re-run), Windows 7,
-  CachyOS, adapter, vehicle.
+  CachyOS makepkg/namcap and a real pacman -U/-Qkk on CachyOS; SocketCAN CTests (no vcan); Workbench Tk GUI
+  tests; Windows; anything with the adapter (gates C-D) or a vehicle; the O_PATH holder against a real
+  ttyACM node (tested on /dev/zero only) and its USB behaviour; MJ-04 Python-upgrade acceptance.

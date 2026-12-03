@@ -6,7 +6,7 @@ Three tools from the ongoing 2007 Volvo XC90 3.2 AWD diagnostics project. Each h
 | --- | --- | --- | --- |
 | XC90 Workbench | 0.1.49 | Windows diagnostics with Mongoose JLR, plus recorded dashboards, maintenance tracking, and VIDA research | [Workbench README](workbench/README.md) |
 | XC90 Diagnostic Data Collector | 0.6.1 | Capture session evidence, export local VIDA research and assess archive integrity and research coverage | [Collector README](data-collector/README.txt) |
-| Mongoose JLR for CachyOS | 0.2.2 (development) | Arch split packages for the upstream native driver, native Python J2534 SDK, and adapter health diagnostics | [CachyOS README](cachyos-driver/README.md) |
+| Mongoose JLR for CachyOS | 0.2.3 (acceptance candidate; development) | Arch split packages for the upstream native driver, native Python J2534 SDK, and adapter health diagnostics | [CachyOS README](cachyos-driver/README.md) |
 
 ## Getting started
 
@@ -23,7 +23,7 @@ Run these commands from the repository root using Python 3 on Linux:
 ```sh
 (cd workbench && python3 -m unittest discover -s tests)
 (cd data-collector && python3 -m unittest discover)
-(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native)
+(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native test_provenance test_acceptance)
 ```
 
 ## Working with AI assistants
@@ -36,7 +36,7 @@ Claude and ChatGPT follow [AGENTS.md](AGENTS.md). Raw vehicle data stays in the 
 | --- | --- |
 | Workbench | Validate the 0.1.49 Windows 7 GUI and diagnostic and audit workflows |
 | Data Collector | Validate the 0.6.1 service audit workflows on the Windows VIDA laptop |
-| CachyOS adapter tooling | Validate the 0.2.2 package build and adapter-only acceptance on CachyOS (OBD disconnected; v0.2.3) |
+| CachyOS adapter tooling | Run the 0.2.3 native CachyOS build and adapter-only acceptance (OBD disconnected; `cachyos-driver/review/V0.2.3-ACCEPTANCE.md`) |
 
 The starting point is a source snapshot of the three available release archives. Existing platform and hardware validation notes are in the component directories.
 
