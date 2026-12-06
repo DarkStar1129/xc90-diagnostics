@@ -1512,7 +1512,7 @@ class Application:
             self.code_tree.delete(*self.code_tree.get_children())
             self.session.codes={};self.session.monitors={}
             self.monitor_label.set("Previous generic scan invalidated. Read engine codes again.")
-            self.status.set(result['status']+" | Audit saved separately; read engine codes again.")
+            self.status.set(result['status']+" | Preserve audit. If uncertain, close adapter and obtain independent review.")
             messagebox.showinfo("Experimental service result",result['status']+"\n\n"+result['scope']+"\n\nPrivate audit: "+result['audit'],parent=self.root)
         elif name == "Connect":
             self.connected = True

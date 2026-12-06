@@ -50,6 +50,15 @@ def add_tab(tabs,path):
         selected[0]=None
         p=filedialog.askopenfilename(parent=frame,title='Synthetic ECM candidate audit JSONL')
         if p:display(review(p))
+    def recovery():
+        from .service_recovery import review
+        selected[0]=None
+        paths=filedialog.askopenfilenames(parent=frame,title='Select private generic/ECM operation audit files')
+        if paths:display(review(paths))
+    def registry():
+        from .service_interlock import status,default_path
+        selected[0]=None
+        display(status(default_path()))
     def link():
         if not selected[0]:raise ValueError('Review an audit first')
         jobs=maintenance.jobs(path);labels='\n'.join('%s | %s | %s'%(j['id'],j['status'],j['title']) for j in jobs[:40])
@@ -67,4 +76,6 @@ def add_tab(tabs,path):
         if p:write_report(p,current[0])
     bar=ttk.Frame(frame);bar.pack(fill='x')
     for label,fn in [('Review audit / bundle',load),('ECM candidate (offline)',candidate),('Link to maintenance',link),('Linked history',lambda:display({'linked':linked(path)})),('DIM metadata',dim),('Export JSON',export)]:ttk.Button(bar,text=label,command=lambda f=fn:run(f)).pack(side='left',padx=2)
+    recovery_bar=ttk.Frame(frame);recovery_bar.pack(fill='x',pady=4)
+    for label,fn in [('Recovery review (offline)',recovery),('Local interlock status',registry)]:ttk.Button(recovery_bar,text=label,command=lambda f=fn:run(f)).pack(side='left',padx=2)
     return frame

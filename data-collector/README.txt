@@ -1,3 +1,6 @@
+XC90 Diagnostic Data Collector 0.6.2 — Passive service recovery review
+Read RELEASE_062.md. START_RESEARCH_CENTER.bat. No vehicle commands or registry unlocking.
+
 XC90 Diagnostic Data Collector 0.6.1 — ECM candidate acceptance and evidence review
 Read RELEASE_060.md. START_RESEARCH_CENTER.bat.
 

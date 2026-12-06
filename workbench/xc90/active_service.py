@@ -6,6 +6,7 @@ from pathlib import Path
 from .obd import decode_pid, decode_dtcs, decode_monitor, decode_vin
 from .volvo_uds import decode_response
 from .session import stamp
+from . import service_interlock as recovery
 
 RESPONSE=0x18DAF110
 SCOPE='Functional generic emissions broadcast; only ECM responder 18DAF110 is configured for verification. Other emissions ECUs may act. Not all-module Volvo clearing.'
@@ -28,7 +29,7 @@ def guard(t):
     if (t.source!='hardware' or t.can_bits!=29 or t.baud!=500000 or t.channel is None or
         t.request_id!=0x18DB33F1 or t.filter_pairs!=[(RESPONSE,0x18DA10F1)]):
         raise ValueError('Requires open hardware XC90 29-bit/500k profile with recorded ECM filter')
-    if t._service_quarantined or getattr(t,'_service_clear_attempted',False):raise ValueError('Clear already attempted on this connection; no automatic or same-connection retry')
+    if t._service_quarantined or t._any_service_write_attempted or getattr(t,'_service_clear_attempted',False):raise ValueError('Clear already attempted on this connection; no automatic or same-connection retry')
 
 
 def available(t):
@@ -93,12 +94,17 @@ def _prepare(t,vin,external_path,log,attested=False,stop=None):
     vin=vin.strip().upper()
     if not re.fullmatch(r'[A-HJ-NPR-Z0-9]{17}',vin):raise ValueError('Enter exact 17-character vehicle VIN')
     if Path(log).exists():raise FileExistsError('Select a NEW audit JSONL file')
+    registry=recovery.path_for(t)
+    revision=recovery.check(registry,hashlib.sha256(vin.encode('ascii')).hexdigest())
     external=digest_file(external_path)
     before=sample(t,vin,stop)
     if not before['stored'] and not before['pending']:raise ValueError('No generic DTCs observed; unnecessary clear refused')
     check_stop(stop)
     append(log,'prepared',{'scope':SCOPE,'before':before,'external':external,'conditions_user_confirmed':True,'limits_v':[MIN_V,MAX_V]},True)
-    return Prepared(t,vin,log,before,external,external_path)
+    p=Prepared(t,vin,log,before,external,external_path)
+    p.registry=registry
+    p.registry_revision=revision
+    return p
 
 
 def execute(p,t,confirmation,stop=None):
@@ -124,12 +130,18 @@ def _execute(p,t,confirmation,stop=None):
     if time.monotonic()-p.when>120:raise ValueError('Preparation expired during recheck')
     # Durable evidence before the single possible write, then final safety observations.
     if digest_file(p.external_path)!=p.external:raise ValueError('Original external evidence changed during recheck; no clear sent')
+    if hashlib.sha256(p.log.read_bytes()).hexdigest()!=p.prepared_hash:raise ValueError('Prepared audit changed during recheck')
+    if recovery.path_for(t)!=p.registry:raise ValueError('Service registry changed')
+    p.ticket=recovery.reserve(p.registry,p.before['vin_sha256'],'generic',p.prepared_hash,p.registry_revision)
     append(p.log,'armed',fresh)
     check_stop(stop);voltage(t)
+    if time.monotonic()-p.when>120 or t.connection_epoch!=p.epoch:raise ValueError('Preparation expired or connection changed after arming')
     result={'status':'Uncertain: write not verified','scope':SCOPE,'audit':str(p.log),'ack':None,'after':None}
+    quarantine=True
     try:
         # The transport sets its attempt flag BEFORE entering the native write path.
         prior=t.request_count
+        t._generic_armed=p
         replies=t._clear_emissions_once(stop=stop)
         not_sent=(t.request_count==prior or (t.request_count==prior+1 and t.request_records[-1].get("phase")=="stopped before transmission")) and not replies
         result['ack']={format(a,'X'):b.hex() for a,b in replies.items()}
@@ -138,14 +150,23 @@ def _execute(p,t,confirmation,stop=None):
         if not_sent:
             result['status']='Not sent: stopped before transmission'
             result['not_sent']=True
+            quarantine=False
         elif stop is not None and stop.is_set():result['status']='Unknown: stopped after possible transmission; rescan manually'
-        else:
+        elif ack:
             after=sample(t,p.vin,stop);result['after']=after
-            if ack:
-                result['status']='ECM acknowledged; stored/pending now empty' if not after['stored'] and not after['pending'] else 'ECM acknowledged; faults remain or returned'
-            else:result['status']='No exact positive ECM acknowledgment; operation outcome unverified'
+            result['status']='ECM acknowledged; stored/pending now empty' if not after['stored'] and not after['pending'] else 'ECM acknowledged; faults remain or returned'
+            quarantine=False
+        else:result['status']='No exact positive ECM acknowledgment; operation outcome unverified; automatic post-read deferred'
     except Exception as e:
         result['status']='Unknown: possible transmission; do not retry automatically';result['error']=str(e)[:500]
-    try:append(p.log,'finished',result)
-    except OSError as e:result['status']='Audit finalization failed; possible transmission, preserve prepared/armed file and rescan';result['error']=str(e)[:500]
+    finally:
+        t._generic_armed=None
+        if quarantine:t._service_quarantined=True
+    try:
+        append(p.log,'finished',result)
+        recovery.finalize(p.registry,p.ticket,p.log)
+    except (OSError,ValueError,KeyError,TypeError) as e:
+        t._service_quarantined=True
+        result['status']='Audit/registry finalization failed; preserve evidence and obtain independent review'
+        result['error']=type(e).__name__
     return result
