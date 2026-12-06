@@ -1,3 +1,7 @@
+XC90 Workbench 0.1.50 — DEVELOPMENT CANDIDATE
+Read RELEASE_050.md. Extract separately. Back up local research and audit data.
+Disconnect adapter from vehicle for tests. Do not initialize or reset a real service registry during offline acceptance.
+
 XC90 Workbench 0.1.49
 Read RELEASE_049.md. Back up database. Extract separately. Launch_Workbench.bat. Keep vehicle disconnected for synthetic/offline acceptance.
 

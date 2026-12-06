@@ -1,3 +1,7 @@
+# XC90 Workbench 0.1.50 — Persistent service recovery (development candidate)
+
+Read RELEASE_050.md before using. New persistent service interlock, offline recovery review and shared attempt restriction. No live manufacturer-specific operation; no physical testing authorized. Generic experimental clearing now refuses without a reviewed, initialized registry.
+
 # XC90 Workbench 0.1.49 — Gated ECM candidate and offline acceptance review
 
 Read RELEASE_049.md. New ECM service path is synthetic-driver-only and disabled in the distributed code. No vehicle tests authorized. Generic guard and transport serialization strengthened.

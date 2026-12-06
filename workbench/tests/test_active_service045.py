@@ -32,7 +32,7 @@ class ServiceDLL(Fake29DLL):
 
 class ActiveService(unittest.TestCase):
     def setup(self,scenario='good'):
-        d=tempfile.TemporaryDirectory();self.addCleanup(d.cleanup);p=Path(d.name);e=p/'prior.txt';e.write_text('Synthetic saved pre-service evidence');log=p/'audit.jsonl';f=ServiceDLL(scenario);t=J2534('fake',dll=f,clock=Clock());t.open();self.addCleanup(t.close);return t,f,e,log
+        d=tempfile.TemporaryDirectory();self.addCleanup(d.cleanup);p=Path(d.name);e=p/'prior.txt';e.write_text('Synthetic saved pre-service evidence');log=p/'audit.jsonl';f=ServiceDLL(scenario);from xc90.service_interlock import initialize;registry=p/'interlock.sqlite3';initialize(registry,reviewed=True);t=J2534('fake',dll=f,clock=Clock(),service_registry=registry);t.open();self.addCleanup(t.close);return t,f,e,log
     def count(self,f):return sum(x[4:]==b'\x04' for x in f.sent)
     def test_native_path_once_and_independent_review(self):
         t,f,e,log=self.setup();p=a.prepare(t,VIN,e,log,True);self.assertEqual(self.count(f),0)

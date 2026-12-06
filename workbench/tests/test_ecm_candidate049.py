@@ -34,7 +34,7 @@ class ECMDLL(ServiceDLL):
 
 class Candidate(unittest.TestCase):
     def setup(self,case='good'):
-        td=tempfile.TemporaryDirectory();self.addCleanup(td.cleanup);p=Path(td.name);ext=p/'before.txt';ext.write_text('Synthetic prior fault report');f=ECMDLL(case);t=J2534('fake',dll=f,clock=Clock());t.open();self.addCleanup(t.close);return t,f,ext,p/'audit.jsonl'
+        td=tempfile.TemporaryDirectory();self.addCleanup(td.cleanup);p=Path(td.name);ext=p/'before.txt';ext.write_text('Synthetic prior fault report');f=ECMDLL(case);from xc90.service_interlock import initialize;registry=p/'interlock.sqlite3';initialize(registry,reviewed=True);t=J2534('fake',dll=f,clock=Clock(),service_registry=registry);t.open();self.addCleanup(t.close);return t,f,ext,p/'audit.jsonl'
     def approve(self):
         # Explicitly test-only: no shipped configuration or UI can enable this gate.
         for obj,name,value in [(e,'RELEASE_APPROVED',True),(J2534,'service_capabilities',frozenset({'generic_emissions_clear',e.CAPABILITY}))]:

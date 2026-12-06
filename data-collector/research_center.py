@@ -1,4 +1,4 @@
-"""Collector 0.6.1 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+"""Collector 0.6.2 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
 import os, re, sys, subprocess, threading, queue, datetime
 from pathlib import Path
 
@@ -7,6 +7,7 @@ ROOT=Path(__file__).resolve().parent
 SERVER=('Local SQL instance','text',r'.\VIDA')
 OUTPUT=('New output file (optional)','save','')
 TASKS={
+ 'Service recovery review':('service_recovery.py',{'archives':('Private service audits (multiple)','multi',''),'post_read':('Independent post-read (optional; one unresolved audit)','file',''),'output':OUTPUT},'Passive interrupted and unresolved audit review. No registry change or vehicle I/O.'),
  'ECM candidate audit acceptance':('ecm_acceptance.py',{'source':('Synthetic candidate audit JSONL','file',''),'external':('Original pre-report (optional)','file',''),'reference':('Independent driver log or capture ZIP (optional)','file',''),'output':OUTPUT},'Passive consistency and interruption review; no physical acceptance or vehicle commands.'),
  'Post-drive / service readiness':('postdrive.py',{'archives':('Workbench JSON reports (multiple)','multi',''),'output':OUTPUT},'Compare 1–8 recordings, exact fault masks, recorded voltage and TCM values. No live authorization.'),
  'Associate Workbench exports':('export_association.py',{'source':('Finalized Workbench capture ZIP','file',''),'folder':('Export directory (nonrecursive)','dir',''),'output':OUTPUT},'Find one matching hardware JSON/CSV pair by session time and exact sample fields. Private ZIP.'),
@@ -76,6 +77,11 @@ def build_args(task,values,root=ROOT,exe=sys.executable):
         for k,flag in [('body','--body-candidates'),('service','--service-catalog'),('skip','--skip-history')]:
             if v[k]:cmd.append(flag)
         if backend=='powershell' and v['bypass']:cmd.append('--allow-bundled-script')
+    elif task=='Service recovery review':
+        cmd+=multi('archives',128,True)
+        p=one('post_read')
+        if p:cmd+=['--post-read',p]
+        if not str(v['output']).strip():raise ValueError('New JSON output required')
     elif task=='ECM candidate audit acceptance':
         cmd+=[one('source',True)]
         for key in ('external','reference'):
@@ -186,7 +192,7 @@ def open_center(root):
     cfgpath=cs.path_for(ROOT)
     try:cfg=cs.load(cfgpath)
     except (ValueError,OSError):cfg={"presets":{},"history":[],"theme":"Light"}
-    root.title('XC90 Diagnostic Research Center 0.6.1');root.geometry('980x720');root.minsize(750,550)
+    root.title('XC90 Diagnostic Research Center 0.6.2');root.geometry('980x720');root.minsize(750,550)
     top=ttk.Frame(root,padding=12);top.pack(fill='both',expand=True)
     ttk.Label(top,text='XC90 Diagnostic Research Center',font=('TkDefaultFont',16,'bold')).pack(anchor='w')
     ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',foreground='#405b73').pack(anchor='w',pady=(0,8))

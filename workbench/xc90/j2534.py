@@ -189,7 +189,7 @@ class J2534:
     source = "hardware"
     service_capabilities = frozenset({"generic_emissions_clear"})
 
-    def __init__(self, path, baud=500000, trace=None, dll=None, clock=None, can_bits=29):
+    def __init__(self, path, baud=500000, trace=None, dll=None, clock=None, can_bits=29, service_registry=None):
         if baud not in (250000, 500000):
             raise ValueError("Only the two standard OBD CAN rates are supported.")
         if can_bits not in (11, 29):
@@ -210,6 +210,11 @@ class J2534:
         self._io_lock = threading.RLock()
         self._service_quarantined = False
         self._candidate_armed = None
+        self._generic_armed = None
+        self._any_service_write_attempted = False
+        if service_registry is not None and dll is None:
+            raise ValueError("Registry override is synthetic-only")
+        self._test_service_registry = service_registry
         self._injected_driver = dll is not None
 
         # Initialize records before driver calls so failures can be reported.
@@ -334,10 +339,17 @@ class J2534:
         if (self.channel is None or self.can_bits != 29 or self.baud != 500000 or
                 self.request_id != 0x18DB33F1 or self.filter_pairs != [(0x18DAF110, 0x18DA10F1)]):
             raise DriverError("Unsupported clear profile")
-        if getattr(self, "_service_clear_attempted", False) or self._service_quarantined:
+        if self._any_service_write_attempted or getattr(self, "_service_clear_attempted", False) or self._service_quarantined:
             raise DriverError("Clear already attempted on this connection")
         if stop is not None and stop.is_set():
             return {}
+        from .active_service import Prepared
+        from .service_interlock import require_reservation
+        p = self._generic_armed
+        if type(p) is not Prepared or p.transport is not self or not p.used:
+            raise DriverError('Generic clear requires an armed preparation')
+        require_reservation(p.registry, p.ticket, p.before['vin_sha256'], 'generic')
+        self._any_service_write_attempted = True
         self._service_clear_attempted = True
         return self._exchange(b"\x04", 5.0, self.request_id, {0x18DAF110},
                               matches, stop=stop, restrict_responder=True)
@@ -351,6 +363,9 @@ class J2534:
             raise ValueError('ECM operation requires an armed preparation')
         if stop is not None and stop.is_set():
             return {}
+        from .service_interlock import require_reservation
+        require_reservation(prepared.registry, prepared.ticket, prepared.before['vin_sha256'], 'ecm')
+        self._any_service_write_attempted = True
         self._ecm_clear_attempted = True
         def matcher(request, response):
             return response == b"\x54" or (len(response) == 3 and response[:2] == b"\x7f\x14")

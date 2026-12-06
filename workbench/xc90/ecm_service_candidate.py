@@ -8,6 +8,7 @@ from . import active_service as common
 from .volvo_uds import decode_response
 from .obd import decode_vin, decode_pid
 from .session import stamp
+from . import service_interlock as recovery
 
 RELEASE_APPROVED = False  # Requires independent review and Windows synthetic acceptance.
 CAPABILITY = 'ecm_manufacturer_clear'
@@ -30,7 +31,7 @@ def guard(t):
             or t.baud != 500000 or t.request_id != 0x18DB33F1
             or t.filter_pairs != [(common.RESPONSE, 0x18DA10F1)]):
         raise ValueError('Unsupported ECM transport profile')
-    if getattr(t, '_ecm_clear_attempted', False) or t._service_quarantined:
+    if t._any_service_write_attempted or getattr(t, '_ecm_clear_attempted', False) or t._service_quarantined:
         raise ValueError('ECM attempt already made or transport quarantined')
 
 
@@ -86,6 +87,8 @@ def _prepare(t,vin,external,log,attested=False,stop=None):
     if attested is not True: raise ValueError('Confirm Park, parking brake, ignition II, engine off, battery support and complete saved VIDA fault evidence')
     vin=vin.strip().upper()
     if not re.fullmatch(r'[A-HJ-NPR-Z0-9]{17}',vin): raise ValueError('Exact vehicle VIN required')
+    registry=recovery.path_for(t)
+    revision=recovery.check(registry,hashlib.sha256(vin.encode('ascii')).hexdigest())
     epoch=t.connection_epoch
     meta=common.digest_file(external)
     before=sample(t,vin,stop)
@@ -94,7 +97,10 @@ def _prepare(t,vin,external,log,attested=False,stop=None):
     if not any(before['faults'].values()): raise ValueError('No ECM faults in supported masks; clear refused')
     common.check_stop(stop)
     append(log,'prepared',dict(source='synthetic-driver-only',scope='ECM only; all ECM DTC groups; no other modules',before=before,external=meta,conditions_user_confirmed=True),True)
-    return Prepared(t,vin,external,log,before,meta)
+    p=Prepared(t,vin,external,log,before,meta)
+    p.registry=registry
+    p.registry_revision=revision
+    return p
 
 
 def execute(p,t,confirmation,stop=None):
@@ -122,6 +128,8 @@ def _execute(p,t,confirmation,stop=None):
         raise ValueError('ECM state changed; new preparation required')
     guard(t)
     common.check_stop(stop)
+    if recovery.path_for(t)!=p.registry:raise ValueError('Service registry changed')
+    p.ticket=recovery.reserve(p.registry,p.before['vin_sha256'],'ecm',p.audit_hash,p.registry_revision)
     append(p.log,'armed',fresh)
     result=dict(status='unknown; possible transmission',ack=False,after=None,
                 verification='not attempted',scope='ECM only; verification restricted to recorded masks',
@@ -182,7 +190,8 @@ def _execute(p,t,confirmation,stop=None):
             t._service_quarantined=True
     try:
         append(p.log,'finished',result)
-    except OSError:
+        recovery.finalize(p.registry,p.ticket,p.log)
+    except (OSError,ValueError,KeyError,TypeError):
         t._service_quarantined=True
         result['status']='audit finalization failed; outcome not fully recorded'
     return result

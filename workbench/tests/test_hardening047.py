@@ -15,7 +15,7 @@ class Hardening(unittest.TestCase):
             with self.assertRaises(ValueError):a.guard(obj)
     def test_cancel_at_transmit_boundary(self):
         with tempfile.TemporaryDirectory() as d:
-            p=Path(d);e=p/'e.txt';e.write_text('Synthetic');f=ServiceDLL();t=J2534('fake',dll=f,clock=Clock());t.open();self.addCleanup(t.close);prep=a.prepare(t,VIN,e,p/'audit.jsonl',True);stop=threading.Event();original=t._exchange
+            p=Path(d);e=p/'e.txt';e.write_text('Synthetic');f=ServiceDLL();from xc90.service_interlock import initialize;registry=p/'interlock.sqlite3';initialize(registry,reviewed=True);t=J2534('fake',dll=f,clock=Clock(),service_registry=registry);t.open();self.addCleanup(t.close);prep=a.prepare(t,VIN,e,p/'audit.jsonl',True);stop=threading.Event();original=t._exchange
             def exchange(payload,*args,**kwargs):
                 if payload==b'\x04':stop.set()
                 return original(payload,*args,**kwargs)
