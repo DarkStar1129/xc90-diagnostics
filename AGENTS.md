@@ -8,13 +8,12 @@ Markdown, so any assistant can follow them.
 
 | Component | Path | Runs on | Version |
 |---|---|---|---|
-| XC90 Workbench | `workbench/` | Windows 7, 32-bit Python 3.8.10, Tk; offline features also on Linux | 0.1.49 |
-| Diagnostic Data Collector | `data-collector/` | Windows 7 VIDA laptop, Python 3.8.10 | 0.6.1 |
+| XC90 Workbench | `workbench/` | Windows 10/11 x64; Python 3.14 x86 for Mongoose, x64 offline CLI; Linux offline | 0.1.50 (main; 0.1.51 candidate in preparation) |
+| Diagnostic Data Collector | `data-collector/` | Windows 10/11 x64 VIDA VM, Python 3.14 x64 | 0.6.2 (main; 0.6.3 candidate in preparation) |
 | Mongoose JLR for CachyOS | `cachyos-driver/` | x86_64 CachyOS, Python 3.11+ | 0.2.3 acceptance candidate on main (PR #5 merged); not hardware-validated |
 | Evidence helper | `tools/evidence/` | Linux or Windows, Python 3.8+ | — |
 
-Vehicle: 2007 Volvo XC90 3.2 AWD (P2). Adapter: MongoosePro JLR. VIDA 2014D runs on a
-separate Windows machine; assistants never control that machine.
+Vehicle: 2007 Volvo XC90 3.2 AWD (P2). Adapter: MongoosePro JLR. VIDA 2014D and J2534 Toolbox run in the owner's Windows 10 Enterprise LTSC 2019 x64 VirtualBox VM on CachyOS; assistants never control that VM. The existing Mongoose DLL is confirmed x86 (PE machine 014C); the installer being x64 is not proof of DLL bitness.
 
 Long-term goal: Workbench runs natively on CachyOS/Arch without Windows. The plan, the
 Linux capability matrix and the current milestone are in `docs/agents/LINUX_NATIVE.md`.
@@ -30,9 +29,7 @@ Linux capability matrix and the current milestone are in `docs/agents/LINUX_NATI
    must keep rejecting non-allowlisted requests. Captured VIDA write traffic is evidence,
    never a fixture or a replay script.
 3. **Private data never enters git or model context without approval.** See "Data rules".
-4. **Keep Windows working.** Code in `workbench/` and `data-collector/` must stay Python 3.8
-   compatible (no 3.9+ syntax or APIs), standard library only, 32-bit safe. The Linux SDK
-   (`cachyos-driver/mongoose_j2534`, Python 3.11+) must only be imported lazily on Linux.
+4. **Modern Windows target (owner-directed 2026-12-07).** For new application releases use Python 3.14 on Windows 10/11 x64: Workbench direct J2534 runs x86 to match the installed DLL; Collector runs x64; Workbench x64 is for offline CLI/testing until a separately reviewed transport is available. Explicit interpreter selection; never fall back silently to another architecture or the default Python 3.15. Python 3.15 is an optional test target, not accepted. Keep standard library/Tk and 32-bit-safe data structures. During the initial migration retain the existing source grammar and Linux Python 3.13 offline regression compatibility; later modern-language changes require testing on the declared supported runtimes. Windows 7/Python 3.8 are legacy-only at immutable main commit `4841391` (0.1.50/0.6.2); do not edit that baseline. The Linux SDK (`cachyos-driver/mongoose_j2534`, Python 3.11+) must only be imported lazily on Linux. Do not alter the working VIDA, vendor DLL, firmware or registry, nor add a bridge or new vehicle transport without separate recorded approval.
 5. **Unknown is not zero.** Missing replies, partial captures and unverified decodes are
    reported as unknown. Never invent values, scalings, pinouts or procedures; every vehicle
    fact needs a source (VCC document number or a dated measurement).
@@ -69,11 +66,24 @@ private/                    git-ignored; never commit, never `git add -f`
 python3 tools/evidence/xc90_evidence.py --help
 ```
 
-Python 3.8 grammar check when no 3.8 interpreter is available:
+Transitional Python 3.8 grammar check (source remains conservative during this migration; not a new Windows 7 support promise):
 
 ```sh
 python3 -c "import ast,pathlib;[ast.parse(p.read_text(encoding='utf-8'),feature_version=(3,8)) for d in ('workbench','data-collector','tools') for p in pathlib.Path(d).rglob('*.py')];print('ok')"
 ```
+
+Windows VM offline acceptance (run from the respective component directory, adapter disconnected from vehicle; save logs and exit codes):
+
+```powershell
+# workbench
+py -3.14-32 -m unittest discover -s tests 2>&1 | Out-File workbench-tests.txt
+$LASTEXITCODE
+# data-collector
+py -3.14-64 -m unittest discover 2>&1 | Out-File collector-tests.txt
+$LASTEXITCODE
+```
+
+Use static registry/PE preflight first; matching runtime and DLL bitness do not establish driver loading, ABI or physical acceptance. Report owner-reported passes separately from independently reproduced logs. No service registry initialization or vehicle writes for offline acceptance.
 
 ## Procedures (skills)
 
