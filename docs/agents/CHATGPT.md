@@ -10,7 +10,7 @@ Codex reads `AGENTS.md` automatically. With the GitHub connector, start the chat
 > DarkStar1129/xc90-diagnostics before answering. The procedures in .claude/skills/*/SKILL.md
 > apply to you too. End by giving me an updated HANDOFF.md section.
 
-The skills are plain Markdown; ChatGPT can follow them as written.
+The skills are plain Markdown; ChatGPT can follow them as written. The new Windows target is Python 3.14 x86 for direct Mongoose Workbench, Python 3.14 x64 for Collector and offline Workbench CLI/testing. Legacy baseline: `4841391`. Start from current main; do not reapply old release patches.
 
 ## ChatGPT without repository access (plain chat)
 

@@ -1,6 +1,6 @@
 ---
 name: workbench-change
-description: Make a code change to Workbench, the Collector, the CachyOS driver tooling or the evidence helper safely - scope, tests, Python 3.8 and Windows compatibility, Linux portability and vehicle-safety review. Use for any feature or fix.
+description: Make a code change to Workbench, the Collector, the CachyOS driver tooling or the evidence helper safely - scope, tests, Python 3.14 and Windows compatibility, Linux portability and vehicle-safety review. Use for any feature or fix.
 ---
 
 # Making a change
@@ -17,8 +17,7 @@ description: Make a code change to Workbench, the Collector, the CachyOS driver 
 
 ## 2. Rules while coding
 
-- `workbench/` and `data-collector/`: Python 3.8, standard library, Tk/ttk only. No f-string
-  `=` specifier, `dict |`, `str.removeprefix`, `list[int]` annotations at runtime, `match`.
+- New Windows application releases: Python 3.14 x86 for direct Mongoose Workbench, Python 3.14 x64 for Collector and offline Workbench CLI/tests. Keep stdlib/Tk/ttk and explicit bitness selection. During migration retain Python 3.13 Linux offline compatibility and conservative existing grammar. Do not introduce dependencies or widen transport reachability. Windows 7/3.8 legacy baseline is `4841391`.
 - Keep UI, session logic, transport and persistence separate. New logic goes in plain
   modules with tests; `ui.py` only wires widgets to it.
 - Read-only by default: open SQLite with `?mode=ro` for viewing, never overwrite user files,
@@ -31,14 +30,13 @@ description: Make a code change to Workbench, the Collector, the CachyOS driver 
 
 - Add tests for new behaviour using synthetic fixtures (`workbench/tests/test_vida_db030.py`
   shows how to build a Collector archive).
-- Run the four suites from AGENTS.md plus the Python 3.8 grammar check. GUI tests need the
-  `tk` package; say clearly if they were skipped.
+- Run the four suites from AGENTS.md plus transitional grammar check. Use Windows Python 3.14 x86/x64 as appropriate; distinguish Linux offline tests, owner-reported passes, actual Windows logs and hardware validation. GUI tests need the `tk` package; say clearly if they were skipped.
 
 ## 4. Review checklist (put the answers in the PR description)
 
 - What can this change do to a vehicle? (Expected: nothing new.)
 - Can any new path reach the emissions clear or a raw transmit? (Expected: no.)
 - Does it read or write private data? Where, and is it read-only?
-- What was verified, and what still needs Windows 7, CachyOS hardware or a vehicle?
+- What was verified, and what still needs Windows 10/11 Python 3.14, CachyOS hardware or a vehicle?
 
 Finish with the `handoff` skill.

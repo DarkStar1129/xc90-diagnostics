@@ -1,7 +1,6 @@
 # Running Workbench natively on CachyOS / Arch
 
-Goal: use Workbench on CachyOS without Windows, while the Windows 7 workflow keeps working
-until Linux reaches parity. Based on the review of commit `c6fe496` (Workbench 0.1.45,
+Goal: use Workbench on CachyOS without Windows, while the Windows 10 Enterprise LTSC 2019 x64 VM remains the reference. The owner confirmed the Mongoose DLL is x86 (014C); Workbench direct J2534 targets Python 3.14 x86, Collector targets Python 3.14 x64. A future x64 UI/isolated x86 worker is research only; no new transport or write capability is approved. Legacy Windows 7 releases remain at `4841391`. Based on the review of commit `c6fe496` (Workbench 0.1.45,
 Collector 0.5.7, CachyOS tooling 0.2.1).
 
 ## Where things stand
@@ -70,10 +69,10 @@ Each is one or more single-purpose PRs (`workbench-change` skill), recorded in `
 
 | # | Milestone | Acceptance checks |
 |---|---|---|
-| M1 | **Offline Workbench on CachyOS.** Read-only research database for review paths; Tk-optional tests; XDG data path; backend capability declaration with an "offline only" banner; Collector/Workbench archive-format contract test | All suites pass on CachyOS with `tk`, and on 32-bit Python 3.8.10 on Windows 7. GUI starts under `xvfb-run` with no adapter. Database hash unchanged after search, library view and audit. Replay and synthetic import work |
+| M1 | **Offline Workbench on CachyOS.** Read-only research database for review paths; Tk-optional tests; XDG data path; backend capability declaration with an "offline only" banner; Collector/Workbench archive-format contract test | All suites pass on CachyOS with `tk`, and on Windows 10/11 with Python 3.14 (Workbench x86 and x64 offline; Collector x64). GUI starts under `xvfb-run` with no adapter. Database hash unchanged after search, library view and audit. Replay and synthetic import work |
 | M2 | **Integrity hardening.** Keep raw-capture frames when OBD restore fails; atomic exports; close watchdog for hung native calls; explicit Windows-only capability for the emissions clear | New tests for each; existing emissions-clear mocked tests unchanged and passing |
 | M3 | **Driver package and USB.** Clean `makepkg` build with checks (container build done for the 0.2.3 candidate; CachyOS pending); FU-1 package/library/SDK provenance (implemented in 0.2.3); doctor uses the same absolute library path as the SDK (done in 0.2.2); Python-upgrade handling accepted on CachyOS (0.2.2 keeps standard `site-packages` plus rebuild guidance; acceptance pending); USB-only and adapter-only runs | Build/CTest/ABI/SDK logs kept; doctor, report, bench and watch JSON reviewed; failure drills (root, busy tty, unplug) behave |
-| M4 | **Visual refresh (Tk/ttk).** Font tokens (Atkinson Hyperlegible, then Segoe UI, then Noto Sans); status strip with HARDWARE/SIMULATION/REPLAY/OFFLINE badge; four main screens; scalable tables; keyboard shortcuts | Usable at 1366×768 and 1280×720 at 100% and 150% scale; keyboard-only walkthrough; Windows 7 screenshots |
+| M4 | **Visual refresh (Tk/ttk).** Font tokens (Atkinson Hyperlegible, then Segoe UI, then Noto Sans); status strip with HARDWARE/SIMULATION/REPLAY/OFFLINE badge; four main screens; scalable tables; keyboard shortcuts | Usable at 1366×768 and 1280×720 at 100% and 150% scale; keyboard-only walkthrough; Windows 10/11 screenshots |
 | M5 | **Linux adapter status in Workbench.** Lazily imported, subprocess-isolated backend for discovery, version and voltage only | Capability tests; no request/UDS/raw methods; Windows never imports the SDK |
 | M6 | **29-bit ISO-TP in the native library** (separate approval). Implement and verify against Windows captures of the same read-only requests, upstream if possible | Byte-for-byte comparison with Windows traces for one read-only request; no writes |
 | M7 | **First read-only live reads on Linux** (separate approval). Adapter voltage with OBD connected and no CAN channel, then one established read-only request at a time | Written test plan; single runs; traces kept; Windows/VIDA setup untouched |
