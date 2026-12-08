@@ -4,14 +4,14 @@ Three tools from the ongoing 2007 Volvo XC90 3.2 AWD diagnostics project. Each h
 
 | Tool | Imported version | Role | Start here |
 | --- | --- | --- | --- |
-| XC90 Workbench | 0.1.50 (development candidate) | Windows diagnostics with Mongoose JLR, plus recorded dashboards, maintenance tracking, and VIDA research | [Workbench README](workbench/README.md) |
-| XC90 Diagnostic Data Collector | 0.6.2 (development candidate) | Capture session evidence, export local VIDA research and assess archive integrity and research coverage | [Collector README](data-collector/README.txt) |
+| XC90 Workbench | 0.1.51 (development candidate) | Windows diagnostics with Mongoose JLR, plus recorded dashboards, maintenance tracking, and VIDA research | [Workbench README](workbench/README.md) |
+| XC90 Diagnostic Data Collector | 0.6.3 (development candidate) | Capture session evidence, export local VIDA research and assess archive integrity and research coverage | [Collector README](data-collector/README.txt) |
 | Mongoose JLR for CachyOS | 0.2.3 (acceptance candidate; development) | Arch split packages for the upstream native driver, native Python J2534 SDK, and adapter health diagnostics | [CachyOS README](cachyos-driver/README.md) |
 
 ## Getting started
 
-- **Workbench.** The new target is Windows 10/11 x64 and Python 3.14 x86 for the confirmed 32-bit Mongoose DLL. The current 0.1.50 launcher is historical; on the new VM explicitly run `py -3.14-32 main.py` from `workbench/` for offline acceptance. Workbench x64 is an offline CLI/test target only until a separately reviewed transport is available. Keep vehicle disconnected. The immutable legacy baseline is [4841391](https://github.com/DarkStar1129/xc90-diagnostics/commit/4841391bfb848db62514f1fb0c184391035081bd). New launchers are planned for 0.1.51.
-- **Data Collector.** The new target is Python 3.14 x64 on the Windows VIDA VM. For current 0.6.2, explicitly run `py -3.14-64 research_center.py` from `data-collector/`; new x64 launchers are planned for 0.6.3. Use the Collector README for existing capture/SQL safeguards.
+- **Workbench.** The new target is Windows 10/11 x64 and Python 3.14 x86 for the confirmed 32-bit Mongoose DLL. Run `CHECK_RUNTIME.bat` for static preflight, then `Launch_Workbench.bat` (explicit Python 3.14 x86) from `workbench/` for disconnected offline acceptance. Workbench x64 is an offline CLI/test target only until a separately reviewed transport is available. Keep vehicle disconnected. The immutable legacy baseline is [4841391](https://github.com/DarkStar1129/xc90-diagnostics/commit/4841391bfb848db62514f1fb0c184391035081bd).
+- **Data Collector.** The new target is Python 3.14 x64 on the Windows VIDA VM. Run `CHECK_RUNTIME.bat` for static preflight and `START_RESEARCH_CENTER.bat` (explicit Python 3.14 x64) from `data-collector/`. Use the Collector README for existing capture/SQL safeguards.
 - **CachyOS adapter tooling.** Review the pinned upstream source and build steps in the CachyOS README. Start with USB-only preflight before testing any vehicle connection.
 
 The collector's VIDA research ZIPs can be imported into Workbench's offline Research workspace. The CachyOS package is a separate development track. The imported Workbench still uses its Windows J2534 backend.

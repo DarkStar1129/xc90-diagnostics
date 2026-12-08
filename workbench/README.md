@@ -1,3 +1,7 @@
+# XC90 Workbench 0.1.51 — Windows runtime migration candidate
+
+Read RELEASE_051.md. Windows 10/11, Python 3.14 x86 for the existing Mongoose DLL. `CHECK_RUNTIME.bat` performs static checks; `Launch_Workbench.bat` pins x86. No new vehicle operations. Earlier sections are historical.
+
 # XC90 Workbench 0.1.50 — Persistent service recovery (development candidate)
 
 Read RELEASE_050.md before using. New persistent service interlock, offline recovery review and shared attempt restriction. No live manufacturer-specific operation; no physical testing authorized. Generic experimental clearing now refuses without a reviewed, initialized registry.

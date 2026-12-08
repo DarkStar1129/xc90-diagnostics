@@ -7,7 +7,7 @@ import sys
 
 def main():
     if sys.version_info < (3, 8):
-        sys.exit("Python 3.8 or newer required; Windows 7 target: Python 3.8.10 (32-bit).")
+        sys.exit("Python 3.8 or newer required by this transitional source; supported Windows runtime is Python 3.14 x86 (Mongoose), x64 for offline CLI.")
     parser = argparse.ArgumentParser(description="XC90 Workbench: diagnostics and guarded experimental emissions clear")
     parser.add_argument("--list-drivers", action="store_true", help="List registered drivers; no DLL is loaded")
     parser.add_argument("--demo-report", metavar="PATH", help="Write a SIMULATED JSON report without hardware")
