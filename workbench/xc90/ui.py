@@ -635,8 +635,8 @@ class Application:
         if selected and selected["bits"] != struct.calcsize("P") * 8:
             messagebox.showerror("Python / driver architecture mismatch",
                 "The selected driver is %s-bit; this Python process is %s-bit.\n\n"
-                "Use matching Python. For a 32-bit Mongoose driver on Windows 7, "
-                "install Python 3.8.10 (32-bit), then run Launch_Workbench.bat."
+                "Use matching Python. For a 32-bit Mongoose driver on Windows 10/11, "
+                "install Python 3.14 (32-bit), then run Launch_Workbench.bat."
                 % (selected["bits"], struct.calcsize("P") * 8))
             return
         self.voltage_state = VoltageState()

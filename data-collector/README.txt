@@ -1,3 +1,6 @@
+XC90 Diagnostic Data Collector 0.6.3 — Windows runtime migration candidate
+Python 3.14 x64; CHECK_RUNTIME.bat; START_RESEARCH_CENTER.bat. Read RELEASE_063.md. Earlier sections are historical.
+
 XC90 Diagnostic Data Collector 0.6.2 — Passive service recovery review
 Read RELEASE_062.md. START_RESEARCH_CENTER.bat. No vehicle commands or registry unlocking.
 

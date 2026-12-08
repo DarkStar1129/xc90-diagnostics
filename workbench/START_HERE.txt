@@ -1,3 +1,6 @@
+XC90 Workbench 0.1.51 — WINDOWS RUNTIME MIGRATION CANDIDATE
+Read RELEASE_051.md. Run CHECK_RUNTIME.bat before Launch_Workbench.bat. Python 3.14 x86. Keep vehicle disconnected for acceptance.
+
 XC90 Workbench 0.1.50 — DEVELOPMENT CANDIDATE
 Read RELEASE_050.md. Extract separately. Back up local research and audit data.
 Disconnect adapter from vehicle for tests. Do not initialize or reset a real service registry during offline acceptance.

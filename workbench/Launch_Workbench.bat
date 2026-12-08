@@ -1,28 +1,14 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-py -3.8-32 -c "import tkinter" >nul 2>&1
-if not errorlevel 1 goto use_launcher
-if exist "%LocalAppData%\Programs\Python\Python38-32\python.exe" goto use_local
-if exist "C:\Python38-32\python.exe" goto use_fixed
-python -c "import sys, tkinter; sys.exit(0 if sys.version_info >= (3,8) else 1)" >nul 2>&1
-if not errorlevel 1 goto use_path
-echo Python with Tk was not found.
-echo Install Python 3.8.10, Windows installer 32-bit, from python.org.
-echo Include Tcl/Tk and the Python launcher. See START_HERE.txt.
-pause
-exit /b 1
-:use_launcher
-py -3.8-32 main.py
-goto done
-:use_local
-"%LocalAppData%\Programs\Python\Python38-32\python.exe" main.py
-goto done
-:use_fixed
-"C:\Python38-32\python.exe" main.py
-goto done
-:use_path
-python main.py
-:done
-if errorlevel 1 pause
-endlocal
+set "PYLAUNCHER_ALLOW_INSTALL="
+py -3.14-32 -c "import sys, struct, tkinter, sqlite3; sys.exit(0 if sys.version_info[:2] == (3,14) and struct.calcsize('P')*8 == 32 else 1)" >nul 2>&1
+if errorlevel 1 (
+  echo Python 3.14 32-bit with Tk and SQLite is required. See current release notes.
+  pause
+  exit /b 1
+)
+py -3.14-32 main.py %*
+set "XC90_RC=%ERRORLEVEL%"
+if not "%XC90_RC%"=="0" pause
+exit /b %XC90_RC%

@@ -9,7 +9,7 @@ Owner requests modernizing both applications and updating shared directions. Ver
 
 Owner reported both baseline 0.1.50 / 0.6.2 suites passing on the new VM; console output lost during a VM crash while copying. Counts and exact exit codes were not retained, so classify as owner-reported passes, not independent Windows acceptance logs. For next runs save test output to local files and capture `$LASTEXITCODE`; transfer via shared folder. Cause of VM crash unverified.
 
-New release candidates in preparation: **Workbench 0.1.51 / Collector 0.6.3**. First focused change: explicit Python 3.14 x86/x64 launchers, static registry/PE/runtime preflight, current launch docs, synthetic regression tests. Local development result: 486 Workbench tests and 106 Collector tests (Linux Python 3.13.5, Tk/Xvfb for Workbench); 184 Python files parsed with transitional 3.8 grammar. Windows launcher execution and new candidate acceptance still pending. Application source is not part of this documentation-only update. No new adapter communication, driver or firmware changes, SQL modifications, permissions, service activation or unlock. CANExplorer passive export, GUI refresh and subprocess driver bridge remain separately reviewed later milestones.
+Published source review candidates on `release/workbench-0.1.51-collector-0.6.3`: **Workbench 0.1.51 / Collector 0.6.3**. First focused change: explicit Python 3.14 x86/x64 launchers, static registry/PE/runtime preflight, current launch docs, synthetic regression tests. Local development result: 486 Workbench tests and 106 Collector tests (Linux Python 3.13.5, Tk/Xvfb for Workbench); 184 Python files parsed with transitional 3.8 grammar. Windows launcher execution and new candidate acceptance still pending. The 34 changed application blobs and both component manifests match the verified local release ZIPs exactly; 336 other tracked files were unchanged before this metadata update. The source review PR remains separate from merged documentation PR #8. No regression suite was rerun during publication. No new adapter communication, driver or firmware changes, SQL modifications, permissions, service activation or unlock. CANExplorer passive export, GUI refresh and subprocess driver bridge remain separately reviewed later milestones.
 
 ## ECM clearing: current state (history through PR #7)
 
@@ -49,11 +49,13 @@ Workbench 0.1.50 / Collector 0.6.2 are on main via PR #7 at `4841391`. Claude in
 
 | Component | Version | Status |
 |---|---|---|
-| XC90 Workbench | 0.1.50 | PR #7 merged; Linux 480 tests; owner-reported Windows 3.14 x86 pass; review pending |
-| Diagnostic Data Collector | 0.6.2 | PR #7 merged; Linux 100 tests; owner-reported Windows 3.14 x64 pass; review pending |
+| XC90 Workbench | 0.1.51 candidate | Linux 486 tests reported at development; new Windows acceptance and review pending; main baseline 0.1.50 until merge |
+| Diagnostic Data Collector | 0.6.3 candidate | Linux 106 tests reported at development; new Windows acceptance and review pending; main baseline 0.6.2 until merge |
 | Mongoose JLR for CachyOS | **0.2.3 acceptance candidate** on main | PR #5 merged with owner approval; FU-1 and GPT-FU1-01..04 accepted through independent source review; container software tests reported by Claude. Native CachyOS and USB-only hardware acceptance pending. Not stable or hardware-validated |
 
 ## Recently done
+
+- 2026-12-07, ChatGPT: imported exact 0.1.51/0.6.3 application release source on a review branch from `9901155` after verifying both archive manifests and 34 changed Git blob IDs. Updated version metadata and handoff only outside component trees. Owner requested source publication, not merge or hardware/vehicle testing. No new test execution or activation approval.
 
 - 2026-12-07, ChatGPT: reconciled Claude's documentation PR #6 with merged PR #7; updated platform rules and legacy reference. 0.1.51 / 0.6.3 local migration candidates tested offline; no new source imported with these docs. Preserve review and all owner safety decisions.
 - 2026-12-05, ChatGPT: PR #7 merged on explicit owner instruction, merge commit `4841391`. Verified source blobs and three closed manufacturer-specific gates; no independent approval/hosted CI, no new hardware testing.
@@ -441,7 +443,7 @@ Still required after 0.1.50 / 0.6.2:
 
 Driver: complete native CachyOS and adapter-only acceptance (gates A–E) before starting 0.3.0 Windows/Linux comparison. The owner guide is `cachyos-driver/review/V0.2.3-OWNER-QUICKSTART.md`; FU-6 is deferred to 0.3.1. The following application tasks are separate and retain their existing gates.
 
-1. Review the 0.1.51 / 0.6.3 runtime migration source separately from these documentation changes. Start from current main, retaining legacy commit `4841391`. Expect Linux 486/106 for the local candidates; do not reapply previous patches.
+1. Review the published 0.1.51 / 0.6.3 runtime migration on `release/workbench-0.1.51-collector-0.6.3`. Retain legacy commit `4841391`; expect Linux 486/106 based on local development results. Do not reapply source patches. Merge requires owner direction.
 2. Owner: offline Windows candidate acceptance: `py -3.14-32 -m unittest discover -s tests` in Workbench and `py -3.14-64 -m unittest discover` in Collector; save logs/exit codes, run new static preflight and disconnected GUI smoke. Also test x64 offline Workbench CLI; no new DLL/adapter operations.
 3. Independent Claude review of 0.1.50/0.6.2 persistent interlock and new runtime changes; resolution procedure still held. Do not initialize a real service registry.
 4. Subsequent focused passive work: CANExplorer-compatible export with provenance and no replay authorization; then UEM/charging/TCM diagnostics and UI modernization. Keep native CachyOS driver milestone separate.
