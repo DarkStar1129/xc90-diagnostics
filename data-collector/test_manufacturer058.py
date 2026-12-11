@@ -48,7 +48,7 @@ class Manufacturer058(unittest.TestCase):
     def test_gui_args(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'input.zip';p.touch();out=Path(d)/'out.json'
-            self.assertIn(str(p),build_args('Manufacturer service evidence',{'source':str(p),'output':str(out)}));self.assertIn('--before-id',build_args('VIDA readout comparison',{'source':str(p),'output':str(out),'before_id':'1','after_id':'2'}))
+            self.assertEqual(build_args('Manufacturer service evidence',{'source':str(p),'output':str(out)})[3],str(p.resolve(strict=True)));self.assertIn('--before-id',build_args('VIDA readout comparison',{'source':str(p),'output':str(out),'before_id':'1','after_id':'2'}))
     def test_matching_pre_post_fault_reads(self):
         raw=(call(1,True,'18DA10F119020C','ISO15765')+call(1.1,False,'18DAF1107F1978','ISO15765')+call(1.2,False,'18DAF1105902FE0123456C','ISO15765')+call(2,True,'18DA10F114FFFFFF','ISO15765')+call(2.1,False,'18DAF11054','ISO15765')+call(3,True,'18DA10F119020C','ISO15765')+call(3.1,False,'18DAF1107F1978','ISO15765')+call(3.2,False,'18DAF1105902FE','ISO15765'))
         d=analyze_bytes(raw)['fault_comparisons'][0];self.assertEqual(d['before_codes'],['P012345']);self.assertEqual(d['after_codes'],[]);self.assertEqual(d['not_observed_after'],['P012345'])

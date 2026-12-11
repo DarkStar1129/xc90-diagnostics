@@ -1,5 +1,7 @@
-"""XC90 Diagnostic Data Collector 0.6.3. Windows target Python 3.14 x64; standard library only."""
+"""XC90 Diagnostic Data Collector 0.6.9. Windows target Python 3.14 x64; standard library only."""
 import argparse
+import csv
+from export_discovery import NAME as HARDWARE_EXPORT_NAME, valid_bytes, unsafe as unsafe_export_path
 import datetime as dt
 import hashlib
 import json
@@ -16,7 +18,7 @@ import threading
 import time
 import zipfile
 
-VERSION = '0.6.3'
+VERSION = '0.6.9'
 MB = 1024 * 1024
 MAX_FILE = 32 * MB
 MAX_TOTAL = 192 * MB
@@ -37,6 +39,23 @@ def now():
     return dt.datetime.now().astimezone().isoformat(timespec='seconds')
 
 
+def file_timestamp(st, field):
+    """Represent stat timestamps without platform-dependent C runtime conversions.
+
+    Preserve the exact numeric value for session-window checks; an out-of-range
+    calendar representation is explicitly unavailable, not a fabricated date.
+    """
+    ns = st.st_mtime_ns
+    result = {field + '_ns': ns}
+    try:
+        epoch = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
+        result[field] = (epoch + dt.timedelta(microseconds=ns // 1000)).isoformat()
+    except (OverflowError, ValueError):
+        result[field] = None
+        result[field + '_warning'] = 'File timestamp outside supported calendar range'
+    return result
+
+
 def jbytes(obj):
     return json.dumps(obj, ensure_ascii=True, indent=2).encode('utf-8')
 
@@ -55,6 +74,8 @@ def allowed(rel, kind):
     ext = rel.suffix.lower()
     if kind == 'driver-discovery':
         return bool(DRIVER_NAME.match(rel.name))
+    if kind == 'workbench-exports':
+        return bool(HARDWARE_EXPORT_NAME.fullmatch(rel.name))
     if kind in ('export-discovery','drive-exports'):
         return bool(EXPORT_NAME.fullmatch(rel.name))
     if kind == 'intake':
@@ -90,7 +111,7 @@ def walk(root, kind, excluded):
                         if is_link(st):
                             continue
                         if stat.S_ISDIR(st.st_mode):
-                            if kind != 'drive-exports' and (kind not in ('driver-discovery','export-discovery') or depth < 1):
+                            if kind not in ('drive-exports', 'workbench-exports') and (kind not in ('driver-discovery','export-discovery') or depth < 1):
                                 todo.append((p, depth + 1))
                         elif stat.S_ISREG(st.st_mode):
                             nf += 1
@@ -180,7 +201,7 @@ def read_snapshot(path, limit):
         end = os.fstat(f.fileno())
     return data, {'source_size': size, 'offset': offset, 'captured_bytes': len(data),
                   'tail_only': offset > 0, 'changed_during_read': (start.st_size, start.st_mtime_ns) != (end.st_size, end.st_mtime_ns) or len(data) != size - offset,
-                  'source_mtime': dt.datetime.fromtimestamp(start.st_mtime).astimezone().isoformat()}
+                  **file_timestamp(start, 'source_mtime')}
 
 
 class Collector:
@@ -203,6 +224,7 @@ class Collector:
         self.seq = 0
         self.errors = 0
         self.started = now()
+        self.started_epoch = dt.datetime.fromisoformat(self.started).timestamp()
         self.conditions = conditions
         self.new_only = new_only
         self.test_context = dict(test_context or {})
@@ -227,6 +249,13 @@ class Collector:
         prior_driver_stats = getattr(self,"driver_stats",{})
         with zipfile.ZipFile(str(self.archive), 'a', zipfile.ZIP_DEFLATED, compresslevel=3) as z:
             for kind, root in self.roots:
+                if kind == 'workbench-exports' and root.is_dir():
+                    try:
+                        if any(unsafe_export_path(p.lstat()) for p in (root, *root.parents)):
+                            raise ValueError('linked export folder not supported')
+                    except (OSError, ValueError) as exc:
+                        errors.append('Export folder unavailable: ' + str(exc))
+                        continue
                 if not root.is_dir():
                     missing.append(str(root))
                     continue
@@ -250,12 +279,16 @@ class Collector:
                     old = self.last.get(path)
                     if self.seq == 1 and self.new_only:
                         # Record pre-existing paths without storing unchanged historical bytes.
-                        self.initial_files[path] = {'size': st.st_size, 'mtime': dt.datetime.fromtimestamp(st.st_mtime).astimezone().isoformat()}
+                        self.initial_files[path] = {'size': st.st_size, **file_timestamp(st, 'mtime')}
+                        if self.initial_files[path]['mtime'] is None:
+                            self.capture_warnings.add(str(path)+': file timestamp outside supported calendar range')
                         self.last[path] = signature
                         self.baseline_excluded += 1
                         rows.append({'source':str(path),'kind':kind,'status':'baseline_excluded','initial_file':self.initial_files[path]})
                         continue
                     if old == signature:
+                        continue
+                    if kind == 'workbench-exports' and not self.started_epoch <= st.st_mtime <= time.time():
                         continue
                     if old is None and st.st_mtime < self.cutoff and kind != 'intake':
                         self.last[path] = signature
@@ -264,6 +297,19 @@ class Collector:
                     try:
                         data, info = read_snapshot(path, self.file_limit)
                         row.update(info)
+                        if info['source_mtime'] is None:
+                            self.capture_warnings.add(str(path)+': file timestamp outside supported calendar range')
+                        if kind == 'workbench-exports':
+                            if info['changed_during_read'] or info['tail_only']:
+                                raise ValueError('export changed during read; retry at next checkpoint')
+                            if info['source_mtime'] is None or not self.started_epoch <= info['source_mtime_ns'] / 1_000_000_000 <= time.time():
+                                raise ValueError('export timestamp outside session')
+                            try:
+                                recognized = valid_bytes(data, path.suffix)
+                            except (ValueError, UnicodeError, csv.Error, RecursionError):
+                                recognized = False
+                            if not recognized:
+                                raise ValueError('unrecognized Workbench export; retry if still being written')
                         digest = hashlib.sha256(data).hexdigest()
                         row['sha256'] = digest
                         # Full source hash is checked before trusting an append. Rotation,
@@ -296,13 +342,17 @@ class Collector:
                             self.previous.pop(path, None)
                         row['status'] = 'captured'
                         self.captured_kinds.add(kind)
-                        if EXPORT_NAME.fullmatch(path.name): self.export_suffixes.add(path.suffix.lower())
+                        if HARDWARE_EXPORT_NAME.fullmatch(path.name) and not info['tail_only'] and not info['changed_during_read']:
+                            try:
+                                if valid_bytes(data, path.suffix): self.export_suffixes.add(path.suffix.lower())
+                            except (ValueError, UnicodeError, csv.Error, RecursionError):
+                                pass
                         if old_data and row['storage']=='snapshot' and digest!=old_data['sha256']:
                             row['capture_warning']='Possible rotation/overwrite; previous snapshot retained'
                             self.capture_warnings.add(str(path)+': possible rotation/overwrite')
                         if info['tail_only'] or info['changed_during_read']:
                             self.capture_warnings.add(str(path)+': partial or unstable snapshot')
-                        if kind=='vida' and re.match(r'XC90_.*\.log',path.name,re.I):
+                        if kind=='vida' and re.fullmatch(r'XC90(?: \(-16\))?_\d{4}_\d+\.log',path.name,re.I):
                             text=data.decode('utf-16' if data.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8-sig',errors='replace')
                             if 'Starting new logsession:' not in text: self.capture_warnings.add(str(path)+': headerless vehicle log; may be incomplete')
                             for part,vid in re.findall(r'general_GetEcuId, EcuId: ([0-9 A-Z]+), Result: (\d+)',text):
@@ -369,6 +419,7 @@ def prompt_path(label):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--workbench', action='append', default=[], help='Workbench log/export directory (repeatable)')
+    parser.add_argument('--workbench-exports', action='append', default=[], help='Dedicated Workbench export directory (nonrecursive; repeatable)')
     parser.add_argument('--driver-log', action='append', default=[], help='Mongoose log directory (repeatable)')
     parser.add_argument('--vida-log', action='append', default=[], help='Additional VIDA log directory')
     parser.add_argument('--interval', type=int, default=30, help='Automatic checkpoint interval, seconds (minimum 10)')
@@ -397,6 +448,7 @@ def main():
         p = prompt_path('Additional Mongoose debug-log folder (Enter if unknown): ')
         if p:
             args.driver_log.append(str(p))
+    roots = [('workbench-exports', Path(p)) for p in args.workbench_exports] + roots
     roots += [('workbench', Path(p)) for p in args.workbench] + [('driver', Path(p)) for p in args.driver_log] + [('vida', Path(p)) for p in args.vida_log]
     roots.append(('intake', intake))
     # Reject filesystem roots and broad profile folders, plus output descendants.
@@ -489,7 +541,11 @@ def main():
     finally:
         collector.capture('final')
         collector.finish()
-        print('\nZIP verified: {}\nReview contents before sharing. Errors and missing locations are recorded in checkpoints.'.format(archive))
+        print('\nZIP CRC verified: {}\nReview contents before sharing. Errors and missing locations are recorded in checkpoints.'.format(archive))
+        if collector.test_context.get('application','').lower() == 'workbench':
+            missing = sorted({'.json','.csv'} - collector.export_suffixes)
+            if missing: print('WARNING: missing recognized Workbench exports: ' + ', '.join(missing) + '; retain and associate manually.', flush=True)
+        print('Use Check capture / SQL archive for historical hash verification.', flush=True)
 
 
 if __name__ == '__main__':

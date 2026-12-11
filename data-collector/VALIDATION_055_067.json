@@ -1,0 +1,20 @@
+{
+  "workbench_tests": 540,
+  "collector_tests": 172,
+  "new_shared_tests_per_app": 15,
+  "new_collector_launcher_tests": 1,
+  "workbench_seconds": 24.591,
+  "collector_seconds": 3.503,
+  "shared_files": 18,
+  "python": "3.13.5",
+  "platform": "Linux; Workbench Tk/Xvfb",
+  "actual_sql_archive_validated": true,
+  "direct_and_archived_reports_identical": true,
+  "exact_variants": 17,
+  "recorded_fallback_candidates": 2,
+  "historical_fault_codes_and_symptom_ids_corroborated": 5,
+  "d904_candidate_celsius": 49,
+  "windows_validated": false,
+  "hardware_validated": false,
+  "live_authorized": false
+}

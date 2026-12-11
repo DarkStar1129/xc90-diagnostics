@@ -137,6 +137,12 @@ def render_review(report):
                              ("request", "request_id", "phase", "completion_reason")))
     else:
         lines.append("Request diagnostics not recorded; communication completeness unknown.")
+    if requests:
+        from .acceptance_summary import summarize
+        acceptance = summarize(report)
+        lines.append("Responder evidence: " + "; ".join("%s=%d" % (k, v) for k, v in acceptance["classification"].items()))
+        lines.append("Completed requests with timeout status: %d (status alone is not a failed transaction)." % acceptance["complete_with_timeout_status"])
+        lines.append("Median retained request duration: %s ms; full retained window: %s." % (acceptance["median_elapsed_ms"], "yes" if acceptance["complete_record_window"] else "not established"))
     checks = report.get("diagnostic_checks", [])
     lines.append("Guided checks recorded: %d" % len(checks))
     for check in checks:

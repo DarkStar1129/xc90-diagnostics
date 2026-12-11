@@ -18,20 +18,15 @@ below unchanged and remain in force.
 | [`LINUX_NATIVE.md`](LINUX_NATIVE.md) | Native CachyOS plan, capability matrix, driver roadmap, FU-6 |
 | `cachyos-driver/review/` | Driver acceptance gates, owner quickstart, design documents |
 
-## Current baseline and status (`main` at `1dcc5a7`, PR #9)
+## Current baseline and status (PR #11, reviewed at `d24e96e`)
 
 | Component | Version | Status |
 |---|---|---|
-| XC90 Workbench | 0.1.51 | **Development candidate. CONDITIONAL GO for further development** (fix W-01 first). Windows acceptance outstanding |
-| Diagnostic Data Collector | 0.6.3 | **Development candidate. GO for further development.** Windows acceptance outstanding |
-| Mongoose JLR for CachyOS | 0.2.3 | **Experimental acceptance candidate.** Not stable or hardware-validated; owner gates A–E pending; FU-6 deferred to 0.3.1 |
+| XC90 Workbench | 0.1.57 | Offline development candidate; Windows x86 regression accepted by owner |
+| Diagnostic Data Collector | 0.6.9 | Offline development candidate; Windows x64 regression accepted by owner |
+| Mongoose JLR for CachyOS | 0.2.3 | Experimental acceptance candidate, not stable/hardware-validated; gates A–E pending |
 
-- Windows target: Windows 10 Enterprise LTSC 2019 x64 (build 17763) VirtualBox VM on CachyOS;
-  Python 3.14 x86 for direct Mongoose Workbench (the installed `monpj432.dll` is x86, PE `014C`),
-  Python 3.14 x64 for Collector and offline Workbench. Python 3.15 is research only.
-- **Windows 7 / Python 3.8 legacy support is preserved at the immutable baseline `4841391`**
-  (0.1.50 / 0.6.2). Do not edit it.
-- Native CachyOS development continues as a separate track (`LINUX_NATIVE.md`).
+Windows 10 LTSC 2019 build 17763; Python 3.14 x86 for direct Mongoose Workbench, x64 for Collector/offline Workbench. Python 3.15 research only. Legacy Windows 7/Python 3.8 baseline `4841391` immutable. Native CachyOS separate track. PR #10 merged at `f7925205faa7881ff0c3c432335c955d3af7b962`; PR #12 remains draft at `b462723` (review/design reference only).
 
 ## Vehicle-operation restrictions (all in force)
 
@@ -51,21 +46,9 @@ below unchanged and remain in force.
 - History of the ECM candidate (66c43d8 → PR #2 removal → PR #4 restoration): see
   `HANDOFF_HISTORY.md`.
 
-## Current milestone: Workbench 0.1.52 / Collector 0.6.4
+## Current milestone: Workbench 0.1.58 / Collector 0.7.0
 
-Priorities (owner, 2026-12-08), in order:
-
-1. **W-01** — generic clear leaves a permanent false "unresolved" lock when post-reservation
-   checks fail (`active_service.py:135-138`). Assigned to ChatGPT **after separate owner approval
-   of the source work**; `active_service.py` still requires approval before modification.
-2. **Runtime preflight corrections** — W-02 (offline x86), W-03 (partial registry enumeration),
-   W-04 (WOW64 redirection reporting). ChatGPT, after the same approval.
-3. **Shared-module verification** — X-01 sync test; X-02 single registry-discovery module.
-4. **Launcher reliability** — C-01 (pause only on failure), exit-code propagation checks.
-
-Acceptance for 0.1.52 / 0.6.4: synthetic W-01 tests at every post-reservation step (registry
-`not sent`, `finished` event, zero transmissions); sync test green; Linux 3.13 / 3.14 suites
-pass; three live restrictions unchanged; **logged** Windows runs (output files and exit codes).
+Owner approved Tk/ttk modernization, reliability and architectural consolidation. First scope: F-01 launcher pause/exit codes; F-04 skipped export warnings; F-02 bounded streaming catalog analysis and cancellable offline jobs; F-03 consolidated inputs/safe errors; F-05 theme-aware graphs; X-02 unprotected registry discovery only; explicit Tk-absent test skips. Stage changes separately; review and test. No changes to protected service/transport code, x86 worker, live operations or journal implementation. W-01/W-06 stay open. Design documents in draft PR #12; follow controllers before shell, shared source build and legacy fallback. No toolkit dependency migration.
 
 ### M1: offline Workbench on CachyOS
 
@@ -79,22 +62,19 @@ pass; three live restrictions unchanged; **logged** Windows runs (output files a
 
 ## Open findings
 
-Details and reproduction steps: `REVIEW_051_063.md`.
+See REVIEW_051_063.md and draft PR #12's REVIEW_057_069.md for detailed evidence.
 
-| ID | Severity | Summary | Status |
-|---|---|---|---|
-| W-01 | Medium | Generic post-reservation checks outside `try` → permanent false "unresolved" lock (reproduced, synthetic) | Open; 0.1.52 priority 1 |
-| W-06 | Medium | VM snapshot / backup restore removes unresolved registry entries; host I/O cache durability | Open; journal design research approved |
-| X-01 | Medium | No automated shared-module consistency test | Open; 0.1.52 |
-| W-02, W-03, W-04 | Low | Runtime preflight corrections | Open; 0.1.52 |
-| X-02 | Low | Three registry-discovery implementations | Open; 0.1.52 |
-| W-05 | Low | Clear button doesn't reflect a missing registry | Open |
-| C-01 | Low | Collector launchers always pause | Open; 0.6.4 |
-| C-02 | Low | Collector screenshot under display scaling (unverified) | Open |
-| W-07, W-08 | Info | Unsalted VIN hashes; launcher-only interpreter policy | Noted |
-| R2 | Medium | 5 s deadline / 8 pending are provisional (one VIDA observation: 0.047 s, 1 pending) | Open; evidence list in review |
-| R4, R5 | Low/Info | Deadline-edge reply discarded; per-object lock | Accepted |
-| Earlier finding 2 | Info | ~109 ms replies mostly the 100 ms J2534 read timeout | Owner decision pending (not required now) |
+| ID | Status |
+|---|---|
+| W-01, W-06 | Open; protected source/journal implementation not approved |
+| X-01, W-02/W-03/W-04 | Resolved (21 shared files; runtime checks) |
+| X-02 | Open; protected j2534.py untouched |
+| W-05, C-02, R2 | Open; previous constraints unchanged |
+| C-01/F-01 | Pause overcorrected; restore interactive behavior |
+| F-02 | Synthetic 36 MiB catalog increased peak RSS by 576 MiB; streaming/off-thread priority |
+| F-03/F-04/F-05 | Dialog chains, silent skipped exports, theme mismatch |
+| A-01/A-02/A-04 | UI coupling, mirrored sources, UI-thread analysis |
+| W-07/W-08, R4/R5, earlier finding 2 | Prior review disposition unchanged |
 
 ## Acceptance requirements for any manufacturer write operation
 
@@ -132,38 +112,14 @@ closed.
 
 ## Verified vs unverified
 
-- **Claude, 2026-12-08, `1dcc5a7`, Linux (actual runs, not adjusted):**
-  - Workbench: **486 passed** on Python 3.14.6 and 3.15.0b4 (Tk 9.0, Xvfb); on 3.13.18 without Tk,
-    426 run with **6 errors** (all missing `tkinter`).
-  - Collector: **106 passed** on 3.13, 3.14 and 3.15. Evidence helper: 13 passed on each.
-  - CachyOS driver: 174 run, **168 passed, 6 skipped** (5 need `MONGOOSE_TEST_LIBRARY`, 1 needs
-    `bsdtar`).
-  - No warnings under `-W default`; manifests verify; Python 3.8 grammar passes; 13 shared modules
-    identical (3 intentionally diverged); offline GUI starts; interlock `status` refuses without
-    creating a file; preflight imports only the standard library; live restrictions and replay
-    allowlists unchanged.
-- **Owner-reported, not logged:** 0.1.50 / 0.6.2 suites passed on the Windows 10 VM (console
-  output lost in a VM crash).
-- **Outstanding:** Windows acceptance of 0.1.51 / 0.6.3 (32-bit and 64-bit Python 3.14, launchers,
-  real registry, DLL loading, Tk on Windows, GUI at VM scaling); CachyOS native build and
-  adapter-only gates; any adapter or vehicle behaviour; real J2534 timing (R2).
-- Earlier verification records: `HANDOFF_HISTORY.md`.
+- Claude independently reproduced 572 Workbench / 208 Collector tests on Linux Python 3.14.6 with Tk 9.0/Xvfb. No-Tk Python 3.13: Workbench 512 run, 6 import errors; Collector 208 passed. Evidence helper 13 passed; driver 174 run, 168 passed, 6 skipped. Both manifests and 21 shared files verified; protected files unchanged; offline GUI startup passed.
+- Owner Windows Python 3.14.10: Workbench x86 572/572 (24.263 s), Collector x64 208/208 (2.679 s); logs end OK. Explicit process exit codes absent; owner accepts logs for offline regression acceptance on 2026-12-11. Static preflights match target. No manual GUI/DPI, new physical acceptance, or x64 Workbench acceptance established.
+- Prior development Linux Python 3.13.5 572/208 passed. No new tests run during merge. Earlier records in HANDOFF_HISTORY.md and REVIEW_051_063.md.
+- Recorded diagnostic constraints: exact variants 17; two CEM fallbacks not exact. D904 candidate 49 C; five further decoders synthetic value tests. DA07 payload 16 bytes vs catalog 2; D912/E310/DF04 unresolved; all-ones ratios withheld; sweep-start not simultaneous. Unknown is not zero.
 
-## Regression test counts and standard commands
+## Regression commands
 
-| Suite | Command (from repo root) | Expected on 0.1.51 / 0.6.3 |
-|---|---|---|
-| Workbench, with Tk | `(cd workbench && python3 -m unittest discover -s tests)` | 486 passed |
-| Workbench, no Tk | same | 426 run, 6 errors (`No module named 'tkinter'`) |
-| Workbench, Windows | `py -3.14-32 -m unittest discover -s tests` (also `-3.14-64`) in `workbench\` | 486 passed; not yet logged on Windows |
-| Collector | `(cd data-collector && python3 -m unittest discover)`; Windows `py -3.14-64 …` | 106 passed |
-| CachyOS driver | `(cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native test_provenance test_acceptance)` | 174 run, 168 passed, 6 skipped |
-| Evidence helper | `(cd tools/evidence && python3 -m unittest -v test_xc90_evidence)` | 13 passed |
-
-Without Tk, five Workbench modules (65 tests) fail to import and count as one error each; never
-report an adjusted total as a pass. Always state the interpreter, architecture and whether Tk was
-present. Regression fixtures stay synthetic-only (format-valid synthetic VINs such as
-`YV1TEST0000000001`). Windows checklist: `REVIEW_051_063.md` §8.
+Workbench: `(cd workbench && python3 -m unittest discover -s tests)` (572 with Tk); Collector: `(cd data-collector && python3 -m unittest discover)` (208). Windows use explicit `py -3.14-32` Workbench and `py -3.14-64` Collector; retain logs and exit codes on future runs. Driver/evidence commands in AGENTS.md. Do not report skipped tests as passed.
 
 ## Vehicle state notes (summary only; raw data private)
 
@@ -177,18 +133,11 @@ present. Regression fixtures stay synthetic-only (format-valid synthetic VINs su
 
 ## Open questions for the owner
 
-1. **Source work for 0.1.52 / 0.6.4:** approve ChatGPT's W-01 and runtime-correction source changes
-   (required before `active_service.py` is modified).
-2. **CachyOS driver:** run gates A–C per `cachyos-driver/review/V0.2.3-OWNER-QUICKSTART.md`, then
-   gate D (USB only, OBD disconnected) with manual worker-step checks; gate E sign-off pending.
-3. **Host journal (W-06):** permanent storage location and VirtualBox settings — decide later,
-   after the design research.
-4. **x86 J2534 worker:** implementation or activation of a new transport needs a separate approval.
-5. **VM snapshot policy** around any future service operation.
-6. Approve changing the J2534 read strategy (finding 2)? Not required now.
-7. R2 bounds stay provisional; revisit only with evidence from separately authorized acceptance.
+W-01 protected-source approval, W-06 journal storage/implementation, VM snapshot policy, x86 worker implementation, PySide6 migration, J2534 timing changes and any physical trial remain separate decisions. CachyOS gates A–E and battery checks remain outstanding.
 
 ## Owner decisions
+
+- **2026-12-11, owner:** “I approve merging PR #10, reconciling HANDOFF.md, accepting the existing Windows OK logs for offline regression acceptance, and merging PR #11 as development candidates. Keep PR #12 as a draft. Proceed with Workbench 0.1.58 and Collector 0.7.0 using the Tk/ttk modernization roadmap. Do not modify protected service or transport code, implement the x86 worker, or enable new vehicle operations.”
 
 - **2026-12-08, owner (on Claude's 0.1.51 / 0.6.3 review):**
   1. Workbench 0.1.51 remains a development candidate with a CONDITIONAL GO for further
@@ -282,6 +231,8 @@ The following earlier decisions are carried verbatim from the archived handoff:
 
 ## Recently done
 
+- 2026-12-11, ChatGPT: PR #10 merged; reconcile PR #11 with consolidated handoff; preserve previous approvals verbatim; owner accepted Windows OK logs. PR #12 remains draft. No application change in reconciliation.
+
 - 2026-12-08, Claude: independent review of Workbench 0.1.51 / Collector 0.6.3 / driver 0.2.3 at
   `1dcc5a7` (`REVIEW_051_063.md`); consolidated this handoff (history archived). Documentation only.
 - 2026-12-07, ChatGPT: PR #9 — Workbench 0.1.51 / Collector 0.6.3 Windows runtime migration
@@ -293,18 +244,10 @@ The following earlier decisions are carried verbatim from the archived handoff:
 - 2026-12-03, ChatGPT: PR #5 merged — CachyOS driver 0.2.3 acceptance candidate (`542e832`).
 - Earlier entries (PRs #1–#4, driver 0.2.2, FU-1, Codex imports, Dec 1 capture): `HANDOFF_HISTORY.md`.
 
-## Next suggested steps (in order)
+## Next suggested steps
 
-1. Owner: Windows acceptance of 0.1.51 / 0.6.3 with logged output and exit codes
-   (`REVIEW_051_063.md` §8).
-2. Owner: decide on the 0.1.52 / 0.6.4 source work; then ChatGPT implements W-01 and the runtime
-   corrections; Claude reviews independently. Shared-module verification and launcher fixes follow,
-   sequenced so two assistants don't edit the same files at once.
-3. Claude (approved research): host-side journal design (W-06) and x86 J2534 worker design with
-   threat model — documentation only.
-4. Owner: CachyOS driver gates A–E; battery and supply checks.
-5. Later, each needing its own recorded approval: journal implementation, worker implementation,
-   resolution procedure, activation, dry run, physical trial. No physical operation is approved by
-   this handoff.
-6. M1 completion, passive CANExplorer-compatible export, Collector log rotation and export
-   association, and read-only Volvo diagnostics remain on the roadmap (`REVIEW_051_063.md` §7).
+1. Merge PR #11 after verifying application trees against reviewed commit.
+2. Implement first reliability increment of 0.1.58 / 0.7.0; test and request independent review.
+3. Continue streaming catalog/background jobs, controllers, shared core, design tokens, sidebar and grouped Collector tasks in small changes.
+4. Owner runs disconnected Windows acceptance including exit codes; manual GUI/DPI later.
+5. Protected service work, journal/worker, toolkit migration and physical trials require separate approvals.

@@ -27,7 +27,7 @@ class Collector041Tests(unittest.TestCase):
     def test_capture_warning_and_drive_filter(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td); logs=p/'logs';logs.mkdir();out=p/'out';out.mkdir();(logs/'XC90_2007_1.log').write_text('general_GetEcuId, EcuId: 30774456 AB, Result: 1323')
-            (p/'XC90-20261128-124100.csv').write_text('data'); (p/'personal.csv').write_text('private');sub=p/'sub';sub.mkdir();(sub/'XC90-20261128-124100.csv').write_text('ignored')
+            (p/'XC90-20261128-124100.csv').write_text('time_utc,source,address,pid,name,value,unit,elapsed_s,recording_id,sequence\n'); (p/'personal.csv').write_text('private');sub=p/'sub';sub.mkdir();(sub/'XC90-20261128-124100.csv').write_text('ignored')
             inst=c.Collector(out/'session.zip',[('vida',logs),('drive-exports',p)],{},'cold',test_context={'application':'Workbench'})
             inst.capture('baseline');inst.finish()
             with zipfile.ZipFile(out/'session.zip') as z:

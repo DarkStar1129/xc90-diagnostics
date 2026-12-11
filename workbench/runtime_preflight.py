@@ -46,43 +46,85 @@ def local_dll_path(value, expand=os.path.expandvars):
     return path
 
 
-def registry_inventory(reg):
+def redirected_header_risk(path, process_bits, system_root):
+    """Conservative warning; never disable WOW64 redirection or resolve aliases."""
+    if process_bits != 32:
+        return False
+    normalized = ntpath.normcase(ntpath.normpath(path))
+    # System32 and Sysnative have special meaning to WOW64. If the Windows
+    # directory is unknown, err on the side of not inspecting either component.
+    if not system_root:
+        return any(part in ('system32', 'sysnative') for part in normalized.split('\\'))
+    for name in ('System32', 'Sysnative'):
+        base = ntpath.normcase(ntpath.normpath(ntpath.join(system_root, name)))
+        if normalized == base or normalized.startswith(base + '\\'):
+            return True
+    # A different Windows directory or unusual alias can still be ambiguous.
+    return any(part in ('system32', 'sysnative') for part in normalized.split('\\'))
+
+
+def registry_inventory(reg, process_bits=None, system_root=None):
     """Registry views remain distinct; never choose or load a registered driver."""
+    if process_bits is None:
+        process_bits = struct.calcsize('P') * 8
+    if system_root is None:
+        system_root = os.environ.get('SystemRoot')
     views = []
     for bits, flag in ((32, reg.KEY_WOW64_32KEY), (64, reg.KEY_WOW64_64KEY)):
         for hive, hive_name in ((reg.HKEY_LOCAL_MACHINE, 'HKLM'), (reg.HKEY_CURRENT_USER, 'HKCU')):
-            entry = {'hive': hive_name, 'view_bits': bits, 'status': 'ok', 'drivers': []}
+            entry = {'hive': hive_name, 'view_bits': bits, 'status': 'ok', 'drivers': [],
+                     'error_count': 0, 'enumeration_errors': 0, 'entry_errors': 0,
+                     'registered_count': None, 'limit_reached': False}
+            opened = False
             try:
                 with reg.OpenKey(hive, REGISTRY_KEY, 0, reg.KEY_READ | flag) as key:
+                    opened = True
                     count = reg.QueryInfoKey(key)[0]
-                    if count > 256:
-                        entry['status'] = 'incomplete_limit'
+                    entry['registered_count'] = count
+                    entry['limit_reached'] = count > 256
                     for i in range(min(count, 256)):
-                        name = reg.EnumKey(key, i)
+                        try:
+                            name = reg.EnumKey(key, i)
+                        except OSError:
+                            entry['enumeration_errors'] += 1
+                            continue
                         row = {'mongoose_label': 'mongoose' in name.casefold(), 'architecture': None,
                                'header_status': 'unavailable'}
                         try:
                             with reg.OpenKey(key, name, 0, reg.KEY_READ | flag) as sub:
                                 path = local_dll_path(reg.QueryValueEx(sub, 'FunctionLibrary')[0])
-                            if path:
+                            if path and redirected_header_risk(path, process_bits, system_root):
+                                row['header_status'] = 'possible_wow64_redirection_unverified'
+                            elif path:
                                 row['architecture'] = pe_architecture(path)
                                 if row['architecture']:
                                     row['header_status'] = 'identified'
+                            else:
+                                row['header_status'] = 'invalid_or_unsupported_path'
                         except (OSError, TypeError, ValueError):
-                            pass
+                            entry['entry_errors'] += 1
                         entry['drivers'].append(row)
             except FileNotFoundError:
-                entry['status'] = 'not_registered' if not entry['drivers'] else 'incomplete'
+                entry['status'] = 'incomplete' if opened else 'not_registered'
+                if opened:
+                    entry['enumeration_errors'] += 1
             except OSError:
-                entry['status'] = 'unavailable'
+                entry['status'] = 'incomplete' if opened else 'unavailable'
+                entry['enumeration_errors'] += 1
+            entry['error_count'] = entry['enumeration_errors'] + entry['entry_errors']
+            if opened:
+                if entry['error_count']:
+                    entry['status'] = 'incomplete'
+                elif entry['limit_reached']:
+                    entry['status'] = 'incomplete_limit'
             views.append(entry)
     return views
 
 
 def runtime_matches(role, version, bits, tk_available, os_name, build):
-    expected = 32 if role == 'workbench' else 64
+    expected = {'workbench': (32,), 'collector': (64,), 'offline': (32, 64)}.get(role, ())
     return (os_name == 'nt' and isinstance(build, int) and build >= 10240
-            and tuple(version[:2]) == (3, 14) and bits == expected and tk_available)
+            and tuple(version[:2]) == (3, 14) and bits in expected and tk_available)
 
 
 def report(role):
@@ -97,7 +139,7 @@ def report(role):
     if os.name == 'nt':
         import winreg
         views = registry_inventory(winreg)
-    result = {'format': 'xc90-runtime-preflight-1', 'role': role,
+    result = {'format': 'xc90-runtime-preflight-2', 'role': role,
               'os': platform.system(), 'windows_build': build,
               'python': platform.python_version(), 'process_bits': bits,
               'sqlite': sqlite3.sqlite_version, 'tk_import_version': tk_version,

@@ -46,7 +46,7 @@ def capture_lookups(path):
     with zipfile.ZipFile(path) as z:
         for name,row in latest_rows(z).items():
             basename=re.split(r'[/\\]',name)[-1]
-            if not re.fullmatch(r'(?:VIDA|XC90_\d{4}_\d+)\.log',basename,re.I):continue
+            if not re.fullmatch(r'(?:VIDA|XC90(?: \(-16\))?_\d{4}_\d+)\.log',basename,re.I):continue
             raw=reconstruct(z,row);text=raw.decode('utf-16' if raw.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8-sig',errors='replace')
             for p,v in re.findall(r'general_GetEcuId, EcuId: ([0-9 A-Z]+), Result: (\d+)',text):result.add((' '.join(p.split()),v))
     return result

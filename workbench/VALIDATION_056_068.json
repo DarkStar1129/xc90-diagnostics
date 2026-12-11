@@ -1,0 +1,15 @@
+{
+  "workbench_tests": 556,
+  "collector_tests": 192,
+  "workbench_seconds": 24.955,
+  "collector_seconds": 3.809,
+  "platform": "Linux Python 3.13.5 Tk/Xvfb",
+  "shared_contract_count": 19,
+  "actual_reports_identical": true,
+  "freeze_frames_selected_readout": 96,
+  "orphan_rows": 0,
+  "offline_gui_smoke": true,
+  "windows_candidate_acceptance": false,
+  "hardware_validated": false,
+  "live_authorized": false
+}
