@@ -1,3 +1,27 @@
+## 0.1.57
+- Offline retained TCM recording timelines, per-run graphs and raw VIDA parameter inventory. Withhold all-ones ratio encoding.
+- No new live requests or service changes.
+
+## 0.1.56
+- Offline catalog-qualified shaft speed, ratio and expected gear candidates; historical freeze-frame cross-check and text dashboard.
+- No new live requests or service changes.
+
+## 0.1.55
+- Shared offline SQL intelligence; exact/fallback/near-match classifications; provisional D904 interpretation; explicit historical fault correlation.
+- No transport or live service changes.
+
+## 0.1.54
+- Offline Volvo fault coverage and exact variant matching.
+
+## 0.1.53
+- Offline transport acceptance summary and saved-report responder/timeout classification.
+- 13 new regression tests; no live transport or interlock changes.
+
+## 0.1.52
+- Offline runtime preflight v2, partial registry reporting and conservative WOW64 path warnings.
+- Optional launcher pause, checked working directory, and shared-source SHA-256 drift verification.
+- W-01 remains open pending explicit approval of protected service source; no service or transport changes.
+
 ## 0.1.49
 - Approved restoration of the disabled ECM candidate; durable acceptance and response audit, deferred post-read on uncertain outcomes, separate guard and class capability, per-transport exclusion.
 - Passive synthetic ECM audit review; no new live activation.

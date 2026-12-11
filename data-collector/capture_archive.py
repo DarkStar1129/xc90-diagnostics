@@ -51,7 +51,7 @@ def reconstruct(z, row):
 def vehicle_log(path):
     """Pick only the vehicle-specific VIDA log, not generic duplicate VIDA.log."""
     with zipfile.ZipFile(path) as z:
-        candidates = [(p,r) for p,r in latest_rows(z).items() if re.fullmatch(r'XC90_\d{4}_\d+\.log', re.split(r'[/\\]',p)[-1], re.I)]
+        candidates = [(p,r) for p,r in latest_rows(z).items() if re.fullmatch(r'XC90(?: \(-16\))?_\d{4}_\d+\.log', re.split(r'[/\\]',p)[-1], re.I)]
         if len(candidates) != 1:
             raise ValueError('Expected exactly one vehicle-specific XC90 log; recover a selected file manually.')
         source,row = candidates[0]

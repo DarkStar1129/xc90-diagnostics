@@ -1,0 +1,71 @@
+{
+  "workbench_export": {
+    "schema": "xc90-offline-acceptance-summary-1",
+    "scope": "exported records only; not proof of operation success or full-module coverage",
+    "producer_version": "0.1.52",
+    "source": "hardware",
+    "process_bits": 32,
+    "request_count": 96,
+    "classification": {
+      "all_responders_observed": 96
+    },
+    "read_status_counts": {
+      "0x09": 100,
+      "0x10": 12
+    },
+    "complete_with_timeout_status": 96,
+    "dropped_older_requests": 0,
+    "complete_record_window": true,
+    "median_elapsed_ms": 106.6,
+    "voltage": {
+      "count": 21,
+      "minimum_v": 11.5,
+      "maximum_v": 11.8,
+      "below_12v_count": 21,
+      "meaning": "advisory only; not a write interlock or battery diagnosis"
+    },
+    "application_issue_count": 0,
+    "write_authorization_assessed": false,
+    "hardware_validation_granted": false
+  },
+  "archives": [
+    {
+      "schema": "xc90-archive-verification-1",
+      "integrity": "pass",
+      "producer_version": "0.6.4",
+      "checkpoints": 9,
+      "payloads_verified": 15,
+      "capture_records_verified": 15,
+      "partial_or_unstable_records": 1,
+      "capture_warning_count": 2,
+      "reported_collection_errors": 0,
+      "missing_workbench_exports": [],
+      "completeness": "not established",
+      "authenticity": "not established"
+    },
+    {
+      "schema": "xc90-archive-verification-1",
+      "integrity": "pass",
+      "producer_version": "0.6.4",
+      "checkpoints": 7,
+      "payloads_verified": 3,
+      "capture_records_verified": 3,
+      "partial_or_unstable_records": 0,
+      "capture_warning_count": 0,
+      "reported_collection_errors": 0,
+      "missing_workbench_exports": [
+        ".json",
+        ".csv"
+      ],
+      "completeness": "not established",
+      "authenticity": "not established"
+    }
+  ],
+  "new_export_capture_integration": {
+    "mode": "offline file-copy simulation; original file timestamps not preserved",
+    "captured_files": 2,
+    "payloads_verified": 2,
+    "missing_workbench_exports": [],
+    "byte_identical_to_originals": true
+  }
+}

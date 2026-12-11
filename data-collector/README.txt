@@ -1,3 +1,20 @@
+XC90 Diagnostic Data Collector 0.6.9 — offline transmission timeline candidate
+
+New: retained TCM timelines and VIDA raw-shape inventory in SQL-backed diagnostic intelligence. Workbench Offline TCM dashboard opens a per-run plot when timed evidence is available. See RELEASE_069.md for acceptance and evidence limits.
+Read RELEASE_068.md. Extended SQL-backed diagnostic intelligence. Retains 0.6.7.1 Windows hotfix. Windows acceptance pending.
+
+XC90 Diagnostic Data Collector 0.6.7.1 — Windows compatibility hotfix candidate
+Read RELEASE_0671.md. Offline timestamp and path-test corrections. Windows acceptance pending.
+
+XC90 Diagnostic Data Collector 0.6.7 — SQL-backed diagnostic intelligence candidate
+Read RELEASE_067.md. New offline catalog review task. Windows acceptance pending; no vehicle commands. Earlier sections are historical.
+
+XC90 Diagnostic Data Collector 0.6.6 — Volvo fault coverage candidate
+Read RELEASE_065.md. Dedicated Workbench export folder, structural export validation, historical archive verification and VIDA filename recognition. Windows acceptance pending. Earlier sections are historical.
+
+XC90 Diagnostic Data Collector 0.6.4 — Runtime and release-integrity candidate
+Read RELEASE_064.md. Windows Python 3.14 x64. Shared-source drift check and static preflight v2. Launchers pause only when XC90_PAUSE_ON_EXIT is defined. Earlier sections are historical.
+
 XC90 Diagnostic Data Collector 0.6.3 — Windows runtime migration candidate
 Python 3.14 x64; CHECK_RUNTIME.bat; START_RESEARCH_CENTER.bat. Read RELEASE_063.md. Earlier sections are historical.
 
@@ -180,3 +197,7 @@ Latest release: 0.5.8. See RELEASE_058.md.
 Latest release: 0.6.1. See RELEASE_061.md.
 
 New: ECM candidate audit acceptance in the Research Center. Read RELEASE_061.md.
+
+
+## New offline Volvo fault coverage
+See RELEASE_066.md for commands, scope, matching rules, and acceptance. No new live operations.

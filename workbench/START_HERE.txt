@@ -1,3 +1,12 @@
+XC90 Workbench 0.1.55 — OFFLINE SQL DIAGNOSTIC INTELLIGENCE CANDIDATE
+Read RELEASE_055.md. Vehicle disconnected. No new service permission.
+
+XC90 Workbench 0.1.54 — RECORDED DIAGNOSTIC ACCEPTANCE CANDIDATE
+Read RELEASE_053.md and complete disconnected Windows tests before any additional physical diagnostics. No new service-operation permission. Earlier text is historical.
+
+XC90 Workbench 0.1.52 — OFFLINE RUNTIME AND RELEASE-INTEGRITY CANDIDATE
+Read RELEASE_052.md. Python 3.14 x86. Run shared_integrity.py --role workbench and CHECK_RUNTIME.bat. Launch from a console, disconnected from vehicle. W-01 remains open: no service operations, registry initialization or unlock.
+
 XC90 Workbench 0.1.51 — WINDOWS RUNTIME MIGRATION CANDIDATE
 Read RELEASE_051.md. Run CHECK_RUNTIME.bat before Launch_Workbench.bat. Python 3.14 x86. Keep vehicle disconnected for acceptance.
 

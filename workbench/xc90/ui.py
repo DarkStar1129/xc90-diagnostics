@@ -410,6 +410,8 @@ class Application:
         self.review_open_button.pack(side="left", padx=6)
         self.review_save_button = ttk.Button(row, text="Save displayed text", command=self.review_save)
         self.review_save_button.pack(side="left")
+        self.fault_coverage_button = ttk.Button(row, text="Volvo fault coverage", command=self.fault_coverage_open)
+        self.fault_coverage_button.pack(side="left", padx=6)
         row = ttk.Frame(review)
         row.pack(fill="x", pady=(0, 8))
         self.compare_button = ttk.Button(row, text="Compare two JSON files", command=self.compare_open)
@@ -425,6 +427,8 @@ class Application:
         self.tcm_evidence_button.pack(side="left")
         self.tcm_parameters_button = ttk.Button(row, text="TCM parameter summary", command=self.tcm_parameters_open)
         self.tcm_parameters_button.pack(side="left", padx=6)
+        self.tcm_dashboard_button = ttk.Button(row, text="Offline TCM dashboard", command=lambda: self.fault_coverage_open(dashboard=True))
+        self.tcm_dashboard_button.pack(side="left", padx=6)
         self.tcm_compare_button = ttk.Button(row, text="Compare TCM captures", command=self.tcm_compare_open)
         self.tcm_compare_button.pack(side="left", padx=6)
         row = ttk.Frame(review); row.pack(fill="x", pady=(0, 8))
@@ -544,6 +548,8 @@ class Application:
         enable(self.review_open_button, idle)
         enable(self.compare_button, idle)
         enable(self.vida_log_button, idle)
+        enable(self.fault_coverage_button, idle and not self.connected)
+        enable(self.tcm_dashboard_button, idle and not self.connected)
         enable(self.research_open_button, idle and not self.connected)
         enable(self.research_baseline_button, idle and not self.connected)
         enable(self.research_cold_button, idle and not self.connected)
@@ -1350,6 +1356,40 @@ class Application:
         except (OSError, ValueError, sqlite3.Error) as exc:
             messagebox.showerror("Knowledge DB error",str(exc)); return
         self.show_review(content,"LOCAL KNOWLEDGE DB - "+str(path),(str(path),))
+
+    def fault_coverage_open(self, dashboard=False):
+        if self.busy or self.connected: return
+        import json, zipfile
+        from tkinter import simpledialog
+        from .fault_coverage import review, read_report
+        from .catalog_intelligence import review as catalog_review, render_dashboard
+        path = filedialog.askopenfilename(title="Select VIDA vehicle log or Collector ZIP", filetypes=[("VIDA evidence", "*.log *.zip"), ("All files", "*.*")])
+        if not path: return
+        session = simpledialog.askinteger("Session", "Session number (1-based)", initialvalue=1, minvalue=1, parent=self.root)
+        if session is None: return
+        readout = simpledialog.askinteger("Readout", "Complete-readout number (1-based)", initialvalue=1, minvalue=1, parent=self.root)
+        if readout is None: return
+        catalog = filedialog.askopenfilename(title="Optional validated VIDA SQL research ZIP (Cancel to skip)", filetypes=[("ZIP", "*.zip")])
+        if dashboard and not catalog: return
+        wb = filedialog.askopenfilename(title="Optional Workbench JSON (Cancel to skip)", filetypes=[("JSON", "*.json")])
+        try:
+            report = read_report(wb) if wb else None
+            if catalog:
+                sql_readout = simpledialog.askinteger("Historical SQL readout (optional)", "Enter explicit SQL readout ID (not the log index). Cancel skips historical association.", minvalue=1, parent=self.root)
+                data = catalog_review(path, catalog, session, readout, report, sql_readout)
+            else:
+                data = review(path, None, session, readout, report)
+            content = render_dashboard(data["catalog_intelligence"]["transmission_dashboard"]) if dashboard else json.dumps(data, indent=2, allow_nan=False)
+            if dashboard:
+                from .transmission_timeline import render_timeline
+                research=data['catalog_intelligence']
+                content+=render_timeline(research['recorded_timeline'],research['vida_transmission_inventory'])
+            self.show_review(content, "OFFLINE TCM DASHBOARD" if dashboard else "OFFLINE VOLVO FAULT / CATALOG INTELLIGENCE", tuple(x for x in (path,catalog,wb) if x))
+            if dashboard and research['recorded_timeline']['runs']:
+                from .timeline_ui import open_timeline
+                open_timeline(self.root,research['recorded_timeline'])
+        except (OSError,ValueError,TypeError,KeyError,AttributeError,RecursionError,zipfile.BadZipFile) as exc:
+            messagebox.showerror("Fault coverage review failed", type(exc).__name__)
 
     def vida_log_open(self):
         if self.busy:

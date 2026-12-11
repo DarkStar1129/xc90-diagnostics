@@ -1,0 +1,18 @@
+{
+  "workbench_tests": 525,
+  "collector_tests": 156,
+  "additional_tests_per_app": 13,
+  "shared_files": 16,
+  "python": "3.13.5",
+  "platform": "Linux; Workbench Tk/Xvfb",
+  "actual_log_archive_outputs_equal": true,
+  "semantic_read_results": 18,
+  "mapped_reported_and_semantic_codes": 5,
+  "exact_logged_variant_candidates": 17,
+  "unresolved_cem_identifiers": 2,
+  "matching_workbench_high_speed_identities": 6,
+  "windows_validated": false,
+  "hardware_validated": false,
+  "actual_sql_catalog_validated": false,
+  "live_authorized": false
+}

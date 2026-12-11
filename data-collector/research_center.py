@@ -1,4 +1,4 @@
-"""Collector 0.6.3 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+"""Collector 0.6.9 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
 import os, re, sys, subprocess, threading, queue, datetime
 from pathlib import Path
 
@@ -7,6 +7,8 @@ ROOT=Path(__file__).resolve().parent
 SERVER=('Local SQL instance','text',r'.\VIDA')
 OUTPUT=('New output file (optional)','save','')
 TASKS={
+ 'SQL-backed diagnostic intelligence':('catalog_intelligence.py',{'source':('VIDA vehicle log or capture ZIP','file',''),'catalog':('VIDA SQL research ZIP','file',''),'workbench':('Optional Workbench JSON','file',''),'session':('Session number (1-based)','text','1'),'readout':('Log readout number (1-based)','text','1'),'sql_readout':('SQL readout ID (optional, explicit)','text',''),'output':OUTPUT},'Offline transmission candidates, exact/fallback variants, historical faults, cross-checked freeze frames, retained TCM timelines and VIDA raw-shape inventory. No vehicle commands.'),
+ 'Volvo fault coverage':('fault_coverage.py',{'source':('VIDA vehicle log or capture ZIP','file',''),'catalog':('Optional VIDA SQL research ZIP','file',''),'workbench':('Optional Workbench JSON','file',''),'session':('Session number (1-based)','text','1'),'readout':('Readout number (1-based)','text','1'),'output':OUTPUT},'Offline semantic fault records and exact CarCom variant candidates. No vehicle commands.'),
  'Service recovery review':('service_recovery.py',{'archives':('Private service audits (multiple)','multi',''),'post_read':('Independent post-read (optional; one unresolved audit)','file',''),'output':OUTPUT},'Passive interrupted and unresolved audit review. No registry change or vehicle I/O.'),
  'ECM candidate audit acceptance':('ecm_acceptance.py',{'source':('Synthetic candidate audit JSONL','file',''),'external':('Original pre-report (optional)','file',''),'reference':('Independent driver log or capture ZIP (optional)','file',''),'output':OUTPUT},'Passive consistency and interruption review; no physical acceptance or vehicle commands.'),
  'Post-drive / service readiness':('postdrive.py',{'archives':('Workbench JSON reports (multiple)','multi',''),'output':OUTPUT},'Compare 1–8 recordings, exact fault masks, recorded voltage and TCM values. No live authorization.'),
@@ -27,7 +29,7 @@ TASKS={
  'Guided measurement worksheet':('guided_research.py',{'source':('SQL research ZIP','file',''),'module':('Module','choice:ECM,TCM,DEM,CCM,REM,BCM,SAS,PDM,IAM,ICM,DIM,UEM,SRS,PSM,DDM,AUD,MMM','CCM'),'workshop':('Historical workshop ID','text',''),'output':OUTPUT},'Offline research worksheet; existing VIDA read-only display only. No live approval.'),
  'Build unified session':('unified_session.py',{'source':('Original capture ZIP','file',''),'recordings':('Workbench JSONs (multiple)','multi',''),'output':OUTPUT},'Private bundle; explicitly associate recordings with capture. Not sanitized.'),
  'Check unified session':('unified_session.py',{'source':('Unified session ZIP','file','')},'Verify bundle hashes and review completeness.'),
- 'Live capture':('collector.py',{'workbench':('Workbench folder (optional)','dir',''),'driver':('Driver log folder (optional)','dir',''),'interval':('Checkpoint seconds','text','30'),'minutes':('Maximum minutes','text','60'),'history':('Include recent history','bool',False)},'Graphical capture controls use the existing collector process. No vehicle commands.'),
+ 'Live capture':('collector.py',{'workbench':('Workbench log folder (optional)','dir',''),'exports':('Dedicated Workbench export folder (optional)','dir',''),'driver':('Driver log folder (optional)','dir',''),'interval':('Checkpoint seconds','text','30'),'minutes':('Maximum minutes','text','60'),'history':('Include recent history','bool',False)},'Graphical capture controls use the existing collector process. No vehicle commands.'),
  'VIDA SQL research':('vida_research.py',{'server':SERVER,'backend':('Backend','choice:sqlcmd,powershell','sqlcmd'),'ids':('Numeric variant IDs','text','2015,1323,416,1604,573,1267,1722'),'body':('Include 17 body candidates','bool',True),'service':('Include XC90 2007 service metadata','bool',True),'skip':('Exclude diagnostic history','bool',False),'bypass':('Allow reviewed bundled script (process only)','bool',False),'output':OUTPUT},'Disconnect vehicle; close VIDA and Workbench; leave SQL Server running. SQLCMD needs no script permission. PowerShell requires review and explicit process-only permission in this GUI.'),
  'Service documents':('document_extract.py',{'server':SERVER,'vcc':('VCC references (comma separated)','text',''),'graphic':('Graphic IDs (comma separated)','text',''),'profile':('Exact profile ID (optional)','text',''),'output':OUTPUT},'Explicit targets only; model/year filtering is not exact engine applicability. Private content.'),
  'Check capture / SQL archive':('archive_check.py',{'source':('Archive ZIP','file','')},'Verify archive integrity and report capture gaps.'),
@@ -60,7 +62,7 @@ def build_args(task,values,root=ROOT,exe=sys.executable):
         if not re.fullmatch(r'(?:\.|localhost|\(local\))(?:\\[A-Za-z0-9_]+)?',s,re.I):raise ValueError('Local SQL instance required')
         return ['--server',s]
     if task=='Live capture':
-        for k,flag in [('workbench','--workbench'),('driver','--driver-log')]:
+        for k,flag in [('workbench','--workbench'),('exports','--workbench-exports'),('driver','--driver-log')]:
             p=one(k,directory=True)
             if p:cmd.extend([flag,p])
         for k,low,high in [('interval',10,600),('minutes',1,180)]:
@@ -158,6 +160,17 @@ def build_args(task,values,root=ROOT,exe=sys.executable):
     elif task=='Trace index':
         cmd+=[one('source',True)];p=one('compare')
         if p:cmd+=['--compare',p]
+    elif task in ('Volvo fault coverage','SQL-backed diagnostic intelligence'):
+        cmd+=[one('source',True)]
+        for k in ('catalog','workbench'):
+            p=one(k, task=='SQL-backed diagnostic intelligence' and k=='catalog')
+            if p:cmd+=['--'+k,p]
+        for k in ('session','readout'):
+            if not re.fullmatch(r'[1-9][0-9]{0,5}',str(v[k])):raise ValueError('Positive index required')
+            cmd+=['--'+k,str(v[k])]
+        if task=='SQL-backed diagnostic intelligence' and str(v['sql_readout']).strip():
+            if not re.fullmatch(r'[1-9][0-9]{0,11}',str(v['sql_readout']).strip()):raise ValueError('Explicit positive SQL readout ID required')
+            cmd+=['--sql-readout',str(v['sql_readout']).strip()]
     elif task=='Body variant review':
         cmd+=[one('source',True)]
         for p in multi('captures',16):cmd+=['--capture',p]
@@ -192,7 +205,7 @@ def open_center(root):
     cfgpath=cs.path_for(ROOT)
     try:cfg=cs.load(cfgpath)
     except (ValueError,OSError):cfg={"presets":{},"history":[],"theme":"Light"}
-    root.title('XC90 Diagnostic Research Center 0.6.3');root.geometry('980x720');root.minsize(750,550)
+    root.title('XC90 Diagnostic Research Center 0.6.9');root.geometry('980x720');root.minsize(750,550)
     top=ttk.Frame(root,padding=12);top.pack(fill='both',expand=True)
     ttk.Label(top,text='XC90 Diagnostic Research Center',font=('TkDefaultFont',16,'bold')).pack(anchor='w')
     ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',foreground='#405b73').pack(anchor='w',pady=(0,8))

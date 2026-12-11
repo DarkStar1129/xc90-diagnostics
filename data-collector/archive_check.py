@@ -62,7 +62,7 @@ def inspect(path):
             raw=reconstruct(z,row);name=re.split(r'[/\\]',source)[-1];notes.append('%s: %d bytes, hash OK'%(name,len(raw)))
             if re.fullmatch(r'XC90-\d{8}-\d{6}\.(json|csv)',name,re.I):suffixes.add(Path(name).suffix.lower())
             if re.match(r'MonProJLR_',name,re.I):driver=True
-            if re.fullmatch(r'XC90_\d{4}_\d+\.log',name,re.I):
+            if re.fullmatch(r'XC90(?: \(-16\))?_\d{4}_\d+\.log',name,re.I):
                 vida=True
                 text=raw.decode('utf-16' if raw.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8-sig',errors='replace')
                 if 'Starting new logsession:' not in text:errors.append(name+': headerless; possibly incomplete')
@@ -76,7 +76,15 @@ def inspect(path):
             for ext in sorted({'.json','.csv'}-suffixes):errors.append('Missing Workbench '+ext+' export; attach separately')
         if str(app).lower()=='vida' and not vida:errors.append('Missing vehicle-specific VIDA log')
         if not driver:errors.append('No recognized MonProJLR driver log; attach separately if available')
-        notes.append('CRC verified for all members; SHA-256 verified for latest snapshots only. Historical versions not reconstructed.')
+        if session.get('archive_format') == 2 and 'summary.json' in names:
+            from archive_verify import verify_archive
+            historical = verify_archive(path)
+            notes.append('Historical SHA-256 verification: %d payloads; %d capture records.' % (historical['payloads_verified'], historical['capture_records_verified']))
+            if historical['partial_or_unstable_records']: errors.append('Historical partial/unstable records: %d' % historical['partial_or_unstable_records'])
+            for ext in historical['missing_workbench_exports']:
+                errors.append('Missing Workbench '+ext+' export; attach separately')
+        else:
+            notes.append('CRC verified for all members; SHA-256 verified for latest snapshots only. Historical verification unavailable for legacy or unfinished capture.')
         return dict(kind='Live capture',verified=True,complete=not errors,notes=notes,errors=list(dict.fromkeys(errors)))
 
 

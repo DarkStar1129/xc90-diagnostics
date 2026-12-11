@@ -11,6 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description="XC90 Workbench: diagnostics and guarded experimental emissions clear")
     parser.add_argument("--list-drivers", action="store_true", help="List registered drivers; no DLL is loaded")
     parser.add_argument("--demo-report", metavar="PATH", help="Write a SIMULATED JSON report without hardware")
+    parser.add_argument("--acceptance-summary", metavar="PATH", help="Privacy-minimized offline transport and voltage summary")
     parser.add_argument("--review-report", metavar="PATH", help="Review a saved Workbench JSON without loading a driver")
     parser.add_argument("--review-output", metavar="PATH", help="Save --review-report as UTF-8 text instead of printing")
     parser.add_argument("--compare-reports", nargs=2, metavar=("BASELINE", "FOLLOW_UP"),
@@ -49,7 +50,7 @@ def main():
         parser.error("Research outputs require --research-log or --research-baseline")
     if args.research_session and not args.research_log: parser.error("--research-session requires --research-log")
     if args.research_db and not (args.research_log or args.research_baseline or args.research_cold_baseline or args.research_library or args.vida_db_import or args.vida_db_library or args.vida_db_search or args.definition_audit or args.recorded_replay): parser.error("--research-db requires an offline research operation")
-    if sum((bool(args.research_log or args.research_baseline or args.research_cold_baseline or args.research_library or args.vida_db_import or args.vida_db_library or args.vida_db_search or args.definition_audit or args.recorded_replay), bool(args.debug_logs), bool(args.cem_report), bool(args.cem_compare), bool(args.body_log), bool(args.fault_report), args.list_drivers, bool(args.demo_report), bool(args.review_report), bool(args.compare_reports), bool(args.vida_log), bool(args.tcm_evidence), bool(args.tcm_parameters))) > 1:
+    if sum((bool(args.research_log or args.research_baseline or args.research_cold_baseline or args.research_library or args.vida_db_import or args.vida_db_library or args.vida_db_search or args.definition_audit or args.recorded_replay), bool(args.debug_logs), bool(args.cem_report), bool(args.cem_compare), bool(args.body_log), bool(args.fault_report), args.list_drivers, bool(args.demo_report), bool(args.review_report), bool(args.compare_reports), bool(args.vida_log), bool(args.tcm_evidence), bool(args.tcm_parameters), bool(args.acceptance_summary))) > 1:
         parser.error("Choose only one operation: list drivers, demo, review, comparison, VIDA log inspection, TCM evidence, or TCM parameter summary.")
     if args.review_output and not args.review_report:
         parser.error("--review-output requires --review-report.")
@@ -65,6 +66,14 @@ def main():
         parser.error("--fault-output requires --fault-report")
     if args.cem_output and not (args.cem_report or args.cem_compare):
         parser.error("--cem-output requires --cem-report or --cem-compare")
+    if args.acceptance_summary:
+        from xc90.acceptance_summary import summarize
+        from xc90.review import load_report
+        try:
+            print(json.dumps(summarize(load_report(args.acceptance_summary)), indent=2, allow_nan=False))
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+            parser.exit(1, "Acceptance summary failed (%s)\n" % type(exc).__name__)
+        return
     if args.definition_audit or args.recorded_replay:
         from xc90.definition_engine import audit,replay_text
         from xc90.knowledge import default_path

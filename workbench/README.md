@@ -1,3 +1,21 @@
+# XC90 Workbench 0.1.57 — offline transmission timeline candidate
+
+New: retained TCM timelines and VIDA raw-shape inventory in SQL-backed diagnostic intelligence. Workbench Offline TCM dashboard opens a per-run plot when timed evidence is available. See RELEASE_057.md for acceptance and evidence limits.
+
+Read RELEASE_056.md. New offline TCM dashboard and three-way historical freeze-frame correlation. Windows acceptance pending; no live changes. Earlier sections are historical.
+
+# XC90 Workbench 0.1.55 — SQL-backed diagnostic intelligence candidate
+
+Read RELEASE_055.md. New offline SQL-corroborated variant, D904 and historical fault research. Windows acceptance pending; no live changes. Earlier sections are historical.
+
+# XC90 Workbench 0.1.54 — Volvo fault coverage candidate
+
+Read RELEASE_053.md. New offline acceptance-summary CLI and saved-report review. Existing live-service interlocks unchanged. Windows acceptance pending. Earlier sections are historical.
+
+# XC90 Workbench 0.1.52 — Offline runtime and release-integrity candidate
+
+Read RELEASE_052.md. Python 3.14 x86 Workbench, x86/x64 offline CLI. New static preflight and shared-source integrity checks. **Offline acceptance only: W-01 service interlock defect remains open; do not initiate service operations or initialize/reset a registry.** Earlier sections are historical.
+
 # XC90 Workbench 0.1.51 — Windows runtime migration candidate
 
 Read RELEASE_051.md. Windows 10/11, Python 3.14 x86 for the existing Mongoose DLL. `CHECK_RUNTIME.bat` performs static checks; `Launch_Workbench.bat` pins x86. No new vehicle operations. Earlier sections are historical.
@@ -289,3 +307,7 @@ See NEXT_TEST_SESSION.md for the next cold and idle test sequence.
 Latest release: 0.1.41. See RELEASE_041.md for new workflows and limitations.
 
 Latest release: 0.1.49. See RELEASE_049.md for workflows and limitations.
+
+
+## New offline Volvo fault coverage
+See RELEASE_054.md for commands, scope, matching rules, and acceptance. No new live operations.
