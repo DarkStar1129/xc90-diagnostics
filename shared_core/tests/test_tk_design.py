@@ -1,21 +1,15 @@
 """Actual Tk widget smoke tests; only skip known optional Tk failures."""
 import unittest
-import os
+from test_gui_support import create_root, unavailable as _unavailable
+
 
 def unavailable(test,message):
-    if os.environ.get("XC90_REQUIRE_TK")=="1":test.fail(message)
-    test.skipTest(message)
+    _unavailable(message)
 
 
 class TkDesignTests(unittest.TestCase):
     def setUp(self):
-        try:import tkinter as tk
-        except ImportError as exc:
-            if exc.name in ('tkinter','_tkinter'):unavailable(self,'Tk runtime unavailable')
-            raise
-        try:self.root=tk.Tk()
-        except tk.TclError:unavailable(self,'Tk root unavailable')
-        self.addCleanup(self.root.destroy);self.root.withdraw()
+        self.root=create_root(self)
         try:from xc90 import tk_design as design
         except ModuleNotFoundError as exc:
             if exc.name!='xc90':raise

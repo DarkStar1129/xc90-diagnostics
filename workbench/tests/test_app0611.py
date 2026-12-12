@@ -9,7 +9,7 @@ import time
 import types
 import unittest
 from unittest.mock import patch
-from tk_test_support import require_tk
+from test_gui_support import create_root, require_tk
 
 from xc90.offline_registry import OfflineJobRegistry
 from test_offline_registry061 import ManualThread
@@ -17,13 +17,12 @@ from test_offline_registry061 import ManualThread
 
 class AppTests(unittest.TestCase):
     def setUp(self):
-        require_tk()
-        import tkinter as tk
+        tk=require_tk()
         from xc90 import ui
         self.tk=tk;self.ui=ui
         home=tempfile.TemporaryDirectory();self.addCleanup(home.cleanup)
         env=patch.dict(os.environ,{'LOCALAPPDATA':home.name,'APPDATA':home.name});env.start();self.addCleanup(env.stop)
-        self.root=tk.Tk()
+        self.root=create_root(self)
         self.addCleanup(self.destroy)
         # No discovery of local vendor drivers; the alternate selector is synthetic only.
         with patch.object(ui,'discover_drivers',return_value=[dict(name='Synthetic selector',bits=32,registry='synthetic')]):
@@ -33,10 +32,6 @@ class AppTests(unittest.TestCase):
     def destroy(self):
         if hasattr(self,'app'):
             self.app.executor.shutdown(wait=False)
-        try:
-            for ident in self.root.tk.call('after','info'):self.root.after_cancel(ident)
-            self.root.destroy()
-        except self.tk.TclError:pass
 
     def spin(self,condition,limit=3.5):
         end=time.monotonic()+limit

@@ -1,23 +1,5 @@
-"""Skip GUI-only tests when the optional Tk runtime cannot start."""
-import unittest
-import os
-
-def unavailable(message):
-    if os.environ.get("XC90_REQUIRE_TK")=="1":raise AssertionError(message)
-    raise unittest.SkipTest(message)
-
-
-def require_tk():
-    try:
-        import tkinter
-    except ImportError as exc:
-        if exc.name in ('tkinter', '_tkinter'):
-            unavailable('Tk runtime unavailable: '+exc.name)
-        raise
-    try:
-        root=tkinter.Tk(); root.withdraw(); root.destroy()
-    except tkinter.TclError as exc:
-        unavailable('Tk root unavailable')
+"""Compatibility helpers for mock-based Workbench tests (no probe root)."""
+from test_gui_support import require_tk, unavailable
 
 
 def application():

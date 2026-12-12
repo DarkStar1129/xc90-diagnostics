@@ -1,3 +1,16 @@
+# 0.7.4.1 — GUI reliability candidate
+
+- Staged core/isolated GUI regression, explicit Windows opt-in, durable logs.
+- Reduced probe windows; Collector persistent layout switch and owned timer cleanup.
+- No new vehicle operations. Windows acceptance pending.
+
+# Collector 0.7.4 — optional sidebar development candidate
+
+- Default-off optional sidebar, existing interface retained.
+- Existing application state and execution paths reused.
+- New synthetic GUI integration regression tests.
+- Independent review deferred; no hardware validation.
+
 # Collector 0.7.3.1 — controller hardening development candidate
 
 Permanent 146-case launch-equivalence matrix, architecture and version-metadata tests; no runtime behavior change.

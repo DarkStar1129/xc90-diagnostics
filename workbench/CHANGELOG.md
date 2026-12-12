@@ -1,3 +1,16 @@
+# 0.1.62.1 — GUI reliability candidate
+
+- Staged core/isolated GUI regression, explicit Windows opt-in, durable logs.
+- Reduced probe windows; Collector persistent layout switch and owned timer cleanup.
+- No new vehicle operations. Windows acceptance pending.
+
+# Workbench 0.1.62 — optional sidebar development candidate
+
+- Default-off optional sidebar, existing interface retained.
+- Existing application state and execution paths reused.
+- New synthetic GUI integration regression tests.
+- Independent review deferred; no hardware validation.
+
 # Workbench 0.1.61.1 — controller hardening development candidate
 
 Lifecycle corrections N-01/N-02, bounded registry hardening, shell-ready mode/job models, shared voltage advisory, read-only SQL library job, architecture and GUI tests.

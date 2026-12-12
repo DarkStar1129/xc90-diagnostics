@@ -17,4 +17,8 @@ No new vehicle operations, no protected service/transport edits, no x86 worker, 
 
 
 ### 0.1.60 / 0.7.2 release verification
-Run `python tools/release/release_builder.py check`, the tooling tests, `python tools/release/release_builder.py build --output dist`, then `xvfb-run -a python tools/release/verify_build.py dist` on Linux (or omit Xvfb on Windows). The latter verifies checksum/member/content equality against the clean source and runs both test suites outside the developer tree. Use `--discard-mirror-edits` only after reviewing and explicitly deciding to discard local mirror edits. On POSIX sync preserves existing file permissions. `run_without_tk.py --mode missing` and `--mode broken` exercise the optional Tk failure paths. No concurrent edits.
+Run `python tools/release/release_builder.py check`, the tooling tests, `python tools/release/release_builder.py build --output dist`, then `xvfb-run -a python tools/release/verify_build.py dist` on Linux (Linux development only). The latter verifies checksum/member/content equality against the clean source and runs both test suites outside the developer tree. Use `--discard-mirror-edits` only after reviewing and explicitly deciding to discard local mirror edits. On POSIX sync preserves existing file permissions. `run_without_tk.py --mode missing` and `--mode broken` exercise the optional Tk failure paths. No concurrent edits.
+
+### 0.1.62.1 / 0.7.4.1 reliability hotfix
+
+This kit follows the 0.1.62 / 0.7.4 sidebar kit, not main or PR #19 directly. Do not apply its incremental patch to an older baseline. Read RELEASE_0621.md and RELEASE_0741.md. Use staged tests, not bulk graphical regression, on Windows. No new vehicle operations; retain all gates and protected hashes. Windows acceptance remains pending. The new shared test-only modules are included in the generated 28-file shared contract.

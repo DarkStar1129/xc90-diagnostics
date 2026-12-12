@@ -1,4 +1,4 @@
-"""Collector 0.7.3.1 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+"""Collector 0.7.4.1 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
 import os, re, sys, subprocess, threading, queue, datetime
 from pathlib import Path
 
@@ -210,11 +210,11 @@ def open_center(root):
     cfgpath=cs.path_for(ROOT)
     try:cfg=cs.load(cfgpath)
     except (ValueError,OSError):cfg={"presets":{},"history":[],"theme":"Light"}
-    root.title('XC90 Diagnostic Research Center 0.7.3.1');root.geometry('980x720');root.minsize(750,550)
+    root.title('XC90 Diagnostic Research Center 0.7.4.1');root.geometry('980x720');root.minsize(750,550)
     apply(root,cfg.get('theme','Light'),scale_value(cfg.get('text_scale',100)))
     viewport=ScrollViewport(root,padding=12);viewport.pack(fill='both',expand=True);top=viewport.body
-    ttk.Label(top,text='XC90 Diagnostic Research Center',style='XC90.Title.TLabel').pack(anchor='w')
-    ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',style='XC90.muted.TLabel').pack(anchor='w',pady=(0,8))
+    title=ttk.Label(top,text='XC90 Diagnostic Research Center',style='XC90.Title.TLabel');title.pack(anchor='w')
+    subtitle=ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',style='XC90.muted.TLabel');subtitle.pack(anchor='w',pady=(0,8))
     navrow=ttk.Frame(top);navrow.pack(fill='x')
     group=tk.StringVar(value='VIDA SQL');group_selector=ttk.Combobox(navrow,textvariable=group,values=groups.names(),state='readonly',width=23);group_selector.pack(side='left',padx=(0,8))
     task=tk.StringVar(value='VIDA SQL research');selector=ttk.Combobox(navrow,textvariable=task,values=groups.tasks_for(group.get(),TASKS),state='readonly');selector.pack(side='left',fill='x',expand=True)
@@ -223,6 +223,34 @@ def open_center(root):
     log=tk.Text(top,height=14,wrap='word',state='disabled');log.pack(fill='both',expand=True,pady=8)
     bar=ttk.Frame(top);bar.pack(fill='x');status=tk.StringVar(value='Ready');status_line=StatusLine(bar,textvariable=status);status_line.pack(side='left')
     active=[None];events=queue.Queue(maxsize=256); widgets=[];pending=[False]
+    sidebar=None
+    drain_timer=[None];destroyed=[False]
+    def cancel_drain(event=None):
+        if event is not None and event.widget is not root:return
+        destroyed[0]=True
+        if drain_timer[0] is not None:
+            root.after_cancel(drain_timer[0]);drain_timer[0]=None
+    root.bind('<Destroy>',cancel_drain,add='+')
+    def sync_sidebar():
+        if sidebar is not None:sidebar.update(group.get(),pending[0])
+    def choose_sidebar_group(name):
+        if pending[0]:return
+        group.set(name);select_group()
+    def toggle_sidebar():
+        nonlocal sidebar
+        if pending[0]:return
+        if sidebar is None:
+            from center_sidebar_ui import GroupSidebar
+            sidebar=GroupSidebar(root,viewport,groups.names(),choose_sidebar_group,toggle_sidebar,status,button)
+        sidebar.show(not sidebar.enabled)
+        if sidebar.enabled:
+            group_selector.pack_forget();title.pack_forget();subtitle.pack_forget()
+        else:
+            group_selector.pack(side='left',padx=(0,8),before=selector)
+            title.pack(anchor='w',before=navrow);subtitle.pack(anchor='w',pady=(0,8),before=navrow)
+        sidebar_toggle.configure(text='Exit sidebar' if sidebar.enabled else 'Try sidebar')
+        sync_sidebar()
+
     def append(s):
         log.configure(state='normal');log.insert('end',s);lines=int(log.index('end-1c').split('.')[0]);
         if lines>4000:log.delete('1.0',str(lines-3000)+'.0')
@@ -252,9 +280,10 @@ def open_center(root):
         if pending[0]:return
         selection=TaskSelection(group.get(),task.get()).choose_group(group.get());selector.configure(values=selection.task_names)
         if task.get()!=selection.task:task.set(selection.task);render()
+        sync_sidebar()
     def select_task(name):
         selection=TaskSelection(group.get(),task.get()).choose_task(name);group.set(selection.group);selector.configure(values=selection.task_names)
-        task.set(selection.task);render()
+        task.set(selection.task);render();sync_sidebar()
     def worker(cmd):
         try:
             p=subprocess.Popen(cmd,cwd=str(ROOT),stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,shell=False,bufsize=0,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -317,14 +346,16 @@ def open_center(root):
                 if not messagebox.askyesno('Local SQL research','Vehicle disconnected, VIDA and Workbench closed? SQL output is private. Continue?',parent=root):return
             if 'powershell_bypass' in plan.confirmations and not messagebox.askyesno('PowerShell permission','Have you reviewed vida_export.ps1? Allow process-only execution policy bypass?',parent=root):return
             if plan.output_parent:Path(plan.output_parent).mkdir(parents=True,exist_ok=True)
-            append('\n--- '+t+' ---\n');pending[0]=True;selector.configure(state='disabled');group_selector.configure(state='disabled');button.configure(state='disabled');status_line.severity('muted');status.set('Running '+t+'…')
+            append('\n--- '+t+' ---\n');pending[0]=True;selector.configure(state='disabled');group_selector.configure(state='disabled');button.configure(state='disabled');status_line.severity('muted');status.set('Running '+t+'…');sync_sidebar()
             if t=='Live capture':
                 open_capture(root,cmd,capture_finished)
                 append('Graphical capture window opened. Finish there to finalize.\n')
             else:threading.Thread(target=worker,args=(cmd,),daemon=True).start()
         except (ValueError,OSError) as e:
-            pending[0]=False;selector.configure(state='readonly');group_selector.configure(state='readonly');button.configure(state='normal');status.set('Ready');messagebox.showerror('Cannot start',str(e),parent=root)
+            pending[0]=False;selector.configure(state='readonly');group_selector.configure(state='readonly');button.configure(state='normal');status.set('Ready');sync_sidebar();messagebox.showerror('Cannot start',str(e),parent=root)
     def drain():
+        drain_timer[0]=None
+        if destroyed[0]:return
         for _ in range(40):
             try:kind,value=events.get_nowait()
             except queue.Empty:break
@@ -332,15 +363,17 @@ def open_center(root):
             else:
                 remember(task.get(),value if kind=='done' else 2)
                 active[0]=None;pending[0]=False;selector.configure(state='readonly');group_selector.configure(state='readonly');button.configure(state='normal')
-                result=outcome(kind,value);status.set(result.message);status_line.severity(result.severity);append('\n'+result.message+'\n')
-        root.after(100,drain)
+                sync_sidebar();result=outcome(kind,value);status.set(result.message);status_line.severity(result.severity);append('\n'+result.message+'\n')
+        if not destroyed[0]:drain_timer[0]=root.after(100,drain)
     def close():
         if pending[0]:messagebox.showinfo('Task running','Finish the current task first. Live capture: use Finish capture in its window.',parent=root);return
-        root.destroy()
+        cancel_drain();root.destroy()
     nav=ttk.Frame(top);nav.pack(fill='x')
     for label,fn in [('Save SQL preset',save_preset),('Load preset',load_preset),('Task history',show_history),('Session archives',browse_archives),('Theme',toggle_theme),('Text size',change_scale)]:ttk.Button(nav,text=label,command=fn).pack(side='left',padx=2)
+    layout_row=ttk.Frame(root,padding=(12,4));layout_row.pack(fill='x',before=viewport)
+    sidebar_toggle=ttk.Button(layout_row,text='Try sidebar',command=toggle_sidebar);sidebar_toggle.pack(side='left')
     theme()
-    button=ttk.Button(bar,text='Run selected task',command=run);button.pack(side='right');selector.bind('<<ComboboxSelected>>',render);group_selector.bind('<<ComboboxSelected>>',select_group);root.protocol('WM_DELETE_WINDOW',close);render();root.after(100,drain);return root
+    button=ttk.Button(bar,text='Run selected task',command=run);button.pack(side='right');selector.bind('<<ComboboxSelected>>',render);group_selector.bind('<<ComboboxSelected>>',select_group);root.protocol('WM_DELETE_WINDOW',close);render();drain_timer[0]=root.after(100,drain);return root
 
 if __name__=='__main__':
     import tkinter as tk
