@@ -1,4 +1,4 @@
-"""Collector 0.7.1 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+"""Collector 0.7.2 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
 import os, re, sys, subprocess, threading, queue, datetime
 from pathlib import Path
 
@@ -201,19 +201,26 @@ def open_center(root):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox, simpledialog
     import center_state as cs
+    import task_groups as groups
+    from tk_design import apply,StatusLine,ScrollViewport
+    from design_tokens import SCALES,scale_value
+    groups.validate(TASKS)
     from capture_gui import open_capture,list_archives,verify_archive
     cfgpath=cs.path_for(ROOT)
     try:cfg=cs.load(cfgpath)
     except (ValueError,OSError):cfg={"presets":{},"history":[],"theme":"Light"}
-    root.title('XC90 Diagnostic Research Center 0.7.1');root.geometry('980x720');root.minsize(750,550)
-    top=ttk.Frame(root,padding=12);top.pack(fill='both',expand=True)
-    ttk.Label(top,text='XC90 Diagnostic Research Center',font=('TkDefaultFont',16,'bold')).pack(anchor='w')
-    ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',foreground='#405b73').pack(anchor='w',pady=(0,8))
-    task=tk.StringVar(value='VIDA SQL research');selector=ttk.Combobox(top,textvariable=task,values=tuple(TASKS),state='readonly');selector.pack(fill='x')
+    root.title('XC90 Diagnostic Research Center 0.7.2');root.geometry('980x720');root.minsize(750,550)
+    apply(root,cfg.get('theme','Light'),scale_value(cfg.get('text_scale',100)))
+    viewport=ScrollViewport(root,padding=12);viewport.pack(fill='both',expand=True);top=viewport.body
+    ttk.Label(top,text='XC90 Diagnostic Research Center',style='XC90.Title.TLabel').pack(anchor='w')
+    ttk.Label(top,text='Local tools • Private evidence • No vehicle commands',style='XC90.muted.TLabel').pack(anchor='w',pady=(0,8))
+    navrow=ttk.Frame(top);navrow.pack(fill='x')
+    group=tk.StringVar(value='VIDA SQL');group_selector=ttk.Combobox(navrow,textvariable=group,values=groups.names(),state='readonly',width=23);group_selector.pack(side='left',padx=(0,8))
+    task=tk.StringVar(value='VIDA SQL research');selector=ttk.Combobox(navrow,textvariable=task,values=groups.tasks_for(group.get(),TASKS),state='readonly');selector.pack(side='left',fill='x',expand=True)
     description=tk.StringVar();ttk.Label(top,textvariable=description,wraplength=900).pack(anchor='w',pady=6)
     form=ttk.Frame(top);form.pack(fill='x');form.columnconfigure(1,weight=1);vars={}
     log=tk.Text(top,height=14,wrap='word',state='disabled');log.pack(fill='both',expand=True,pady=8)
-    bar=ttk.Frame(top);bar.pack(fill='x');status=tk.StringVar(value='Ready');ttk.Label(bar,textvariable=status).pack(side='left')
+    bar=ttk.Frame(top);bar.pack(fill='x');status=tk.StringVar(value='Ready');status_line=StatusLine(bar,textvariable=status);status_line.pack(side='left')
     active=[None];events=queue.Queue(maxsize=256); widgets=[];pending=[False]
     def append(s):
         log.configure(state='normal');log.insert('end',s);lines=int(log.index('end-1c').split('.')[0]);
@@ -240,6 +247,13 @@ def open_center(root):
             w.grid(row=i,column=1,sticky='ew',pady=2);widgets.append(w)
             if kind in ('multi','file','save','dir'):
                 b=ttk.Button(form,text='Browse',command=lambda k=k,kind=kind:choose(k,kind));b.grid(row=i,column=2,padx=5);widgets.append(b)
+    def select_group(event=None):
+        if pending[0]:return
+        choices=groups.tasks_for(group.get(),TASKS);selector.configure(values=choices)
+        if task.get() not in choices:task.set(choices[0]);render()
+    def select_task(name):
+        if name not in groups.tasks_for(group.get(),TASKS):group.set(groups.primary_group(name));selector.configure(values=groups.tasks_for(group.get(),TASKS))
+        task.set(name);render()
     def worker(cmd):
         try:
             p=subprocess.Popen(cmd,cwd=str(ROOT),stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,shell=False,bufsize=0,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -268,7 +282,7 @@ def open_center(root):
         if pending[0]:return
         name=simpledialog.askstring('Load preset','Available: '+', '.join(sorted(cfg['presets'])),parent=root)
         if name not in cfg['presets']:return
-        task.set('VIDA SQL research');render()
+        select_task('VIDA SQL research')
         for k,v in cfg['presets'][name].items():
             if k in cs.KEYS and k in vars:vars[k].set(v)
         vars['bypass'].set(False)
@@ -281,14 +295,16 @@ def open_center(root):
         def select():
             if pending[0]:return
             if not lst.curselection():return
-            task.set('Check capture / SQL archive');render();vars['source'].set(str(files[lst.curselection()[0]]));w.destroy()
+            select_task('Check capture / SQL archive');vars['source'].set(str(files[lst.curselection()[0]]));w.destroy()
         ttk.Button(w,text='Select for verification',command=select).pack()
     def theme():
-        dark=cfg.get('theme')=='Dark';bg='#202832' if dark else '#f3f5f7';fg='#e7edf4' if dark else '#182838';field='#111923' if dark else '#ffffff';style=ttk.Style(root)
-        if 'clam' in style.theme_names():style.theme_use('clam')
-        style.configure('.',background=bg,foreground=fg,fieldbackground=field);style.configure('TEntry',fieldbackground=field,foreground=fg);style.configure('TCombobox',fieldbackground=field,foreground=fg);style.map('TCombobox',fieldbackground=[('readonly',field)],foreground=[('readonly',fg)]);log.configure(bg=field,fg=fg,insertbackground=fg);root.configure(bg=bg);root.option_add('*Text.background',field);root.option_add('*Text.foreground',fg)
+        apply(root,cfg.get('theme','Light'),scale_value(cfg.get('text_scale',100)))
     def toggle_theme():
-        cfg['theme']='Light' if cfg.get('theme')=='Dark' else 'Dark';theme()
+        themes=('Light','Dark','Legacy');old=cfg.get('theme','Light');cfg['theme']=themes[(themes.index(old)+1)%len(themes)] if old in themes else 'Light';theme()
+        try:cs.save(cfgpath,cfg)
+        except OSError as e:append(str(e)+'\n')
+    def change_scale():
+        old=scale_value(cfg.get('text_scale',100));cfg['text_scale']=SCALES[(SCALES.index(old)+1)%len(SCALES)];theme()
         try:cs.save(cfgpath,cfg)
         except OSError as e:append(str(e)+'\n')
     def run():
@@ -302,13 +318,13 @@ def open_center(root):
                 if not messagebox.askyesno('Local SQL research','Vehicle disconnected, VIDA and Workbench closed? SQL output is private. Continue?',parent=root):return
             if '--allow-bundled-script' in cmd and not messagebox.askyesno('PowerShell permission','Have you reviewed vida_export.ps1? Allow process-only execution policy bypass?',parent=root):return
             if 'output' in vars and '--output' in cmd:Path(cmd[cmd.index('--output')+1]).parent.mkdir(parents=True,exist_ok=True)
-            append('\n--- '+t+' ---\n');pending[0]=True;selector.configure(state='disabled');button.configure(state='disabled');status.set('Running '+t+'…')
+            append('\n--- '+t+' ---\n');pending[0]=True;selector.configure(state='disabled');group_selector.configure(state='disabled');button.configure(state='disabled');status_line.severity('muted');status.set('Running '+t+'…')
             if t=='Live capture':
                 open_capture(root,cmd,capture_finished)
                 append('Graphical capture window opened. Finish there to finalize.\n')
             else:threading.Thread(target=worker,args=(cmd,),daemon=True).start()
         except (ValueError,OSError) as e:
-            pending[0]=False;selector.configure(state='readonly');button.configure(state='normal');status.set('Ready');messagebox.showerror('Cannot start',str(e),parent=root)
+            pending[0]=False;selector.configure(state='readonly');group_selector.configure(state='readonly');button.configure(state='normal');status.set('Ready');messagebox.showerror('Cannot start',str(e),parent=root)
     def drain():
         for _ in range(40):
             try:kind,value=events.get_nowait()
@@ -316,16 +332,16 @@ def open_center(root):
             if kind=='text':append(value)
             else:
                 remember(task.get(),value if kind=='done' else 2)
-                active[0]=None;pending[0]=False;selector.configure(state='readonly');button.configure(state='normal')
-                msg=(('Completed (exit 0); review reported completeness' if value==0 else 'Partial or incomplete result (exit 2); review output' if value==2 else 'Task failed (exit %s); review output'%value) if kind=='done' else 'Launch failed: '+str(value));status.set(msg);append('\n'+msg+'\n')
+                active[0]=None;pending[0]=False;selector.configure(state='readonly');group_selector.configure(state='readonly');button.configure(state='normal')
+                msg=(('Completed (exit 0); review reported completeness' if value==0 else 'Partial or incomplete result (exit 2); review output' if value==2 else 'Task failed (exit %s); review output'%value) if kind=='done' else 'Launch failed: '+str(value));status.set(msg);status_line.severity('success' if kind=='done' and value==0 else 'warning' if kind=='done' and value==2 else 'error');append('\n'+msg+'\n')
         root.after(100,drain)
     def close():
         if pending[0]:messagebox.showinfo('Task running','Finish the current task first. Live capture: use Finish capture in its window.',parent=root);return
         root.destroy()
     nav=ttk.Frame(top);nav.pack(fill='x')
-    for label,fn in [('Save SQL preset',save_preset),('Load preset',load_preset),('Task history',show_history),('Session archives',browse_archives),('Light / Dark',toggle_theme)]:ttk.Button(nav,text=label,command=fn).pack(side='left',padx=2)
+    for label,fn in [('Save SQL preset',save_preset),('Load preset',load_preset),('Task history',show_history),('Session archives',browse_archives),('Theme',toggle_theme),('Text size',change_scale)]:ttk.Button(nav,text=label,command=fn).pack(side='left',padx=2)
     theme()
-    button=ttk.Button(bar,text='Run selected task',command=run);button.pack(side='right');selector.bind('<<ComboboxSelected>>',render);root.protocol('WM_DELETE_WINDOW',close);render();root.after(100,drain);return root
+    button=ttk.Button(bar,text='Run selected task',command=run);button.pack(side='right');selector.bind('<<ComboboxSelected>>',render);group_selector.bind('<<ComboboxSelected>>',select_group);root.protocol('WM_DELETE_WINDOW',close);render();root.after(100,drain);return root
 
 if __name__=='__main__':
     import tkinter as tk

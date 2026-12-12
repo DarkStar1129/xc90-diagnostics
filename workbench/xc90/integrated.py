@@ -23,15 +23,15 @@ def preference(path,value=None):
         with closing(open_review(path)) as db:
             if not has_table(db,'integrated_settings'):return 'Light'
             row=db.execute('SELECT value FROM integrated_settings WHERE key=?',('theme',)).fetchone()
-            return row[0] if row and row[0] in ('Light','Dark') else 'Light'
-    if value not in ('Light','Dark'):raise ValueError('Unknown theme')
+            return row[0] if row and row[0] in ('Light','Dark','Legacy') else 'Light'
+    if value not in ('Light','Dark','Legacy'):raise ValueError('Unknown theme')
     with closing(connect(path)) as db,db:
         db.execute('CREATE TABLE IF NOT EXISTS integrated_settings (key TEXT PRIMARY KEY,value TEXT NOT NULL)')
         if value is not None:
-            if value not in ('Light','Dark'):raise ValueError('Unknown theme')
+            if value not in ('Light','Dark','Legacy'):raise ValueError('Unknown theme')
             db.execute('INSERT OR REPLACE INTO integrated_settings VALUES (?,?)',('theme',value))
         row=db.execute('SELECT value FROM integrated_settings WHERE key=?',('theme',)).fetchone()
-        return row[0] if row and row[0] in ('Light','Dark') else 'Light'
+        return row[0] if row and row[0] in ('Light','Dark','Legacy') else 'Light'
 
 # Classic candump -L records only. No transmission, no conversion to replay requests.
 LINE=re.compile(r'^\((\d{1,12}(?:\.\d{1,9})?)\)\s+([A-Za-z0-9_.:-]{1,32})\s+([0-9A-Fa-f]{3}|[0-9A-Fa-f]{8})#([0-9A-Fa-f]{0,16})$')
@@ -53,29 +53,25 @@ def can_inventory(path):
             previous[iface]=t;r[0]+=1;r[1]=t if r[1] is None else min(r[1],t);r[2]=t if r[2] is None else max(r[2],t);r[3]+=len(payload)//2
     return {'records':total,'rejected':rejected,'clock_reversals':backwards,'identifiers':[{'interface':k[0],'id':k[1],'frames':v[0],'first':str(v[1]),'last':str(v[2]),'bytes':v[3]} for k,v in sorted(groups.items())]}
 
-def apply_theme(root,name):
-    import tkinter as tk
-    from tkinter import ttk
-    dark=name=='Dark';bg='#202832' if dark else '#f3f5f7';fg='#e7edf4' if dark else '#182838';field='#111923' if dark else '#ffffff';accent='#315a75' if dark else '#cde4f5'
-    s=ttk.Style(root)
-    if 'clam' in s.theme_names():s.theme_use('clam')
-    s.configure('.',background=bg,foreground=fg,fieldbackground=field)
-    for key in ('TFrame','TLabel','TCheckbutton','TRadiobutton','TNotebook','TLabelframe','TLabelframe.Label','TButton','TNotebook.Tab','Treeview.Heading'):
-        s.configure(key,background=bg,foreground=fg)
-    s.configure('Treeview',background=field,fieldbackground=field,foreground=fg)
-    s.configure('TEntry',fieldbackground=field,foreground=fg);s.configure('TCombobox',fieldbackground=field,foreground=fg)
-    s.map('TCombobox',fieldbackground=[('readonly',field)],foreground=[('readonly',fg)])
-    s.map('Treeview',background=[('selected',accent)],foreground=[('selected',fg)])
-    s.map('TButton',background=[('active',accent)],foreground=[('disabled','#82909e')]);s.map('TNotebook.Tab',background=[('selected',accent)])
-    for cls in ('Text','Listbox','Entry'):
-        root.option_add('*'+cls+'.background',field);root.option_add('*'+cls+'.foreground',fg);root.option_add('*'+cls+'.selectBackground',accent);root.option_add('*'+cls+'.selectForeground',fg);root.option_add('*'+cls+'.insertBackground',fg)
-    def walk(w):
-        if isinstance(w,(tk.Text,tk.Listbox,tk.Entry)):
-            try:w.configure(background=field,foreground=fg,selectbackground=accent,selectforeground=fg)
-            except tk.TclError:pass
-        if isinstance(w,(tk.Tk,tk.Toplevel)):w.configure(background=bg)
-        for c in w.winfo_children():walk(c)
-    walk(root)
+def text_scale(path,value=None):
+    from .design_tokens import scale_value
+    if value is None:
+        if not Path(path).exists():return 100
+        with closing(open_review(path)) as db:
+            if not has_table(db,'integrated_settings'):return 100
+            row=db.execute('SELECT value FROM integrated_settings WHERE key=?',('text_scale',)).fetchone()
+            try:return scale_value(int(row[0])) if row else 100
+            except (TypeError,ValueError):return 100
+    if scale_value(value)!=value:raise ValueError('Invalid text scale')
+    with closing(connect(path)) as db,db:
+        db.execute('CREATE TABLE IF NOT EXISTS integrated_settings (key TEXT PRIMARY KEY,value TEXT NOT NULL)')
+        db.execute('INSERT OR REPLACE INTO integrated_settings VALUES (?,?)',('text_scale',str(value)))
+    return value
+
+
+def apply_theme(root,name,scale=None):
+    from .tk_design import apply, settings
+    return apply(root,name,settings(root)[1] if scale is None else scale)
 
 def open_can(root):
     import tkinter as tk

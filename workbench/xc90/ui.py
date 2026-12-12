@@ -204,6 +204,7 @@ class Application:
         self.recording_notes = {}
         self.recording_summary = tk.StringVar(value="Duration: until stopped | conditions: Unknown | Export JSON after recording")
         self.banner = tk.StringVar(value="SIMULATOR SELECTED — fictional data; no vehicle connection")
+        self.restore_theme()
         self.build()
         self.restore_theme()
         self.refresh()
@@ -217,16 +218,19 @@ class Application:
         style.configure("TLabel", font=("Segoe UI", 10))
         style.configure("TButton", font=("Segoe UI", 10), padding=5)
         style.configure("Treeview", font=("Segoe UI", 10), rowheight=26)
-        style.configure("Treeview.Heading", font=("Segoe UI", 10, "bold"))
-        body = ttk.Frame(self.root, padding=10)
-        body.pack(fill="both", expand=True)
+        style.configure("Treeview.Heading", font="TkHeadingFont")
+        from .tk_design import ScrollViewport
+        viewport = ScrollViewport(self.root,padding=10)
+        viewport.pack(fill="both",expand=True)
+        body = viewport.body
         header = ttk.Frame(body); header.pack(fill="x")
-        ttk.Label(header, text="XC90  /  WORKBENCH", font=("Segoe UI", 20, "bold")).pack(side="left")
+        ttk.Label(header, text="XC90  /  WORKBENCH", font="XC90Title").pack(side="left")
         self.hub_button = ttk.Button(header,text="Integrated workspace",command=self.hub_open); self.hub_button.pack(side="right")
-        self.theme_button = ttk.Button(header,text="Light / Dark",command=self.toggle_theme);self.theme_button.pack(side="right",padx=6)
+        self.theme_button = ttk.Button(header,text="Theme",command=self.toggle_theme);self.theme_button.pack(side="right",padx=6)
+        ttk.Button(header,text="Text size",command=self.change_text_scale).pack(side="right",padx=2)
         ttk.Label(body, text="2007 · 3.2 AWD     |     29-bit CAN / 500 kbit/s | Prototype " + VERSION).pack(anchor="w")
         self.banner_label = tk.Label(body, textvariable=self.banner, anchor="w", padx=10, pady=8,
-                                     bg="#fff0c2", fg="#664600", font=("Segoe UI", 11, "bold"))
+                                     bg="#fff0c2", fg="#664600", font="XC90Heading")
         self.banner_label.pack(fill="x", pady=(12, 8))
         line = ttk.Frame(body)
         line.pack(fill="x")
@@ -242,15 +246,11 @@ class Application:
         self.speed.pack(side="left", padx=(5, 0))
         voltage_bar = ttk.Frame(body)
         voltage_bar.pack(fill="x", pady=(5, 0))
+        from .tk_design import ValueCard
         self.voltage_widgets = {}
-        for key in ("adapter", "ecu"):
-            card = ttk.Frame(voltage_bar)
-            card.pack(side="left", fill="x", expand=True)
-            value = tk.Label(card, text="-- V", font=("Segoe UI", 18, "bold"), fg="#64748b")
-            value.pack(side="left", padx=(0, 8))
-            detail = ttk.Label(card, text="Not sampled", font=("Segoe UI", 9), wraplength=240)
-            detail.pack(side="left")
-            self.voltage_widgets[key] = (value, detail)
+        for key,title in (("adapter","Adapter supply"),("ecu","ECM supply")):
+            card=ValueCard(voltage_bar,title);card.pack(side="left",fill="x",expand=True)
+            self.voltage_widgets[key]=card
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=8)
         self.connect_button = ttk.Button(controls, text="Connect + identify", command=self.connect)
@@ -259,8 +259,8 @@ class Application:
         self.disconnect_button.pack(side="left", padx=5)
         self.report_button = ttk.Button(controls, text="Export JSON report", command=self.export_json)
         self.report_button.pack(side="right")
-        ttk.Label(body, textvariable=self.recording_save_status, wraplength=760, foreground="#8a4b00").pack(anchor="w")
-        ttk.Label(body, textvariable=self.link, wraplength=760, font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(body, textvariable=self.recording_save_status, wraplength=760, style="XC90.warning.TLabel").pack(anchor="w")
+        ttk.Label(body, textvariable=self.link, wraplength=760, font="TkHeadingFont").pack(anchor="w")
         ttk.Label(body, textvariable=self.status, wraplength=760).pack(anchor="w")
         ttk.Label(body, textvariable=self.detail, wraplength=980).pack(anchor="w", pady=(3, 8))
         notebook = ttk.Notebook(body)
@@ -321,7 +321,7 @@ class Application:
         ttk.Label(codes, text="A DTC identifies a detected condition, not a confirmed failed part. "
                   "Volvo-specific code descriptions are not bundled.", wraplength=940).pack(anchor="w")
         ttk.Label(volvo, text="Six module identities and BCM/DEM/Target 32 fault reads passed supplied car tests.",
-                  wraplength=940, font=("Segoe UI", 10, "bold")).pack(anchor="w")
+                  wraplength=940, font="TkHeadingFont").pack(anchor="w")
         ttk.Label(volvo, text="Select a module and read, or run the complete check below. Stop engine logging first. "
                   "A missing reply means unknown.", wraplength=940).pack(anchor="w", pady=8)
         row = ttk.Frame(volvo)
@@ -354,10 +354,10 @@ class Application:
         self.temperature_when = None
         self.temperature_value = tk.StringVar(value="TCM oil temperature: not read")
         self.temperature_detail = tk.StringVar(value="Read temperature checks TCM identity, then reads D904 once.")
-        ttk.Label(volvo, textvariable=self.temperature_value, font=("Segoe UI", 15, "bold")).pack(anchor="w", pady=(5, 0))
+        ttk.Label(volvo, textvariable=self.temperature_value, font="XC90Heading").pack(anchor="w", pady=(5, 0))
         ttk.Label(volvo, textvariable=self.temperature_detail, wraplength=900).pack(anchor="w", pady=(0, 6))
         self.volvo_text = self.text_box(volvo)
-        ttk.Label(cem, text="CEM / Body — read-only checks and selected module faults", font=("Segoe UI", 11, "bold")).pack(anchor="w")
+        ttk.Label(cem, text="CEM / Body — read-only checks and selected module faults", font="XC90Heading").pack(anchor="w")
         row = ttk.Frame(cem); row.pack(fill="x", pady=5)
         self.cem_button = ttk.Button(row, text="Read key-status block", command=lambda: self.read_cem("A66C4101"))
         self.cem_button.pack(side="left")
@@ -703,10 +703,8 @@ class Application:
 
     def poll_voltage(self):
         now = time.monotonic()
-        for key, (value, detail) in self.voltage_widgets.items():
-            number, info, color = self.voltage_state.display(key, now, self.connected)
-            value.configure(text=number, fg=color)
-            detail.configure(text=info)
+        for key, card in self.voltage_widgets.items():
+            card.show(self.voltage_state.presentation(key,now,self.connected))
         if self.connected and not self.busy and not self.closing and not self.voltage_pending and now >= self.next_voltage_at:
             session = self.session
             self.voltage_pending = True
@@ -1249,17 +1247,26 @@ class Application:
         open_events(self.root,default_path())
 
     def restore_theme(self):
-        from .integrated import preference, apply_theme
+        from .integrated import preference, apply_theme, text_scale
         from .knowledge import default_path
-        try: apply_theme(self.root,preference(default_path()))
-        except (OSError,ValueError,sqlite3.Error): pass
+        try: apply_theme(self.root,preference(default_path()),text_scale(default_path()))
+        except (OSError,ValueError,sqlite3.Error): apply_theme(self.root,'Light',100)
 
     def toggle_theme(self):
         from .integrated import preference, apply_theme
         from .knowledge import default_path
         try:
-            path=default_path();theme='Dark' if preference(path)=='Light' else 'Light';preference(path,theme);apply_theme(self.root,theme)
+            path=default_path();themes=('Light','Dark','Legacy');theme=themes[(themes.index(preference(path))+1)%len(themes)];preference(path,theme);apply_theme(self.root,theme)
         except (OSError,ValueError,sqlite3.Error) as exc:messagebox.showerror('Theme',str(exc))
+
+    def change_text_scale(self):
+        from .integrated import preference,apply_theme,text_scale
+        from .knowledge import default_path
+        from .design_tokens import SCALES
+        try:
+            path=default_path();old=text_scale(path);new=SCALES[(SCALES.index(old)+1)%len(SCALES)]
+            text_scale(path,new);apply_theme(self.root,preference(path),new)
+        except (OSError,ValueError,sqlite3.Error) as exc:messagebox.showerror('Text size',str(exc))
 
     def hub_open(self):
         if self.busy or self.connected or self.closing:return
@@ -1632,7 +1639,7 @@ class Application:
             return
         values = self.readings.item(selected[0], "values")
         c.create_text(12, 15, anchor="w", text=values[2] + "  [" + values[4] + "] — last 120 samples",
-                      fill="#173b57", font=("Segoe UI", 10, "bold"))
+                      fill="#173b57", font="TkHeadingFont")
         low, high = min(v for t, v in valid), max(v for t, v in valid)
         if low == high:
             low, high = low - 1, high + 1

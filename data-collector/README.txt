@@ -1,6 +1,6 @@
-XC90 Diagnostic Data Collector 0.7.1 — shared-source release engineering candidate
+XC90 Diagnostic Data Collector 0.7.2 — Tk/ttk design foundation candidate
 
-See RELEASE_071.md. Shared research modules are generated from an authoritative development tree; standalone execution is unchanged. Windows regression acceptance pending. Earlier sections are historical.
+See RELEASE_072.md (current), RELEASE_071.md (shared-source baseline). Shared research modules are generated from an authoritative development tree; standalone execution is unchanged. Windows regression acceptance pending. Earlier sections are historical.
 
 Reliability increment: see RELEASE_070.md. Launchers pause on failure or no-argument invocation (including Explorer double-click); set XC90_PAUSE_ON_EXIT=0 for unattended use, or =1 to force a pause. Original exit code is preserved. Windows behavior still requires acceptance.
 
@@ -205,3 +205,7 @@ New: ECM candidate audit acceptance in the Research Center. Read RELEASE_061.md.
 
 ## New offline Volvo fault coverage
 See RELEASE_066.md for commands, scope, matching rules, and acceptance. No new live operations.
+
+
+## 0.7.2 appearance and offline acceptance
+Use Theme to cycle Light / Dark / Legacy and Text size to cycle 100–200%. At larger scales scroll vertically/horizontally to reach legacy controls. Use the group selector or All tasks (legacy) to reach all original tasks. GUI launcher pauses only on failure unless XC90_PAUSE_ON_EXIT is set. See RELEASE_072.md.

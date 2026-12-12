@@ -205,7 +205,9 @@ class RuntimeReliabilityTests(unittest.TestCase):
             self.assertIn('set "XC90_RC=%ERRORLEVEL%"', lines, p.name)
             self.assertIn('  set "XC90_RC=1"', lines, p.name)
             self.assertIn('  goto :finish', lines, p.name)
-            self.assertEqual(lines[-10:], [':finish', 'if "%XC90_PAUSE_ON_EXIT%"=="0" goto :return', 'if defined XC90_PAUSE_ON_EXIT goto :pause', 'if not "%XC90_RC%"=="0" goto :pause', 'if "%~1"=="" goto :pause', 'goto :return', ':pause', 'pause', ':return', 'exit /b %XC90_RC%'], p.name)
+            expected = [':finish', 'if "%XC90_PAUSE_ON_EXIT%"=="0" goto :return', 'if defined XC90_PAUSE_ON_EXIT goto :pause', 'if not "%XC90_RC%"=="0" goto :pause', 'if "%~1"=="" goto :pause', 'goto :return', ':pause', 'pause', ':return', 'exit /b %XC90_RC%']
+            if p.name == 'Launch_Workbench.bat': expected.remove('if "%~1"=="" goto :pause')
+            self.assertEqual(lines[-len(expected):],expected,p.name)
         self.assertEqual(direct, 2 if bits == 32 else 12)
 
 
