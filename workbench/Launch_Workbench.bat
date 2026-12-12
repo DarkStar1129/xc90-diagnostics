@@ -14,7 +14,6 @@ set "XC90_RC=%ERRORLEVEL%"
 if "%XC90_PAUSE_ON_EXIT%"=="0" goto :return
 if defined XC90_PAUSE_ON_EXIT goto :pause
 if not "%XC90_RC%"=="0" goto :pause
-if "%~1"=="" goto :pause
 goto :return
 :pause
 pause

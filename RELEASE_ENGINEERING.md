@@ -14,3 +14,7 @@ Read `tools/release/README.md` first. Start with `python tools/release/release_b
 ## Security and privacy boundaries
 
 No new vehicle operations, no protected service/transport edits, no x86 worker, journal, registry modification or PySide6 migration. Existing W-01/W-06 and all live restrictions remain. Only approved source and historical bundled fixtures already present in the previous release archives are in this kit; no newly supplied private capture files or reports are included. The tool is not a privacy scanner. Review any future allowlist additions or modified files before publishing. No hardware validation or stable release is claimed.
+
+
+### 0.1.60 / 0.7.2 release verification
+Run `python tools/release/release_builder.py check`, the tooling tests, `python tools/release/release_builder.py build --output dist`, then `xvfb-run -a python tools/release/verify_build.py dist` on Linux (or omit Xvfb on Windows). The latter verifies checksum/member/content equality against the clean source and runs both test suites outside the developer tree. Use `--discard-mirror-edits` only after reviewing and explicitly deciding to discard local mirror edits. On POSIX sync preserves existing file permissions. `run_without_tk.py --mode missing` and `--mode broken` exercise the optional Tk failure paths. No concurrent edits.

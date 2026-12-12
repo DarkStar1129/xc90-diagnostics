@@ -23,7 +23,7 @@ Linux GUI tests may use `xvfb-run`. `run_without_tk.py` intentionally blocks Tk 
 
 ## Contract
 
-- `layout.json` is the reviewed inventory, shared-file mapping, version and protected SHA-256 pin set. All new release files require explicit inclusion. Unlisted files (logs, private data, caches, databases, temporary exports) are never read or copied by the builder. This is not a content redactor: review and scan any changed allowlisted file before committing it. Existing bundled research fixtures are retained unchanged.
+- `layout.json` is the reviewed inventory, shared-file mapping, version and protected SHA-256 pin set. All new release files require explicit inclusion. Unlisted files cause refusal unless matched by the explicit layout exclusion patterns (currently bytecode caches only). Keep private/runtime files outside the clean development checkout. This is not a content redactor: review and scan any changed allowlisted file before committing it. Existing bundled research fixtures are retained unchanged.
 - `check` refuses generated-copy, shared-contract or manifest drift. `sync` explicitly regenerates only declared shared copies/contracts/manifests, writes each file atomically, and verifies afterward. It is not a multi-file transaction: if interrupted, review the diff and run `check` before building. Never edit the generated copies directly; review before overwriting intentional changes.
 - Protected path pins cover 15 Workbench modules and both extra trace-index copies (17 locations). They are pinned to the 0.1.58/0.7.0 baseline. No protected edits, no transport imports/execution, no adapter or service calls. Pins and inventory are consistency controls, not cryptographic signatures or authorization to modify code.
 - `build` requires clean generated files and a new output directory. Fixed timestamps, modes, order, and compression level; verifies ZIP bytes and members before publishing both archives and SHA256SUMS together. Byte reproducibility applies to the tested same Python/zlib environment; different compression library versions may differ. No overwrite of existing output. Use a trusted local checkout with no concurrent edits; path/reparse checks are best-effort and are not a sandbox for hostile concurrent filesystem mutation.
@@ -32,3 +32,7 @@ Linux GUI tests may use `xvfb-run`. `run_without_tk.py` intentionally blocks Tk 
 ## Rollback
 
 Keep the immutable previous ZIPs. Revert the development change as a unit; packages are standalone and need no new migration. Do not restore or initialize service interlock state or perform vehicle operations as part of release engineering.
+
+
+### 0.1.60 / 0.7.2 release verification
+Run `python tools/release/release_builder.py check`, the tooling tests, `python tools/release/release_builder.py build --output dist`, then `xvfb-run -a python tools/release/verify_build.py dist` on Linux (or omit Xvfb on Windows). The latter verifies checksum/member/content equality against the clean source and runs both test suites outside the developer tree. Use `--discard-mirror-edits` only after reviewing and explicitly deciding to discard local mirror edits. On POSIX sync preserves existing file permissions. `run_without_tk.py --mode missing` and `--mode broken` exercise the optional Tk failure paths. No concurrent edits.

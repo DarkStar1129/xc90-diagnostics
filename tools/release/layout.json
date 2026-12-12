@@ -7,8 +7,12 @@
   "format": "xc90-release-layout-1",
   "packages": {
     "collector": {
-      "archive": "XC90-Diagnostic-Data-Collector-v0.7.1.zip",
+      "archive": "XC90-Diagnostic-Data-Collector-v0.7.2.zip",
       "directory": "data-collector",
+      "excluded": [
+        "__pycache__/*.pyc",
+        "*/__pycache__/*.pyc"
+      ],
       "files": [
         "BUILD_SESSION.bat",
         "CHANGELOG.md",
@@ -50,6 +54,7 @@
         "RELEASE_069.md",
         "RELEASE_070.md",
         "RELEASE_071.md",
+        "RELEASE_072.md",
         "RETRY_SQL.txt",
         "REVIEW_BODY_VARIANTS.bat",
         "REVIEW_COVERAGE.bat",
@@ -93,6 +98,7 @@
         "catalog_intelligence.py",
         "center_state.py",
         "collector.py",
+        "design_tokens.py",
         "document_dependencies.py",
         "document_extract.py",
         "driver_preflight.py",
@@ -118,6 +124,7 @@
         "shared_integrity.py",
         "sql_templates.json",
         "sqlcmd_backend.py",
+        "task_groups.py",
         "test_041.py",
         "test_044.py",
         "test_045.py",
@@ -132,6 +139,7 @@
         "test_center050.py",
         "test_center051.py",
         "test_collector.py",
+        "test_design_tokens.py",
         "test_ecm_acceptance061.py",
         "test_fault_coverage066.py",
         "test_gui_hotfix054.py",
@@ -148,22 +156,29 @@
         "test_session030.py",
         "test_session052.py",
         "test_shared_integrity.py",
+        "test_task_groups072.py",
         "test_timeline069.py",
+        "test_tk_design.py",
         "test_transmission_freeze068.py",
         "test_vida040.py",
         "test_windows_hotfix0671.py",
+        "tk_design.py",
         "trace_index.py",
         "transmission_timeline.py",
         "unified_session.py",
         "vida_export.ps1",
         "vida_research.py"
       ],
-      "prefix": "XC90-Diagnostic-Data-Collector-0.7.1",
-      "version": "0.7.1"
+      "prefix": "XC90-Diagnostic-Data-Collector-0.7.2",
+      "version": "0.7.2"
     },
     "workbench": {
-      "archive": "XC90-Workbench-0.1.59-Windows10.zip",
+      "archive": "XC90-Workbench-0.1.60-Windows10.zip",
       "directory": "workbench",
+      "excluded": [
+        "__pycache__/*.pyc",
+        "*/__pycache__/*.pyc"
+      ],
       "files": [
         "BODY_SUPPORT.md",
         "CAPTURE_FINDINGS.md",
@@ -208,6 +223,7 @@
         "RELEASE_057.md",
         "RELEASE_058.md",
         "RELEASE_059.md",
+        "RELEASE_060.md",
         "SHARED_MODULES.json",
         "START_HERE.txt",
         "TCM_PARAMETER_EVIDENCE.md",
@@ -258,6 +274,7 @@
         "tests/test_compare.py",
         "tests/test_debug_conditions.py",
         "tests/test_definition031.py",
+        "tests/test_design_tokens.py",
         "tests/test_ecm_acceptance049.py",
         "tests/test_ecm_candidate049.py",
         "tests/test_events035.py",
@@ -294,6 +311,7 @@
         "tests/test_tcm_review.py",
         "tests/test_tcm_temperature.py",
         "tests/test_timeline069.py",
+        "tests/test_tk_design.py",
         "tests/test_transmission_freeze068.py",
         "tests/test_transport033.py",
         "tests/test_transport040.py",
@@ -319,6 +337,7 @@
         "xc90/db_protection.py",
         "xc90/debug_evidence.py",
         "xc90/definition_engine.py",
+        "xc90/design_tokens.py",
         "xc90/ecm_acceptance.py",
         "xc90/ecm_service_candidate.py",
         "xc90/event_analysis.py",
@@ -380,6 +399,7 @@
         "xc90/tcm_review.py",
         "xc90/tcm_temperature.py",
         "xc90/timeline_ui.py",
+        "xc90/tk_design.py",
         "xc90/trace_index.py",
         "xc90/transmission_timeline.py",
         "xc90/transport_health.py",
@@ -398,8 +418,8 @@
         "xc90/workspace.py",
         "xc90/workspace_ui.py"
       ],
-      "prefix": "XC90-Workbench-0.1.59",
-      "version": "0.1.59"
+      "prefix": "XC90-Workbench-0.1.60",
+      "version": "0.1.60"
     }
   },
   "protected_sha256": {
@@ -431,6 +451,11 @@
       "collector": "catalog_intelligence.py",
       "source": "shared_core/modules/catalog_intelligence.py",
       "workbench": "xc90/catalog_intelligence.py"
+    },
+    "design_tokens.py": {
+      "collector": "design_tokens.py",
+      "source": "shared_core/modules/design_tokens.py",
+      "workbench": "xc90/design_tokens.py"
     },
     "ecm_acceptance.py": {
       "collector": "ecm_acceptance.py",
@@ -502,6 +527,11 @@
       "source": "shared_core/tests/test_catalog_stream070.py",
       "workbench": "tests/test_catalog_stream070.py"
     },
+    "test_design_tokens.py": {
+      "collector": "test_design_tokens.py",
+      "source": "shared_core/tests/test_design_tokens.py",
+      "workbench": "tests/test_design_tokens.py"
+    },
     "test_shared_integrity.py": {
       "collector": "test_shared_integrity.py",
       "source": "shared_core/tests/test_shared_integrity.py",
@@ -512,10 +542,20 @@
       "source": "shared_core/tests/test_timeline069.py",
       "workbench": "tests/test_timeline069.py"
     },
+    "test_tk_design.py": {
+      "collector": "test_tk_design.py",
+      "source": "shared_core/tests/test_tk_design.py",
+      "workbench": "tests/test_tk_design.py"
+    },
     "test_transmission_freeze068.py": {
       "collector": "test_transmission_freeze068.py",
       "source": "shared_core/tests/test_transmission_freeze068.py",
       "workbench": "tests/test_transmission_freeze068.py"
+    },
+    "tk_design.py": {
+      "collector": "tk_design.py",
+      "source": "shared_core/modules/tk_design.py",
+      "workbench": "xc90/tk_design.py"
     },
     "trace_index.py": {
       "collector": "trace_index.py",

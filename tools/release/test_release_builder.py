@@ -43,7 +43,7 @@ class BuilderTests(unittest.TestCase):
     def test_clean_tree_and_independent_layouts(self):
         layout, files = self.prep()
         self.assertEqual(b.discrepancies(self.root, layout, files), [])
-        self.assertEqual(len(layout['shared']), 22)
+        self.assertEqual(len(layout['shared']), 26)
         self.assertEqual(len(layout['protected_sha256']), 17)
         self.assertEqual(files['workbench']['SHARED_MODULES.json'], files['collector']['SHARED_MODULES.json'])
         for role, contents in files.items():
@@ -63,7 +63,9 @@ class BuilderTests(unittest.TestCase):
         output = self.root.parent/'out'
         with self.assertRaises(ValueError): b.build(self.root,layout,files,output)
         self.assertFalse(output.exists())
-        b.synchronize(self.root,layout,files)
+        with self.assertRaisesRegex(ValueError,"Hand-edited generated mirror"):
+            b.synchronize(self.root,layout,files)
+        b.synchronize(self.root,layout,files,discard_mirror_edits=True)
         self.assertEqual(path.read_bytes(), canonical.read_bytes())
         self.assertEqual(b.discrepancies(self.root,layout,files), [])
 
@@ -125,6 +127,11 @@ class BuilderTests(unittest.TestCase):
         (self.root/'workbench/private').mkdir()
         (self.root/'workbench/private/secret.json').write_text('synthetic private fixture')
         (self.root/'workbench/UNLISTED.txt').write_text('synthetic unlisted file')
+        with self.assertRaisesRegex(ValueError,'Unlisted release file'): self.prep()
+        (self.root/'workbench/UNLISTED.txt').unlink()
+        shutil.rmtree(self.root/'workbench/private')
+        (self.root/'workbench/__pycache__').mkdir()
+        (self.root/'workbench/__pycache__/synthetic.pyc').write_bytes(b'cache')
         layout,files=self.prep();a=self.root.parent/'a';c=self.root.parent/'b'
         hashes=b.build(self.root,layout,files,a)
         # Changes in source file timestamps have no effect.
@@ -138,6 +145,25 @@ class BuilderTests(unittest.TestCase):
                 self.assertTrue(all(i.date_time==b.STAMP for i in z.infolist()))
                 self.assertFalse(any('private/' in p or 'UNLISTED.txt' in p for p in z.namelist()))
         with self.assertRaisesRegex(ValueError,'must not exist'): b.build(self.root,layout,files,a)
+
+    def test_unlisted_module_and_test_refused(self):
+        for name in ('xc90/new_feature.py','tests/test_new.py'):
+            p=self.root/'workbench'/name; p.write_text('# synthetic')
+            with self.assertRaisesRegex(ValueError,'Unlisted release file'): self.prep()
+            p.unlink()
+
+    def test_exclusion_path_validation(self):
+        for pattern in ('../outside','/absolute','C:/foo','x/../*'):
+            layout=json.loads(b.read(b.ROOT,b.LAYOUT));layout['packages']['workbench']['excluded']=[pattern];self.save(layout)
+            with self.assertRaisesRegex(ValueError,'Invalid exclusion pattern'): self.load()
+
+    def test_mode_preserved(self):
+        import os, stat
+        if os.name!='posix': self.skipTest('POSIX modes')
+        p=self.root/'workbench/xc90/catalog_intelligence.py';p.chmod(0o640)
+        src=self.root/'shared_core/modules/catalog_intelligence.py';src.write_bytes(src.read_bytes()+b'\n# canonical edit\n')
+        layout,files=self.prep();b.synchronize(self.root,layout,files)
+        self.assertEqual(stat.S_IMODE(p.stat().st_mode),0o640)
 
     def test_release_failure_publishes_neither_package(self):
         layout,files=self.prep();out=self.root.parent/'out'
@@ -165,6 +191,9 @@ class BuilderTests(unittest.TestCase):
                 for item in imports:
                     base=item.split('.')[-1]
                     # Static preflight is intentionally OS-aware, not an analysis module.
+                    if name=='design_tokens.py':self.fail('Pure tokens must not import anything')
+                    if name=='tk_design.py':
+                        self.assertIn(item,('tkinter','tkinter.font','tkinter.ttk','design_tokens'));continue
                     if name=='runtime_preflight.py' and base in {'tkinter','winreg'}: continue
                     self.assertNotIn(base,forbidden,(name,item))
 

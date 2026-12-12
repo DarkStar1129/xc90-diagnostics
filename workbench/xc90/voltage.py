@@ -28,3 +28,15 @@ class VoltageState:
             warning = " | LOW: check supply; avoid programming"
             color = "#a14b00"
         return "%.2f V" % row["value"], prefix + label + " | %s, %.1fs" % (state, age) + warning, color
+
+    def presentation(self,key,now,connected):
+        from .design_tokens import provenance,present
+        row=self.rows.get(key)
+        if row is None:return present(None,'V',provenance('unknown',availability='not_interrogated',reason='Not sampled'))
+        origin={'hardware':'live','simulation':'synthetic'}.get(row['source'],'unknown')
+        age=max(0,now-row['when'])
+        freshness=('stale' if not connected or age>5 else 'fresh') if origin=='live' else 'not_applicable'
+        number,info,_=self.display(key,now,connected)
+        # Preserve original low-voltage advisory and disconnected/age information.
+        p=provenance(origin,freshness,availability='missing' if row['value'] is None else 'value',reason=info)
+        return present(None if row['value'] is None else '%.2f'%row['value'],'V',p)

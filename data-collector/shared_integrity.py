@@ -17,7 +17,7 @@ MODULES = (
     'manufacturer_service.py', 'postdrive.py', 'profile_filter.py',
     'recorded_body.py', 'runtime_preflight.py', 'service_evidence.py',
     'service_recovery.py', 'service_validation.py', 'trace_index.py',
-    'unified_session.py', 'shared_integrity.py', 'test_shared_integrity.py', 'test_catalog_intelligence067.py', 'test_transmission_freeze068.py', 'transmission_timeline.py', 'test_timeline069.py', 'test_catalog_stream070.py',
+    'unified_session.py', 'shared_integrity.py', 'test_shared_integrity.py', 'test_catalog_intelligence067.py', 'test_transmission_freeze068.py', 'transmission_timeline.py', 'test_timeline069.py', 'test_catalog_stream070.py', 'design_tokens.py', 'tk_design.py', 'test_design_tokens.py', 'test_tk_design.py',
 )
 ROOT_MODULES = ('runtime_preflight.py', 'shared_integrity.py')
 DIVERGENT = ('body_variants.py', 'readout_diff.py', 'service_bundle.py')
@@ -29,7 +29,7 @@ def relative_path(role, name):
         raise ValueError('Unknown package role or shared module')
     if role == 'collector' or name in ROOT_MODULES:
         return Path(name)
-    return Path('tests' if name in ('test_shared_integrity.py', 'test_catalog_intelligence067.py', 'test_transmission_freeze068.py', 'test_timeline069.py', 'test_catalog_stream070.py') else 'xc90') / name
+    return Path('tests' if name.startswith('test_') else 'xc90') / name
 
 
 def read_source(root, relative, limit=LIMIT):

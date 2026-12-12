@@ -182,7 +182,7 @@ class VoltageTests(unittest.TestCase):
     def app(self):
         Application = application()
         app = Application.__new__(Application)
-        app.voltage_state = VoltageState(); app.voltage_widgets = {'adapter': (Mock(), Mock())}
+        app.voltage_state = VoltageState(); app.voltage_widgets = {'adapter': Mock()}
         app.connected = True; app.busy = app.closing = app.voltage_pending = False
         app.next_voltage_at = 0; app.executor = Mock(); app.session = Mock(); app.post = Mock()
         return app
