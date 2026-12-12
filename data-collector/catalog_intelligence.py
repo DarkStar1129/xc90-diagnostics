@@ -51,8 +51,47 @@ def unique(pairs):
     return result
 
 
-def load_catalog(path):
-    """Check the entire manifest and status ledger in a single bounded open."""
+class ReviewCancelled(Exception):
+    """Operator cancelled an offline research job."""
+
+
+def check_cancel(cancel):
+    if cancel is not None and cancel():
+        raise ReviewCancelled('Offline review cancelled')
+
+
+class _DigestReader(io.RawIOBase):
+    """Hash exactly the bytes consumed by the CSV decoder, with bounded buffering."""
+    def __init__(self, source, cancel):
+        self.source, self.cancel = source, cancel
+        self.digest = hashlib.sha256()
+
+    def readable(self):
+        return True
+
+    def readinto(self, buf):
+        check_cancel(self.cancel)
+        block = self.source.read(min(len(buf), 65536))
+        self.digest.update(block)
+        buf[:len(block)] = block
+        return len(block)
+
+
+# Explicit retention ceilings, independent of the existing archive/row admission caps.
+MAX_RETAINED_ROWS = 50_000
+MAX_RETAINED_CHARS = 8 * 1024 * 1024
+REVIEW_IDENTIFIERS = frozenset('0X'+did for did in DIDS)
+PARAMETER_DATASETS = {'parameters','alternate_parameters','parameter_layout','enum_values'}
+HISTORY_DATASETS = {'faults','fault_details','fault_counters','status_identifiers','freeze_frames','freeze_frame_index','linked_frames'}
+
+
+def load_catalog(path, *, scoped=False, sql_readout=None, cancel=None, progress=None):
+    """Stream/hash every dataset, retaining only review-relevant rows when scoped.
+
+    The full original status ledger and row counts are validated, including discarded
+    rows. Retention overflow refuses the entire analysis, never silently truncates it.
+    """
+    check_cancel(cancel)
     with zipfile.ZipFile(path) as z:
         infos=z.infolist(); names=[i.filename for i in infos]
         if len(names)!=len(set(names)) or len(names)>64 or sum(i.file_size for i in infos)>MAX_BYTES or 'manifest.json' not in names:
@@ -62,18 +101,38 @@ def load_catalog(path):
         hashes=manifest.get('files')
         if manifest.get('format')!='xc90-vida-research-1' or not isinstance(hashes,dict) or set(names)!=set(hashes)|{'manifest.json'} or 'status.csv' not in hashes:
             raise ValueError('Invalid SQL archive manifest')
-        rows={}; counts={}
-        for name,digest in hashes.items():
+        rows={}; counts={}; retained=chars=0
+        rid=None if sql_readout is None else str(sql_readout)
+        # Resolve selected workshop before filtering ECU history; no inferred readout.
+        order=sorted(hashes,key=lambda n:n!='readouts.csv')
+        for step,name in enumerate(order,1):
+            check_cancel(cancel)
             if not re.fullmatch('[a-z][a-z0-9_]*\\.csv',name): raise ValueError('Unexpected dataset filename')
-            raw=z.read(name)
-            if hashlib.sha256(raw).hexdigest()!=digest: raise ValueError('Dataset digest mismatch')
-            key=name[:-4]; reader=csv.DictReader(io.StringIO(raw.decode('utf-8-sig'),newline=''))
-            if not reader.fieldnames or len(reader.fieldnames)!=len(set(reader.fieldnames)) or not set(SCHEMA.get(key,()))<=set(reader.fieldnames): raise ValueError('Invalid dataset columns')
-            records=[]
-            for row in reader:
-                if len(records)>=MAX_ROWS or None in row or any(v is None for v in row.values()): raise ValueError('Malformed or oversized CSV')
-                records.append(row)
-            counts[key]=len(records)
+            if progress: progress('Validating catalog dataset %d/%d' % (step,len(order)))
+            key=name[:-4]; records=[]; count=0
+            with z.open(name) as raw:
+                digest_reader=_DigestReader(raw,cancel)
+                with io.TextIOWrapper(io.BufferedReader(digest_reader),encoding='utf-8-sig',newline='') as stream:
+                    reader=csv.DictReader(stream)
+                    if not reader.fieldnames or len(reader.fieldnames)!=len(set(reader.fieldnames)) or not set(SCHEMA.get(key,()))<=set(reader.fieldnames): raise ValueError('Invalid dataset columns')
+                    for row in reader:
+                        count+=1
+                        if count>MAX_ROWS or None in row or any(v is None for v in row.values()): raise ValueError('Malformed or oversized CSV')
+                        if count%256==0: check_cancel(cancel)
+                        if key not in SCHEMA: continue
+                        if scoped:
+                            if key in PARAMETER_DATASETS and (row['variant_id']!=TCM_VARIANT or row['identifier'].upper() not in REVIEW_IDENTIFIERS): continue
+                            if key=='config_details' and row['variant_id']!=TCM_VARIANT: continue
+                            if (key in HISTORY_DATASETS or key=='readouts') and (rid is None or row['readout_id']!=rid): continue
+                            if key=='ecu_info' and not any(r['workshop_id']==row['workshop_id'] for r in rows.get('readouts',[])): continue
+                            # Only fields used by the analysis, including optional status descriptions.
+                            columns=SCHEMA[key]+(('name','description') if key=='status_identifiers' else ())
+                            row={k:row[k] for k in columns if k in row}
+                        retained+=1;chars+=sum(len(v) for v in row.values())
+                        if retained>MAX_RETAINED_ROWS or chars>MAX_RETAINED_CHARS: raise ValueError('Catalog retained-data limit exceeded; use a narrower SQL export')
+                        records.append(row)
+                if digest_reader.digest.hexdigest()!=hashes[name]: raise ValueError('Dataset digest mismatch')
+            counts[key]=count
             if key in SCHEMA: rows[key]=records
         seen=set()
         for row in rows['status']:
@@ -82,6 +141,7 @@ def load_catalog(path):
             seen.add(k)
             if (s=='ok' and counts.get(k)!=int(n)) or (s!='ok' and k in counts): raise ValueError('Dataset status mismatch')
         if set(counts)-{'status'}-seen or 'variants' not in rows: raise ValueError('Missing dataset status or variants')
+    check_cancel(cancel)
     return rows
 
 
@@ -366,8 +426,11 @@ def freeze_frame_review(summary,data,history):
     return result
 
 
-def review(source,catalog,session=None,readout=None,workbench=None,sql_readout=None):
-    data=load_catalog(catalog); text,partial=coverage.load_text(source)
+def review(source,catalog,session=None,readout=None,workbench=None,sql_readout=None, *, cancel=None, progress=None):
+    data=load_catalog(catalog,scoped=True,sql_readout=sql_readout,cancel=cancel,progress=progress)
+    check_cancel(cancel)
+    if progress: progress('Analyzing recorded VIDA evidence')
+    text,partial=coverage.load_text(source)
     summary=coverage.review_text(text,partial,data['variants'],session,readout,workbench)
     history=select_history(data,sql_readout)
     association=summary.get('workbench_comparison',{}).get('association','').startswith('same VIN in selected sources;')
@@ -388,6 +451,7 @@ def review(source,catalog,session=None,readout=None,workbench=None,sql_readout=N
     inventory['archive_snapshot_partial'] = partial
     summary['catalog_intelligence']['recorded_timeline'] = timeline.retained_timeline(data, workbench, association, sys.modules[__name__])
     summary['catalog_intelligence']['vida_transmission_inventory'] = inventory
+    check_cancel(cancel)
     return summary
 
 

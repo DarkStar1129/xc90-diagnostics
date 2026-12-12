@@ -1,4 +1,8 @@
-XC90 Diagnostic Data Collector 0.6.9 — offline transmission timeline candidate
+XC90 Diagnostic Data Collector 0.7.1 — shared-source release engineering candidate
+
+See RELEASE_071.md. Shared research modules are generated from an authoritative development tree; standalone execution is unchanged. Windows regression acceptance pending. Earlier sections are historical.
+
+Reliability increment: see RELEASE_070.md. Launchers pause on failure or no-argument invocation (including Explorer double-click); set XC90_PAUSE_ON_EXIT=0 for unattended use, or =1 to force a pause. Original exit code is preserved. Windows behavior still requires acceptance.
 
 New: retained TCM timelines and VIDA raw-shape inventory in SQL-backed diagnostic intelligence. Workbench Offline TCM dashboard opens a per-run plot when timed evidence is available. See RELEASE_069.md for acceptance and evidence limits.
 Read RELEASE_068.md. Extended SQL-backed diagnostic intelligence. Retains 0.6.7.1 Windows hotfix. Windows acceptance pending.
@@ -13,7 +17,7 @@ XC90 Diagnostic Data Collector 0.6.6 — Volvo fault coverage candidate
 Read RELEASE_065.md. Dedicated Workbench export folder, structural export validation, historical archive verification and VIDA filename recognition. Windows acceptance pending. Earlier sections are historical.
 
 XC90 Diagnostic Data Collector 0.6.4 — Runtime and release-integrity candidate
-Read RELEASE_064.md. Windows Python 3.14 x64. Shared-source drift check and static preflight v2. Launchers pause only when XC90_PAUSE_ON_EXIT is defined. Earlier sections are historical.
+Read RELEASE_064.md. Windows Python 3.14 x64. Shared-source drift check and static preflight v2. Launchers pause on no-argument invocations or failure; XC90_PAUSE_ON_EXIT=0 suppresses pauses for automation, =1 forces a pause. Earlier sections are historical.
 
 XC90 Diagnostic Data Collector 0.6.3 — Windows runtime migration candidate
 Python 3.14 x64; CHECK_RUNTIME.bat; START_RESEARCH_CENTER.bat. Read RELEASE_063.md. Earlier sections are historical.

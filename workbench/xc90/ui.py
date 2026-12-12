@@ -1358,38 +1358,17 @@ class Application:
         self.show_review(content,"LOCAL KNOWLEDGE DB - "+str(path),(str(path),))
 
     def fault_coverage_open(self, dashboard=False):
-        if self.busy or self.connected: return
-        import json, zipfile
-        from tkinter import simpledialog
-        from .fault_coverage import review, read_report
-        from .catalog_intelligence import review as catalog_review, render_dashboard
-        path = filedialog.askopenfilename(title="Select VIDA vehicle log or Collector ZIP", filetypes=[("VIDA evidence", "*.log *.zip"), ("All files", "*.*")])
-        if not path: return
-        session = simpledialog.askinteger("Session", "Session number (1-based)", initialvalue=1, minvalue=1, parent=self.root)
-        if session is None: return
-        readout = simpledialog.askinteger("Readout", "Complete-readout number (1-based)", initialvalue=1, minvalue=1, parent=self.root)
-        if readout is None: return
-        catalog = filedialog.askopenfilename(title="Optional validated VIDA SQL research ZIP (Cancel to skip)", filetypes=[("ZIP", "*.zip")])
-        if dashboard and not catalog: return
-        wb = filedialog.askopenfilename(title="Optional Workbench JSON (Cancel to skip)", filetypes=[("JSON", "*.json")])
-        try:
-            report = read_report(wb) if wb else None
-            if catalog:
-                sql_readout = simpledialog.askinteger("Historical SQL readout (optional)", "Enter explicit SQL readout ID (not the log index). Cancel skips historical association.", minvalue=1, parent=self.root)
-                data = catalog_review(path, catalog, session, readout, report, sql_readout)
-            else:
-                data = review(path, None, session, readout, report)
-            content = render_dashboard(data["catalog_intelligence"]["transmission_dashboard"]) if dashboard else json.dumps(data, indent=2, allow_nan=False)
-            if dashboard:
-                from .transmission_timeline import render_timeline
-                research=data['catalog_intelligence']
-                content+=render_timeline(research['recorded_timeline'],research['vida_transmission_inventory'])
-            self.show_review(content, "OFFLINE TCM DASHBOARD" if dashboard else "OFFLINE VOLVO FAULT / CATALOG INTELLIGENCE", tuple(x for x in (path,catalog,wb) if x))
-            if dashboard and research['recorded_timeline']['runs']:
+        if self.busy or self.connected or self.closing: return
+        from .offline_review_ui import open_review_form
+        def allowed(): return not (self.busy or self.connected or self.closing)
+        def show(result):
+            if not allowed(): return
+            content, paths, timeline = result
+            self.show_review(content, "OFFLINE TCM DASHBOARD" if dashboard else "OFFLINE VOLVO FAULT / CATALOG INTELLIGENCE", paths)
+            if dashboard and timeline and timeline['runs']:
                 from .timeline_ui import open_timeline
-                open_timeline(self.root,research['recorded_timeline'])
-        except (OSError,ValueError,TypeError,KeyError,AttributeError,RecursionError,zipfile.BadZipFile) as exc:
-            messagebox.showerror("Fault coverage review failed", type(exc).__name__)
+                open_timeline(self.root, timeline)
+        open_review_form(self.root,dashboard,show,allowed)
 
     def vida_log_open(self):
         if self.busy:

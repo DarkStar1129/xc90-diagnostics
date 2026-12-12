@@ -1,3 +1,10 @@
+## 0.1.59
+- Single authoritative shared-source tree and deterministic release builder in development kit. Existing imports, launchers, diagnostics and service restrictions unchanged.
+
+## 0.1.58
+- Offline reliability increment: launcher/exit status, skipped-export warnings, streaming catalog, Workbench background review form and theme-aware timeline.
+- Protected source and live permissions unchanged.
+
 ## 0.1.57
 - Offline retained TCM recording timelines, per-run graphs and raw VIDA parameter inventory. Withhold all-ones ratio encoding.
 - No new live requests or service changes.

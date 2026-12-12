@@ -1,4 +1,4 @@
-"""XC90 Diagnostic Data Collector 0.6.9. Windows target Python 3.14 x64; standard library only."""
+"""XC90 Diagnostic Data Collector 0.7.1. Windows target Python 3.14 x64; standard library only."""
 import argparse
 import csv
 from export_discovery import NAME as HARDWARE_EXPORT_NAME, valid_bytes, unsafe as unsafe_export_path
@@ -18,7 +18,7 @@ import threading
 import time
 import zipfile
 
-VERSION = '0.6.9'
+VERSION = '0.7.1'
 MB = 1024 * 1024
 MAX_FILE = 32 * MB
 MAX_TOTAL = 192 * MB
@@ -289,6 +289,12 @@ class Collector:
                     if old == signature:
                         continue
                     if kind == 'workbench-exports' and not self.started_epoch <= st.st_mtime <= time.time():
+                        warning = 'Workbench export timestamp outside session window; not captured'
+                        self.capture_warnings.add(str(path)+': '+warning)
+                        rows.append({'source':str(path),'kind':kind,'status':'skipped_outside_session_window',
+                                     'source_size':st.st_size, **file_timestamp(st, 'source_mtime'),
+                                     'capture_warning':warning})
+                        # Retry at later checkpoints, e.g. a future timestamp may become eligible.
                         continue
                     if old is None and st.st_mtime < self.cutoff and kind != 'intake':
                         self.last[path] = signature
@@ -377,6 +383,8 @@ class Collector:
         print('[{}] {}: {} captured, {} errors, {} MiB total'.format(ts, label, count, len(errors), round(self.total / MB, 2)), flush=True)
         if driver_health['active_bytes'] is not None:print('Driver log: %.2f MiB | %s'%(driver_health['active_bytes']/MB,driver_health['state']),flush=True)
         if driver_health['warning']:print('ADVISORY: '+driver_health['warning'],flush=True)
+        skipped=sum(r['status']=='skipped_outside_session_window' for r in rows)
+        if skipped: print('ADVISORY: %d Workbench export(s) outside session window; see checkpoint report.' % skipped,flush=True)
         return report
 
     def finish(self):

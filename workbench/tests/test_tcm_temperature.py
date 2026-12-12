@@ -122,7 +122,8 @@ class TemperatureTests(unittest.TestCase):
         self.assertIn('incomplete',latest(r)['status'])
 
     def test_card_stale_disconnected_and_simulated(self):
-        from xc90.ui import Application
+        from tk_test_support import application
+        Application = application()
         app=object.__new__(Application)
         app.temperature_sample=dict(celsius=63,fahrenheit=145.4,source='simulation',
                                     status='VIDA-matched value',raw_data_hex='00 3F',time_utc='test')

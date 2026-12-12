@@ -1,0 +1,17 @@
+{
+  "workbench_tests": 582,
+  "workbench_seconds": 36.014,
+  "workbench_exit_code": 0,
+  "collector_tests": 216,
+  "collector_seconds": 9.15,
+  "collector_exit_code": 0,
+  "platform": "Linux Python 3.13.5, Tk/Xvfb for Workbench",
+  "shared_contract_count": 22,
+  "synthetic_filtered_report_equal": true,
+  "synthetic_archive_uncompressed_bytes": 18721438,
+  "parser_peak_traced_bytes": 72497,
+  "synthetic_gui_workflow_smoke": true,
+  "windows_candidate_acceptance": false,
+  "hardware_validated": false,
+  "live_authorized": false
+}

@@ -1,0 +1,16 @@
+# XC90 Workbench 0.1.59 / Collector 0.7.1 — development kit
+
+This source snapshot contains the complete standalone application trees plus the authoritative shared research source and release tooling. It is based on Workbench 0.1.58 / Collector 0.7.0, which passed the owner's Windows regression runs with exit codes 0. Main on GitHub is still 0.1.57 / 0.6.9; apply/import the intervening candidate before applying this incremental patch. Do not replace the repository's consolidated `docs/agents/HANDOFF.md` with this kit's notes. Follow the existing repository `AGENTS.md` restrictions when working in GitHub.
+
+## Structure
+
+- `shared_core/modules/`, `shared_core/tests/`: authoritative shared files. Keep protected sources unchanged.
+- `workbench/`: independent application layout (generated shared compatibility copies under original paths).
+- `data-collector/`: independent Collector layout (generated shared copies at the original paths).
+- `tools/release/`: standard-library builder, inventory, developer tests, simulated missing-Tk runner and detailed instructions.
+
+Read `tools/release/README.md` first. Start with `python tools/release/release_builder.py check`. The release builder is development-only: users can extract and run either application ZIP without this kit. The design is intentionally an incremental release engineering change, not a runtime namespace migration or a completed GUI redesign.
+
+## Security and privacy boundaries
+
+No new vehicle operations, no protected service/transport edits, no x86 worker, journal, registry modification or PySide6 migration. Existing W-01/W-06 and all live restrictions remain. Only approved source and historical bundled fixtures already present in the previous release archives are in this kit; no newly supplied private capture files or reports are included. The tool is not a privacy scanner. Review any future allowlist additions or modified files before publishing. No hardware validation or stable release is claimed.

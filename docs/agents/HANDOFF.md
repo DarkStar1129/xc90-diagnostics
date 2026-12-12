@@ -18,7 +18,18 @@ below unchanged and remain in force.
 | [`LINUX_NATIVE.md`](LINUX_NATIVE.md) | Native CachyOS plan, capability matrix, driver roadmap, FU-6 |
 | `cachyos-driver/review/` | Driver acceptance gates, owner quickstart, design documents |
 
-## Current baseline and status (PR #11, reviewed at `d24e96e`)
+## Latest review candidate — 2026-12-11 (supersedes earlier version/status sections)
+
+Owner requested GitHub synchronization and a Claude review prompt. Review branch `release/workbench-0.1.59-collector-0.7.1` from merged main `380e709f0f5f604b236e52c2d6afc24f3ec31fda` (0.1.57/0.6.9). Publish source only; no merge, stable tag, hardware trial, or new operation approval. PR #12 remains open/draft at `b462723`; retain its four design/review documents as references. Prior owner decisions below remain unchanged.
+
+- Workbench 0.1.59 / Collector 0.7.1: Windows offline regression-accepted development candidates. Intervening 0.1.58/0.7.0 retained as release notes and validation records. All 408 development-kit files (232 Workbench, 147 Collector, 29 shared/release engineering) verified against the exact ZIP sources; 86 additions/updates, 322 unchanged, no deletions. All 364 baseline application files matched main. Driver 0.2.3 unchanged.
+- 0.1.58/0.7.0: F-01 launcher pause and exit propagation (no args/failure, explicit opt-out); F-04 out-of-window export warning/retry; F-02 streamed bounded catalog with hash/count validation and offline background analysis; F-03 single evidence form/safe errors; F-05 theme-aware graph. Linux 582/216 passed, owner Windows 582/216 passed (29.159/6.307 s), exit 0 each. Manual launcher/GUI and real x86 memory acceptance pending. Generalized background processing, registry consolidation and permanent workspace still open.
+- 0.1.59/0.7.1: canonical `shared_core/modules` and `shared_core/tests` (17 modules + 5 tests), generated compatibility copies and `tools/release/` builder. Runtime imports preserved; 22 shared files and 17 protected pins verified. Same-environment reproducibility tested; explicit inventory, check/sync/build, no private runtime data. Static import checks are direct-only, pins are not signatures, sync is not transactional across files; trusted checkout/no concurrent edits. Three divergent platform adapters stay distinct.
+- Prior local Linux Python 3.13.5/Tk 8.6/Xvfb: source 582/216, standalone extracted ZIPs 582/216, release tooling 12/12; simulated missing-Tk Workbench 582 discovered, 571 passed, 11 skipped, no errors. Actual Tk-free host untested. Owner Windows build 17763 Python 3.14.10/Tk 9.0/SQLite 3.50.4: Workbench x86 582/582 in 27.765 s; Collector x64 216/216 in 6.325 s; both OK and EXIT_CODE=0, runtime target checks true, unchanged incomplete HKCU views. No Windows builder or manual GUI acceptance established. No regression tests rerun during publication; local builder check passed.
+- Next: independently review cumulative 0.1.58/0.7.0 and 0.1.59/0.7.1, especially bounded streaming parity, cancellation/lifetime, launchers, skipped exports, release builder validation and fail-closed behavior, generated copies and missing-Tk coverage. Proposed 0.1.60/0.7.2: shared Tk/ttk tokens, accessible font fallback and text scaling, provenance labels, theme-aware graphs/tables and initial Collector task grouping. Controller separation before shell migration. No new dependency without approval.
+- W-01/W-06, X-02 protected portion, R2 and current service gates remain open/unchanged. No protected service/transport edits, host journal, x86 adapter worker, new request or write paths, driver/registry/firmware changes, PySide6 migration or physical operations. Independent review and Windows GUI acceptance still pending. Use synthetic fixtures and approved sanitized summaries only.
+
+## Historical baseline and status (PR #11, reviewed at `d24e96e`)
 
 | Component | Version | Status |
 |---|---|---|
@@ -46,7 +57,7 @@ Windows 10 LTSC 2019 build 17763; Python 3.14 x86 for direct Mongoose Workbench,
 - History of the ECM candidate (66c43d8 → PR #2 removal → PR #4 restoration): see
   `HANDOFF_HISTORY.md`.
 
-## Current milestone: Workbench 0.1.58 / Collector 0.7.0
+## Previous milestone: Workbench 0.1.58 / Collector 0.7.0
 
 Owner approved Tk/ttk modernization, reliability and architectural consolidation. First scope: F-01 launcher pause/exit codes; F-04 skipped export warnings; F-02 bounded streaming catalog analysis and cancellable offline jobs; F-03 consolidated inputs/safe errors; F-05 theme-aware graphs; X-02 unprotected registry discovery only; explicit Tk-absent test skips. Stage changes separately; review and test. No changes to protected service/transport code, x86 worker, live operations or journal implementation. W-01/W-06 stay open. Design documents in draft PR #12; follow controllers before shell, shared source build and legacy fallback. No toolkit dependency migration.
 
@@ -57,7 +68,7 @@ Owner approved Tk/ttk modernization, reliability and architectural consolidation
 | Review paths leave the research DB unchanged | Pass (0.1.46; reproduced by Claude) |
 | GUI-open paths leave the DB unchanged | Partly re-verified: `maintenance.jobs` leaves the DB unchanged; `reliability` and `service_operations` still run `executescript(SCHEMA)` on open. Open |
 | GUI starts offline under Xvfb | Pass on Python 3.14 (Tk 9.0); no files created |
-| Tests skip cleanly without Tk | Open: 6 Tk-only import errors on 3.13 without Tk |
+| Tests skip cleanly without Tk | Simulated missing-Tk 0.1.59: 571 passed / 11 skipped; actual host pending |
 | Per-user data under `$XDG_DATA_HOME/xc90-workbench` on Linux | Open |
 
 ## Open findings
@@ -230,6 +241,8 @@ The following earlier decisions are carried verbatim from the archived handoff:
   Independent review and Windows acceptance are prerequisites, not automatic authorization.
 
 ## Recently done
+
+- 2026-12-11, ChatGPT: imported 0.1.58/0.7.0 and 0.1.59/0.7.1 in one review branch, including canonical shared source and release tooling; verified source hashes and retained Windows exit-code acceptance. No merge approval in this request.
 
 - 2026-12-11, ChatGPT: PR #10 merged; reconcile PR #11 with consolidated handoff; preserve previous approvals verbatim; owner accepted Windows OK logs. PR #12 remains draft. No application change in reconciliation.
 

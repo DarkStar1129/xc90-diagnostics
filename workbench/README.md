@@ -1,4 +1,8 @@
-# XC90 Workbench 0.1.57 — offline transmission timeline candidate
+# XC90 Workbench 0.1.59 — shared-source release engineering candidate
+
+See RELEASE_059.md. Shared research modules are generated from an authoritative development tree; standalone execution is unchanged. Windows regression acceptance pending. Earlier sections are historical.
+
+Reliability increment: see RELEASE_058.md. Launchers pause on failure or no-argument invocation (including Explorer double-click); set XC90_PAUSE_ON_EXIT=0 for unattended use, or =1 to force a pause. Original exit code is preserved. Windows behavior still requires acceptance.
 
 New: retained TCM timelines and VIDA raw-shape inventory in SQL-backed diagnostic intelligence. Workbench Offline TCM dashboard opens a per-run plot when timed evidence is available. See RELEASE_057.md for acceptance and evidence limits.
 
