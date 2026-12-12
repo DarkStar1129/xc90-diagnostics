@@ -106,13 +106,20 @@ def request_id(request):
     if re.fullmatch(r'B9[0-9A-F]{2}',request): return int(request[2:],16)
     return None
 
-def match(db,datasets):
+def match(db,datasets, *, cancel=None):
+    from .catalog_intelligence import check_cancel
+    check_cancel(cancel)
     # Exact diagnostic identity must be observed in the SAME log snapshot.
     # Unknown body variants, different buses, and same-ID duplicates remain ambiguous.
     variants=defaultdict(set); configs=defaultdict(list); params=defaultdict(list)
-    for v in datasets.get('variants',[]): variants[norm_part(v['diagnum'])].add(v['variant_id'])
-    for c in datasets.get('configs',[]): configs[c['variant_id']].append(c)
+    for v in datasets.get('variants',[]):
+        check_cancel(cancel)
+        variants[norm_part(v['diagnum'])].add(v['variant_id'])
+    for c in datasets.get('configs',[]):
+        check_cancel(cancel)
+        configs[c['variant_id']].append(c)
     for p in datasets.get('parameters',[]):
+        check_cancel(cancel)
         ident=norm_id(p['identifier'])
         if p['parenttype'].upper()=='REID' and ident is not None: params[(p['variant_id'],ident)].append(p)
     numeric_types={'int','smallint','tinyint','bigint','numeric','decimal'}
@@ -129,8 +136,10 @@ def match(db,datasets):
         return False
     results=[]
     for digest,raw in db.execute('SELECT digest,evidence FROM sessions ORDER BY started,digest'):
+        check_cancel(cancel)
         data=json.loads(raw); identities=data.get('identities',{})
         for row in data['parameters']:
+            check_cancel(cancel)
             target,request=row['ecu'],row['request']; ident=request_id(request)
             parts=identities.get(target,[])
             ids=set().union(*(variants.get(norm_part(p),set()) for p in parts)) if parts else set()
@@ -212,7 +221,9 @@ def render(db,manifest,data,matches):
     if orphans: lines.append('Unlinked freeze-frame rows retained in raw import: %d'%orphans)
     return '\n'.join(lines)+'\n'
 
-def library(path):
+def library(path, *, cancel=None):
+    from .catalog_intelligence import check_cancel
+    check_cancel(cancel)
     if not Path(path).exists():return 'No VIDA SQL research imports. Import a research ZIP first.\n'
     with closing(open_review(path)) as db:
         if not has_table(db,'vida_db_imports'):return 'No VIDA SQL research imports. Import a research ZIP first.\n'
@@ -220,12 +231,15 @@ def library(path):
         if not rows: return 'No VIDA SQL research imports. Run Collector 0.4.0 START_VIDA_RESEARCH.bat first.\n'
         sections=[]
         for digest,m,d in rows:
-            data=json.loads(d); sections.append('IMPORT '+digest+'\n'+render(db,json.loads(m),data,match(db,data)))
+            check_cancel(cancel)
+            data=json.loads(d); sections.append('IMPORT '+digest+'\n'+render(db,json.loads(m),data,match(db,data,cancel=cancel)))
         return '\n'.join(sections)
 
 
-def search(path,query):
+def search(path,query, *, cancel=None):
     """Search the local SQL exports, including variants without any captured identity."""
+    from .catalog_intelligence import check_cancel
+    check_cancel(cancel)
     query=query.strip().casefold()
     if not query or len(query)>200: raise ValueError('Enter a search term of 1–200 characters')
     lines=['VIDA SQL METADATA SEARCH — OFFLINE / UNVERIFIED', 'Search: '+query, 'At most 300 matching rows; formulas are inert text.','']
@@ -234,9 +248,11 @@ def search(path,query):
     with closing(open_review(path)) as db:
         if not has_table(db,'vida_db_imports'):return '\n'.join(lines+['0 matching rows'])+'\n'
         for digest,raw in db.execute('SELECT digest,datasets FROM vida_db_imports ORDER BY rowid DESC'):
+            check_cancel(cancel)
             data=json.loads(raw); variants={v['variant_id']:v for v in data.get('variants',[])}
             for k in ('variants','configs','parameters','enum_values','ecu_info','body_configs','config_details','parameter_layout','counter_schema'):
                 for r in data.get(k,[]):
+                    check_cancel(cancel)
                     v=variants.get(r.get('variant_id',''),{}); values=' | '.join(str(x) for x in r.values())
                     context=' '.join(v.values())
                     if query not in (values+' '+context).casefold(): continue

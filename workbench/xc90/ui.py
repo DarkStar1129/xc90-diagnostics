@@ -180,7 +180,7 @@ class Application:
         self.busy = self.connected = self.closing = False
         from .offline_controller import OfflineResearchController
         self.offline=OfflineResearchController(lambda:not(self.busy or self.connected or self.closing)).registry
-        self.offline_callbacks={};self.offline_close_deadline=None
+        self.offline_callbacks={};self.offline_close_deadline=None;self.connecting=False
         self.has_supported = False
         self.reading_times = {}
         self.review_content = ""
@@ -536,6 +536,10 @@ class Application:
         self.choice.current(0)
         self.selection_changed()
 
+    def mode_status(self):
+        return OverviewController.mode(self.choice.current(),self.connected,self.busy,self.closing,
+            self.session.source if self.session is not None else None,self.link.get(),getattr(self,"connecting",False))
+
     def selection_changed(self, event=None):
         mode=OverviewController.mode(self.choice.current())
         self.banner.set(mode.banner_text)
@@ -576,6 +580,7 @@ class Application:
         if self.busy:
             return
         self.busy = True
+        if name == "Connect":self.connecting=True
         self.stop.clear()
         self.status.set(name + "...")
         self.update_controls()
@@ -1153,15 +1158,18 @@ class Application:
 
     def submit_offline_review(self,kind,inputs,title,paths):
         owner='review:'+kind
-        if owner in self.offline_callbacks:return
+        if owner in self.offline_callbacks:
+            self.status.set('This offline analysis is already running.');return
         def done(event):
             if event.status.state in ('QUEUED','RUNNING','CANCELLING'):return
             self.offline_callbacks.pop(owner,None)
             if self.busy or self.connected or self.closing:return
             if event.status.state=='SUCCEEDED':self.show_review(event.result,title,paths)
             elif event.status.state=='FAILED':messagebox.showerror('Offline analysis',event.status.error_text,parent=self.root)
+        from .offline_registry import RegistryFull
         try:self.offline.submit(kind,inputs,owner)
-        except ValueError:messagebox.showerror('Offline analysis','Offline work unavailable or queue full.',parent=self.root);return
+        except RegistryFull:messagebox.showerror('Offline analysis','Offline queue full (5 jobs).',parent=self.root);return
+        except ValueError:messagebox.showerror('Offline analysis','Offline work unavailable.',parent=self.root);return
         self.offline_callbacks[owner]=done;self.update_controls()
 
     def vida_db_search(self):
@@ -1175,13 +1183,16 @@ class Application:
         if self.busy or self.connected: return
         import sqlite3, zipfile, csv
         from .knowledge import default_path
-        from .vida_db import ingest, library
+        from .vida_db import ingest
         db=default_path()
+        if history:
+            if not self.closing:self.submit_offline_review('sql-library',(str(db),),"OFFLINE VIDA SQL RESEARCH",(str(db),))
+            return
         path=None if history else filedialog.askopenfilename(title="Import VIDA SQL research ZIP",filetypes=[("Research ZIP","*.zip")])
         if not history and not path: return
         if not history and not messagebox.askyesno("Import SQL research?", "Save this research bundle to the local Knowledge DB? Fault history may include other vehicles. No live requests are enabled."): return
         try:
-            content=library(db) if history else ingest(path,db)[1]
+            content=ingest(path,db)[1]
         except (OSError, ValueError, TypeError, KeyError, sqlite3.Error, zipfile.BadZipFile, csv.Error, UnicodeError) as exc:
             messagebox.showerror("VIDA SQL research error",str(exc)); return
         self.show_review(content,"OFFLINE VIDA SQL RESEARCH",tuple(str(x) for x in (path,db) if x))
@@ -1366,10 +1377,33 @@ class Application:
         self.trace_text.configure(state="disabled")
 
     def pump(self):
-        offline_events=self.offline.poll()
+        # The shared event loop must continue even if offline rendering fails.
+        # Do not catch or suppress exceptions in the existing vehicle event path.
+        try:
+            self._pump_once()
+        finally:
+            try:
+                if self.root.winfo_exists():self.root.after(100,self.pump)
+            except tk.TclError:
+                pass  # root already destroyed
+
+    def _pump_once(self):
+        try:
+            offline_events=self.offline.poll()
+        except Exception:
+            offline_events=()
+            self.status.set('Offline analysis status unavailable; restart before further offline work.')
         for event in offline_events:
             callback=self.offline_callbacks.get(event.status.owner)
-            if callback is not None and not self.closing:callback(event)
+            if callback is None or self.closing:continue
+            try:
+                callback(event)
+            except Exception:
+                self.offline_callbacks.pop(event.status.owner,None)
+                self.offline.cancel_owner(event.status.owner)
+                self.status.set('Offline result could not be displayed.')
+                try:messagebox.showerror('Offline analysis','The result could not be displayed.',parent=self.root)
+                except Exception:pass  # a failed error dialog must not stop the pump
         if offline_events:self.update_controls()
         for _ in range(300):
             try:
@@ -1440,11 +1474,10 @@ class Application:
                 self.run("Disconnect", self.session.close)
             else:
                 if not self.offline.drained() and time.monotonic()<self.offline_close_deadline:
-                    self.root.after(100,self.pump);return
+                    return
                 self.executor.shutdown(wait=False)
                 self.root.destroy()
                 return
-        self.root.after(100, self.pump)
 
     def update_recording_save_status(self):
         model=OverviewController.session_summary(self.session.recording_count if self.session else 0,self.saved_recording_count,
@@ -1452,6 +1485,7 @@ class Application:
         self.recording_save_status.set(model.status_text)
 
     def finish(self, name, result, error):
+        if name == "Connect":self.connecting=False
         self.busy = False
         self.update_recording_save_status()
         if error:

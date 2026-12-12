@@ -1,4 +1,4 @@
-XC90 Diagnostic Data Collector 0.7.3 — Tk/ttk design foundation candidate
+XC90 Diagnostic Data Collector 0.7.3.1 — controller hardening candidate
 
 See RELEASE_072.md (current), RELEASE_071.md (shared-source baseline). Shared research modules are generated from an authoritative development tree; standalone execution is unchanged. Windows regression acceptance pending. Earlier sections are historical.
 
@@ -209,3 +209,7 @@ See RELEASE_066.md for commands, scope, matching rules, and acceptance. No new l
 
 ## 0.7.3 appearance and offline acceptance
 Use Theme to cycle Light / Dark / Legacy and Text size to cycle 100–200%. At larger scales scroll vertically/horizontally to reach legacy controls. Use the group selector or All tasks (legacy) to reach all original tasks. GUI launcher pauses only on failure unless XC90_PAUSE_ON_EXIT is set. See RELEASE_072.md.
+
+## 0.7.3.1 offline acceptance
+
+Extract to a new directory; keep vehicle disconnected. Full suite must report OK with zero skips and exit 0. Manual Windows GUI/launcher checks and independent review remain outstanding. Prior ZIP is the rollback. No stable or hardware validation.
