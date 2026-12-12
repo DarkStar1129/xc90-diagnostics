@@ -18,6 +18,14 @@ below unchanged and remain in force.
 | [`LINUX_NATIVE.md`](LINUX_NATIVE.md) | Native CachyOS plan, capability matrix, driver roadmap, FU-6 |
 | `cachyos-driver/review/` | Driver acceptance gates, owner quickstart, design documents |
 
+## Owner approval and independent review — 2026-12-11
+
+PR #13 merged at `55f2474b0e01887aa9ce7fe5b0f46aac6345b8bd` with explicit owner approval as offline development candidates (Workbench 0.1.59 / Collector 0.7.1). Merged tree matches reviewed `cf1a290`. PR #12 and #14 remain documentation-only drafts. Claude independently reproduced 582/216 application tests, 12 builder tests, real Tk-free 571 passed/11 skipped, and exact archive SHA-256 hashes (review PR #14, `44e105a`). GO for this baseline; not hardware validation.
+
+Owner: “I approve merging PR #13 as offline development candidates. Keep PRs #12 and #14 as documentation-only drafts. Update the shared handoff and proceed with Workbench 0.1.60 and Collector 0.7.2, including the R59 release-builder corrections, shared Tk/ttk design system, diagnostic provenance model and Collector workflow grouping. Preserve all protected service and transport code, existing safety restrictions and legacy interface functionality. Do not implement the x86 worker, host journal, PySide6 migration or new vehicle operations.”
+
+Next: R59-01/02/03/04/06 packaging corrections first; shared design_tokens/tk_design, source/freshness/verification/availability dimensions, incremental adoption, Collector groups with legacy access. R59-05/07 presentation polish; R59-08 generalized job lifecycle deferred to controllers. Keep original runtime imports, protected pins and legacy rollback. Design reference: PR #14's GUI_DESIGN_SYSTEM_SPEC and ROADMAP_060_072. No source implementation merged by this note. Windows manual theme/scale/launcher acceptance and x86 memory measurement pending. No protected edits, service changes or new permissions.
+
 ## Latest review candidate — 2026-12-11 (supersedes earlier version/status sections)
 
 Owner requested GitHub synchronization and a Claude review prompt. Review branch `release/workbench-0.1.59-collector-0.7.1` from merged main `380e709f0f5f604b236e52c2d6afc24f3ec31fda` (0.1.57/0.6.9). Publish source only; no merge, stable tag, hardware trial, or new operation approval. PR #12 remains open/draft at `b462723`; retain its four design/review documents as references. Prior owner decisions below remain unchanged.
