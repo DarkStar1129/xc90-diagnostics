@@ -1,4 +1,4 @@
-# XC90 Workbench 0.1.60 — Tk/ttk design foundation candidate
+# XC90 Workbench 0.1.61 — Tk/ttk design foundation candidate
 
 See RELEASE_060.md (current), RELEASE_059.md (shared-source baseline). Shared research modules are generated from an authoritative development tree; standalone execution is unchanged. Windows regression acceptance pending. Earlier sections are historical.
 
@@ -317,5 +317,5 @@ Latest release: 0.1.49. See RELEASE_049.md for workflows and limitations.
 See RELEASE_054.md for commands, scope, matching rules, and acceptance. No new live operations.
 
 
-## 0.1.60 appearance and offline acceptance
+## 0.1.61 appearance and offline acceptance
 Use Theme to cycle Light / Dark / Legacy and Text size to cycle 100–200%. At larger scales scroll vertically/horizontally to reach legacy controls. Voltage cards distinguish source and missing values. Existing diagnostic and service controls are unchanged. GUI launcher pauses only on failure unless XC90_PAUSE_ON_EXIT is set. See RELEASE_060.md.

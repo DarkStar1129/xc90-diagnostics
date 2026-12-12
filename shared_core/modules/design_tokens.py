@@ -33,19 +33,23 @@ def provenance(origin, freshness='not_applicable', verification='unknown', avail
     return dict(origin=origin,freshness=freshness,verification=verification,availability=availability,reason=reason,observed_utc=observed_utc,source_ref=source_ref)
 
 
-def present(value, unit, prov):
-    p=provenance(**prov)
+def present(value, unit, prov, *, numeric_format=None):
+    try:p=provenance(**prov)
+    except (TypeError,ValueError) as exc:raise ValueError('Invalid provenance') from exc
+    if value is not None and type(value) not in (int,float):raise ValueError('Invalid numeric observation')
+    if not isinstance(unit,str):raise ValueError('Invalid observation unit')
     missing=p['availability']!='value' or value is None or p['verification']=='withheld'
     # Refuse non-finite numbers without importing a library; zero is a valid measured value.
     if isinstance(value,float) and (value!=value or value in (float('inf'),float('-inf'))): missing=True
     origin=p['origin']; badges=[origin.upper()]
     if origin=='live':
         badges=['LIVE' if p['freshness']=='fresh' else 'STALE' if p['freshness']=='stale' else 'UNKNOWN']
-    if p['verification']=='unverified': badges.append('UNVERIFIED')
+    if origin=='live' and missing:badges=['UNKNOWN']
+    if p['verification']=='unverified' or (p['verification']=='unknown' and origin in ('replay','historical','unknown') and not missing): badges.append('UNVERIFIED')
     if p['verification']=='withheld' or p['availability']=='withheld': badges.append('WITHHELD')
     if missing and 'WITHHELD' not in badges and 'UNKNOWN' not in badges: badges.append('UNKNOWN')
     reason=p['reason'] or (p['availability'].replace('_',' ') if p['availability']!='value' else 'value unavailable' if missing else '')
-    text='—' if missing else str(value)+((' '+unit) if unit else '')
+    text='—' if missing else (numeric_format % value if numeric_format else str(value))+((' '+unit) if unit else '')
     accessible=', '.join([text]+badges+([reason] if reason else []))
     return dict(text=text,badges=tuple(badges),reason=reason,accessible_text=accessible,provenance=p)
 

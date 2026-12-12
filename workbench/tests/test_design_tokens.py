@@ -42,3 +42,11 @@ class DesignTokenTests(unittest.TestCase):
         self.assertEqual(d.scale_value(150),150)
         self.assertEqual(d.scale_value('150'),100)
         self.assertEqual(d.scale_value(250),100)
+
+    def test_unknown_verification_and_invalid_numeric_values(self):
+        from decimal import Decimal
+        for origin in ('replay','historical','unknown'):
+            self.assertIn('UNVERIFIED',d.present(1,'V',d.provenance(origin))['badges'])
+        for val in (True,'nan',Decimal('NaN')):
+            with self.assertRaises(ValueError):d.present(val,'V',d.provenance('unknown'))
+        with self.assertRaises(ValueError):d.present(1,'V',None)

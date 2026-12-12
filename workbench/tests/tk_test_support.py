@@ -1,5 +1,10 @@
 """Skip GUI-only tests when the optional Tk runtime cannot start."""
 import unittest
+import os
+
+def unavailable(message):
+    if os.environ.get("XC90_REQUIRE_TK")=="1":raise AssertionError(message)
+    raise unittest.SkipTest(message)
 
 
 def require_tk():
@@ -7,12 +12,12 @@ def require_tk():
         import tkinter
     except ImportError as exc:
         if exc.name in ('tkinter', '_tkinter'):
-            raise unittest.SkipTest('Tk runtime unavailable: '+exc.name) from exc
+            unavailable('Tk runtime unavailable: '+exc.name)
         raise
     try:
         root=tkinter.Tk(); root.withdraw(); root.destroy()
     except tkinter.TclError as exc:
-        raise unittest.SkipTest('Tk root unavailable') from exc
+        unavailable('Tk root unavailable')
 
 
 def application():

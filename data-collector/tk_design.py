@@ -71,11 +71,11 @@ class ValueCard(ttk.Frame):
         self.value=ttk.Label(self,text='—',style='XC90.Value.TLabel');self.value.pack(anchor='w')
         self.detail=ttk.Label(self,text='? UNKNOWN · not sampled',wraplength=340,style='XC90.unknown.TLabel');self.detail.pack(anchor='w')
 
-    def show(self,model):
+    def show(self,model,severity=None):
         self.value.configure(text=model['text'])
         key=next((b.lower() for b in ('WITHHELD','UNVERIFIED','STALE','SYNTHETIC','UNKNOWN','REPLAY','HISTORICAL','LIVE') if b in model['badges']),'unknown')
         key={'withheld':'warning','stale':'warning'}.get(key,key)
-        if 'LOW: check supply' in model['reason']:key='warning'
+        if severity=='warning':key='warning'
         self.detail.configure(text=badge_text(model)+((' · '+model['reason']) if model['reason'] else ''),style='XC90.'+key+'.TLabel')
 
 
@@ -108,7 +108,59 @@ class ScrollViewport(ttk.Frame):
         self.canvas.bind('<Configure>',self.resize,add='+')
         self.canvas.bind('<<XC90ThemeChanged>>',self.retheme,add='+')
         # Root binding follows keyboard focus into a scrolled-out legacy control.
-        self._root().bind('<FocusIn>',self.reveal,add='+')
+        self.top=self.winfo_toplevel()
+        self.wheel_tag='XC90Wheel'+str(self)
+        self.bindings=[(event,self.top.bind(event,callback,add='+')) for event,callback in (('<FocusIn>',self.reveal),('<Map>',self.install_wheel))]
+        for sequence in ('<MouseWheel>','<Button-4>','<Button-5>'):
+            self.bind_class(self.wheel_tag,sequence,self.wheel)
+        self.install_wheel_widget(self.canvas);self.install_wheel_widget(self.body)
+        self.bind('<Destroy>',self.cleanup,add='+')
+
+    def owns(self,widget):
+        p=widget
+        while p is not None:
+            if p is self:return True
+            if isinstance(p,ScrollViewport):return False
+            p=getattr(p,'master',None)
+        return False
+
+    def install_wheel_widget(self,widget):
+        if not self.owns(widget):return
+        tags=widget.bindtags()
+        if self.wheel_tag not in tags:widget.bindtags((self.wheel_tag,)+tags)
+
+    def install_wheel(self,event):
+        if isinstance(event.widget,tk.Misc):self.install_wheel_widget(event.widget)
+
+    def cleanup(self,event):
+        if event.widget is self:
+            for sequence,ident in self.bindings:
+                try:self.top.unbind(sequence,ident)
+                except tk.TclError:pass
+            for sequence in ('<MouseWheel>','<Button-4>','<Button-5>'):
+                try:self.unbind_class(self.wheel_tag,sequence)
+                except tk.TclError:pass
+
+    def wheel(self,event):
+        widget=event.widget
+        if not self.owns(widget):return
+        delta=getattr(event,'delta',0)
+        direction=-1 if getattr(event,'num',None)==4 or delta>0 else 1
+        axis='x' if getattr(event,'state',0)&1 else 'y'
+        # The private tag precedes native class bindings: scroll the innermost
+        # text/table first, and the outer pane only when it reaches an edge.
+        p=widget
+        while p is not None and p is not self:
+            if p is not self.canvas and isinstance(p,(tk.Text,tk.Listbox,ttk.Treeview,tk.Canvas)):
+                view=getattr(p,axis+'view',None)
+                scroll=getattr(p,axis+'view_scroll',None)
+                if view and scroll:
+                    first,last=view()
+                    if (direction<0 and first>0) or (direction>0 and last<1):
+                        scroll(direction,'units');return 'break'
+            p=getattr(p,'master',None)
+        getattr(self.canvas,axis+'view_scroll')(direction,'units')
+        return 'break'
 
     def resize(self,event=None):
         if not self.winfo_exists():return
@@ -136,6 +188,7 @@ class ScrollViewport(ttk.Frame):
             visible=self.canvas.winfo_width() if axis=='x' else self.canvas.winfo_height()
             view=getattr(self.canvas,axis+'view')
             first,last=view()
-            if total<=visible or span>=visible:continue
+            if total<=visible:continue
+            if span>=visible:view('moveto',max(0,start/total));continue
             if start<first*total:view('moveto',max(0,start/total))
             elif start+span>last*total:view('moveto',max(0,(start+span-visible)/total))

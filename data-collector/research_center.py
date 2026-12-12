@@ -1,4 +1,4 @@
-"""Collector 0.7.2 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+"""Collector 0.7.3 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
 import os, re, sys, subprocess, threading, queue, datetime
 from pathlib import Path
 
@@ -202,6 +202,7 @@ def open_center(root):
     from tkinter import ttk, filedialog, messagebox, simpledialog
     import center_state as cs
     import task_groups as groups
+    from task_controller import TaskSelection, plan_launch, save_extension, outcome
     from tk_design import apply,StatusLine,ScrollViewport
     from design_tokens import SCALES,scale_value
     groups.validate(TASKS)
@@ -209,7 +210,7 @@ def open_center(root):
     cfgpath=cs.path_for(ROOT)
     try:cfg=cs.load(cfgpath)
     except (ValueError,OSError):cfg={"presets":{},"history":[],"theme":"Light"}
-    root.title('XC90 Diagnostic Research Center 0.7.2');root.geometry('980x720');root.minsize(750,550)
+    root.title('XC90 Diagnostic Research Center 0.7.3');root.geometry('980x720');root.minsize(750,550)
     apply(root,cfg.get('theme','Light'),scale_value(cfg.get('text_scale',100)))
     viewport=ScrollViewport(root,padding=12);viewport.pack(fill='both',expand=True);top=viewport.body
     ttk.Label(top,text='XC90 Diagnostic Research Center',style='XC90.Title.TLabel').pack(anchor='w')
@@ -231,7 +232,7 @@ def open_center(root):
         if kind=='multi':p=filedialog.askopenfilenames(parent=root);s='|'.join(p)
         elif kind=='dir':s=filedialog.askdirectory(parent=root)
         elif kind=='save':
-            ext='.zip' if task.get() in ('VIDA SQL research','Service documents','Build unified session','Extract referenced illustrations','Build active service bundle','Associate Workbench exports') else '.csv' if task.get() in ('Service title search','Guided measurement worksheet') else '.json' if task.get() in ('Service operation plan','Compare service evidence','DIM service reminder research','Review active service audit','Manufacturer service evidence','VIDA readout comparison','Recorded REM / DIM','Post-drive / service readiness') else ''
+            ext=save_extension(task.get())
             s=filedialog.asksaveasfilename(parent=root,defaultextension=ext)
         else:s=filedialog.askopenfilename(parent=root)
         if s:vars[k].set(s)
@@ -249,11 +250,11 @@ def open_center(root):
                 b=ttk.Button(form,text='Browse',command=lambda k=k,kind=kind:choose(k,kind));b.grid(row=i,column=2,padx=5);widgets.append(b)
     def select_group(event=None):
         if pending[0]:return
-        choices=groups.tasks_for(group.get(),TASKS);selector.configure(values=choices)
-        if task.get() not in choices:task.set(choices[0]);render()
+        selection=TaskSelection(group.get(),task.get()).choose_group(group.get());selector.configure(values=selection.task_names)
+        if task.get()!=selection.task:task.set(selection.task);render()
     def select_task(name):
-        if name not in groups.tasks_for(group.get(),TASKS):group.set(groups.primary_group(name));selector.configure(values=groups.tasks_for(group.get(),TASKS))
-        task.set(name);render()
+        selection=TaskSelection(group.get(),task.get()).choose_task(name);group.set(selection.group);selector.configure(values=selection.task_names)
+        task.set(selection.task);render()
     def worker(cmd):
         try:
             p=subprocess.Popen(cmd,cwd=str(ROOT),stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,shell=False,bufsize=0,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -311,13 +312,11 @@ def open_center(root):
         if pending[0]:return
         try:
             t=task.get();values={k:v.get() for k,v in vars.items()}
-            if t=='VIDA SQL research':validate_sql_launch(values)
-            cmd=build_args(t,values)
-            if t in ('Live capture','VIDA SQL research','Service documents','Service title search','Extract referenced illustrations','Environment health') and os.name!='nt':raise ValueError('This operation requires the Windows diagnostic machine')
-            if t in ('VIDA SQL research','Service documents','Service title search','Extract referenced illustrations'):
+            plan=plan_launch(t,values,os.name);cmd=list(plan.command)
+            if 'sql_private' in plan.confirmations:
                 if not messagebox.askyesno('Local SQL research','Vehicle disconnected, VIDA and Workbench closed? SQL output is private. Continue?',parent=root):return
-            if '--allow-bundled-script' in cmd and not messagebox.askyesno('PowerShell permission','Have you reviewed vida_export.ps1? Allow process-only execution policy bypass?',parent=root):return
-            if 'output' in vars and '--output' in cmd:Path(cmd[cmd.index('--output')+1]).parent.mkdir(parents=True,exist_ok=True)
+            if 'powershell_bypass' in plan.confirmations and not messagebox.askyesno('PowerShell permission','Have you reviewed vida_export.ps1? Allow process-only execution policy bypass?',parent=root):return
+            if plan.output_parent:Path(plan.output_parent).mkdir(parents=True,exist_ok=True)
             append('\n--- '+t+' ---\n');pending[0]=True;selector.configure(state='disabled');group_selector.configure(state='disabled');button.configure(state='disabled');status_line.severity('muted');status.set('Running '+t+'…')
             if t=='Live capture':
                 open_capture(root,cmd,capture_finished)
@@ -333,7 +332,7 @@ def open_center(root):
             else:
                 remember(task.get(),value if kind=='done' else 2)
                 active[0]=None;pending[0]=False;selector.configure(state='readonly');group_selector.configure(state='readonly');button.configure(state='normal')
-                msg=(('Completed (exit 0); review reported completeness' if value==0 else 'Partial or incomplete result (exit 2); review output' if value==2 else 'Task failed (exit %s); review output'%value) if kind=='done' else 'Launch failed: '+str(value));status.set(msg);status_line.severity('success' if kind=='done' and value==0 else 'warning' if kind=='done' and value==2 else 'error');append('\n'+msg+'\n')
+                result=outcome(kind,value);status.set(result.message);status_line.severity(result.severity);append('\n'+result.message+'\n')
         root.after(100,drain)
     def close():
         if pending[0]:messagebox.showinfo('Task running','Finish the current task first. Live capture: use Finish capture in its window.',parent=root);return

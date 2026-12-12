@@ -8,8 +8,8 @@ Markdown, so any assistant can follow them.
 
 | Component | Path | Runs on | Version |
 |---|---|---|---|
-| XC90 Workbench | `workbench/` | Windows 10/11 x64; Python 3.14 x86 for Mongoose, x64 offline CLI; Linux offline | 0.1.60 (Windows regression-tested candidate) |
-| Diagnostic Data Collector | `data-collector/` | Windows 10/11 x64 VIDA VM, Python 3.14 x64 | 0.7.2 (Windows regression-accepted candidate) |
+| XC90 Workbench | `workbench/` | Windows 10/11 x64; Python 3.14 x86 for Mongoose, x64 offline CLI; Linux offline | 0.1.61 (Windows regression-tested candidate) |
+| Diagnostic Data Collector | `data-collector/` | Windows 10/11 x64 VIDA VM, Python 3.14 x64 | 0.7.3 (Windows regression-tested candidate) |
 | Mongoose JLR for CachyOS | `cachyos-driver/` | x86_64 CachyOS, Python 3.11+ | 0.2.3 acceptance candidate on main (PR #5 merged); not hardware-validated |
 | Evidence helper | `tools/evidence/` | Linux or Windows, Python 3.8+ | — |
 
@@ -38,7 +38,7 @@ Linux capability matrix and the current milestone are in `docs/agents/LINUX_NATI
 
 ## Shared source and release tooling
 
-Edit approved shared files only in `shared_core/modules/` or `shared_core/tests/`; preserve original runtime import paths. Follow `tools/release/README.md`; explicitly synchronize generated copies, run builder `check`, release-tool tests and both application suites before building. After building, verify the extracted standalone archives with `tools/release/verify_build.py`. Keep UI presentation models separate from vehicle-operation authorization; retain legacy workflow access. Review inventory additions and sensitive content; do not change protected pins or protected code without separate owner approval. The builder is not a security sandbox or authorization. No private evidence in release inventories.
+Edit approved shared files only in `shared_core/modules/` or `shared_core/tests/`; preserve original runtime import paths. Follow `tools/release/README.md`; explicitly synchronize generated copies, run builder `check`, release-tool tests and both application suites before building. After building, verify the extracted standalone archives with `tools/release/verify_build.py`. Full release verification must pass with zero skips; headless compatibility is a separate mode. Keep offline registry restricted to inert inputs and allowlisted offline read-only jobs, separate from the existing vehicle executor. Preserve the emissions-clear method, result branches and enablement expression. Keep UI presentation models separate from vehicle-operation authorization; retain legacy workflow access. Review inventory additions and sensitive content; do not change protected pins or protected code without separate owner approval. The builder is not a security sandbox or authorization. No private evidence in release inventories.
 
 ## Data rules
 

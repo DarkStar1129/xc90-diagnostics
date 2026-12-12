@@ -39,4 +39,4 @@ class VoltageState:
         number,info,_=self.display(key,now,connected)
         # Preserve original low-voltage advisory and disconnected/age information.
         p=provenance(origin,freshness,availability='missing' if row['value'] is None else 'value',reason=info)
-        return present(None if row['value'] is None else '%.2f'%row['value'],'V',p)
+        return present(row['value'],'V',p,numeric_format='%.2f')

@@ -240,9 +240,13 @@ def synchronize(root, layout, packages, discard_mirror_edits=False):
     targets=[]
     if not discard_mirror_edits:
         for role,pkg in layout['packages'].items():
-            previous=json.loads(read(root,pkg['directory']+'/SHARED_MODULES.json').decode('utf-8'),object_pairs_hook=unique)
-            if previous.get('format')!='xc90-shared-modules-1' or not isinstance(previous.get('sha256'),dict):
-                raise ValueError('Invalid prior shared contract')
+            contract=pkg['directory']+'/SHARED_MODULES.json'
+            try:
+                previous=json.loads(read(root,contract).decode('utf-8'),object_pairs_hook=unique)
+                if not isinstance(previous,dict) or previous.get('format')!='xc90-shared-modules-1' or not isinstance(previous.get('sha256'),dict):
+                    raise ValueError('Invalid contract')
+            except (OSError,ValueError,UnicodeError) as exc:
+                raise ValueError('Invalid generated contract '+contract+'; restore it from git or run sync --discard-mirror-edits after review') from exc
             for name,mapping in layout['shared'].items():
                 rel=pkg['directory']+'/'+mapping[role]
                 if rel not in differences: continue

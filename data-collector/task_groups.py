@@ -24,7 +24,7 @@ def names():return tuple(name for name,_ in GROUPS)+(LEGACY,)
 
 def tasks_for(group,tasks):
     validate(tasks)
-    if group==LEGACY:return tuple(sorted(tasks))
+    if group==LEGACY:return tuple(tasks)
     return dict(GROUPS)[group]+ALIASES.get(group,())
 
 

@@ -1,15 +1,20 @@
 """Actual Tk widget smoke tests; only skip known optional Tk failures."""
 import unittest
+import os
+
+def unavailable(test,message):
+    if os.environ.get("XC90_REQUIRE_TK")=="1":test.fail(message)
+    test.skipTest(message)
 
 
 class TkDesignTests(unittest.TestCase):
     def setUp(self):
         try:import tkinter as tk
         except ImportError as exc:
-            if exc.name in ('tkinter','_tkinter'):self.skipTest('Tk runtime unavailable')
+            if exc.name in ('tkinter','_tkinter'):unavailable(self,'Tk runtime unavailable')
             raise
         try:self.root=tk.Tk()
-        except tk.TclError:self.skipTest('Tk root unavailable')
+        except tk.TclError:unavailable(self,'Tk root unavailable')
         self.addCleanup(self.root.destroy);self.root.withdraw()
         try:from xc90 import tk_design as design
         except ModuleNotFoundError as exc:
@@ -50,3 +55,24 @@ class TkDesignTests(unittest.TestCase):
         viewport.canvas.xview_moveto(1);viewport.canvas.yview_moveto(1)
         self.assertAlmostEqual(viewport.canvas.xview()[1],1)
         self.assertAlmostEqual(viewport.canvas.yview()[1],1)
+
+    def test_toplevel_focus_and_wheel_routing(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from types import SimpleNamespace
+        self.d.apply(self.root,'Dark',100);self.root.deiconify()
+        top=tk.Toplevel(self.root);top.geometry('360x230');self.addCleanup(lambda:top.destroy() if top.winfo_exists() else None)
+        viewport=self.d.ScrollViewport(top);viewport.pack(fill='both',expand=True)
+        table=ttk.Treeview(viewport.body,height=3);table.pack()
+        for i in range(30):table.insert('','end',text=str(i))
+        labels=[]
+        for i in range(24):
+            b=ttk.Button(viewport.body,text='Row '+str(i));b.pack();labels.append(b)
+        top.update();viewport.resize();top.update()
+        before=viewport.canvas.yview();viewport.wheel(SimpleNamespace(widget=table,delta=-120,num=0,state=0))
+        self.assertGreater(table.yview()[0],0);self.assertEqual(before,viewport.canvas.yview())
+        table.yview_moveto(1);viewport.wheel(SimpleNamespace(widget=table,delta=-120,num=0,state=0))
+        self.assertGreater(viewport.canvas.yview()[0],0)
+        viewport.reveal(SimpleNamespace(widget=labels[-1]));self.assertAlmostEqual(viewport.canvas.yview()[1],1)
+        self.assertIn(viewport.wheel_tag,labels[0].bindtags())
+        self.assertTrue(top.bind('<FocusIn>'));viewport.destroy();self.assertFalse(top.bind('<FocusIn>').strip())
