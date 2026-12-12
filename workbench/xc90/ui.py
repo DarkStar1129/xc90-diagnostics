@@ -24,6 +24,9 @@ from .compare import render_comparison
 from .vida_log import load_log, render_log_review
 from .tcm_evidence import load_evidence
 from .voltage import VoltageState
+from .overview_controller import OverviewController
+from .diagnostics_controller import DiagnosticsController
+from .transmission_controller import TransmissionController
 from .tcm_parameters import load_parameter_summary, RAW_OPERATIONS
 from .tcm_recording import settings as tcm_settings, render_comparison as render_tcm_comparison
 from .volvo_uds import MODULES
@@ -175,6 +178,9 @@ class Application:
         self.stop = threading.Event()
         self.session = None
         self.busy = self.connected = self.closing = False
+        from .offline_controller import OfflineResearchController
+        self.offline=OfflineResearchController(lambda:not(self.busy or self.connected or self.closing)).registry
+        self.offline_callbacks={};self.offline_close_deadline=None
         self.has_supported = False
         self.reading_times = {}
         self.review_content = ""
@@ -232,6 +238,10 @@ class Application:
         self.banner_label = tk.Label(body, textvariable=self.banner, anchor="w", padx=10, pady=8,
                                      bg="#fff0c2", fg="#664600", font="XC90Heading")
         self.banner_label.pack(fill="x", pady=(12, 8))
+        offline_bar=ttk.Frame(body);offline_bar.pack(fill='x')
+        self.offline_status=tk.StringVar(value='Offline analysis: idle')
+        ttk.Label(offline_bar,textvariable=self.offline_status).pack(side='left')
+        self.offline_cancel_button=ttk.Button(offline_bar,text='Cancel offline work',command=self.cancel_offline,state='disabled');self.offline_cancel_button.pack(side='right')
         line = ttk.Frame(body)
         line.pack(fill="x")
         ttk.Label(line, text="Interface").pack(side="left")
@@ -527,11 +537,11 @@ class Application:
         self.selection_changed()
 
     def selection_changed(self, event=None):
-        if self.choice.current() == 0:
-            self.banner.set("SIMULATOR SELECTED — fictional data; no vehicle connection")
+        mode=OverviewController.mode(self.choice.current())
+        self.banner.set(mode.banner_text)
+        if mode.interface == "simulator":
             self.banner_label.configure(bg="#fff0c2", fg="#664600")
         else:
-            self.banner.set("HARDWARE SELECTED — reads plus separately confirmed experimental emissions clear")
             self.banner_label.configure(bg="#dcecf8", fg="#17466a")
         self.update_controls()
 
@@ -540,73 +550,24 @@ class Application:
         ready = idle and self.connected
         def enable(widget, flag):
             widget.configure(state="normal" if flag else "disabled")
-        enable(self.connect_button, idle and not self.connected)
-        enable(self.disconnect_button, ready)
-        enable(self.refresh_button, idle and not self.connected)
-        enable(self.report_button, idle and self.session is not None)
-        enable(self.review_current_button, idle and self.session is not None)
-        enable(self.review_open_button, idle)
-        enable(self.compare_button, idle)
-        enable(self.vida_log_button, idle)
-        enable(self.fault_coverage_button, idle and not self.connected)
-        enable(self.tcm_dashboard_button, idle and not self.connected)
-        enable(self.research_open_button, idle and not self.connected)
-        enable(self.research_baseline_button, idle and not self.connected)
-        enable(self.research_cold_button, idle and not self.connected)
-        enable(self.research_library_button, idle and not self.connected)
-        enable(self.vida_db_import_button, idle and not self.connected)
-        enable(self.vida_db_library_button, idle and not self.connected)
-        enable(self.vida_db_search_button, idle and not self.connected)
-        enable(self.definition_audit_button, idle and not self.connected)
-        enable(self.replay_button, idle and not self.connected)
-        enable(self.workspace_button, idle and not self.connected)
-        enable(self.network_button, idle and not self.connected)
-        enable(self.simulation_button, idle and not self.connected)
-        enable(self.investigation_button, idle and not self.connected)
-        enable(self.events_button, idle and not self.connected)
-        enable(self.service_button, idle and not self.connected)
-        enable(self.service_library_button, idle and not self.connected)
-        enable(self.maintenance_button, idle and not self.connected)
-        enable(self.reliability_button, idle and not self.connected)
-        enable(self.hub_button, idle and not self.connected)
-        enable(self.tcm_evidence_button, idle)
-        enable(self.saved_graph_button, idle)
-        enable(self.setup_button, idle)
-        enable(self.custom_button, ready and self.has_supported)
-        enable(self.review_save_button, idle and bool(self.review_content))
-        for widget in (self.scan_button, self.vin_button):
-            enable(widget, ready)
-        for widget in (self.snapshot_button, self.log_button):
-            enable(widget, ready and self.has_supported)
+        from .control_state import ControlInputs, compute_controls
+        state=compute_controls(ControlInputs(self.busy,self.closing,self.connected,self.session is not None,
+            self.session.source if self.session is not None else None,self.has_supported,bool(self.review_content),self.choice.current()>0))
+        for name,flag in state.enabled.items():
+            enable(getattr(self,name),flag)
+        for name,flag in state.readonly.items():
+            getattr(self,name).configure(state="readonly" if flag else "disabled")
         from .active_service import available
         enable(self.clear_button, ready and available(self.session.transport))
-        enable(self.stop_button, self.busy)
-        enable(self.volvo_button, ready)
-        enable(self.cem_button, ready and self.session.source == "hardware")
-        enable(self.body_fault_button, ready and self.session.source == "hardware")
-        self.body_choice.configure(state="readonly" if idle else "disabled")
-        enable(self.cem_position_button, ready and self.session.source == "hardware")
-        enable(self.cem_current_button, idle and self.session is not None)
-        enable(self.cem_open_button, idle)
-        enable(self.cem_compare_button, idle)
-        enable(self.check_button, ready and self.has_supported)
-        enable(self.module_scan_button, ready)
-        enable(self.tcm_parameters_button, idle)
-        enable(self.tcm_compare_button, idle)
-        enable(self.tcm_run_review_button, idle)
-        enable(self.tcm_csv_button, idle)
-        enable(self.fault_current_button, idle and self.session is not None)
-        enable(self.fault_open_button, idle)
-        enable(self.body_log_button, idle)
-        enable(self.tcm_record_button, ready)
-        enable(self.temperature_button, ready)
-        enable(self.adaptive_check, idle)
-        self.volvo_choice.configure(state="readonly" if ready else "disabled")
-        self.operation_choice.configure(state="readonly" if ready else "disabled")
-        enable(self.csv_button, idle and self.session is not None)
-        self.choice.configure(state="readonly" if idle and not self.connected else "disabled")
-        self.speed.configure(state="readonly" if idle and not self.connected and self.choice.current() > 0 else "disabled")
-        self.group_choice.configure(state="readonly" if idle else "disabled")
+        if hasattr(self,'offline'):
+            active=self.offline.active()
+            if active:enable(self.connect_button,False)
+            self.offline_cancel_button.configure(state='normal' if active and not self.closing else 'disabled')
+            self.offline_status.set('Offline analysis: %d pending'%len(active) if active else 'Offline analysis: idle')
+
+    def cancel_offline(self):
+        for job in self.offline.active():self.offline.cancel(job.job_id)
+        self.update_controls()
 
     def post(self, kind, item):
         self.events.put((kind, item))
@@ -633,6 +594,8 @@ class Application:
         self.executor.submit(work)
 
     def connect(self):
+        if self.offline.active():return
+        self.offline.invalidate()
         index = self.choice.current()
         selected = None if index == 0 else self.drivers[index - 1]
         if selected and selected["issue"]:
@@ -685,17 +648,21 @@ class Application:
 
     def reset_module_table(self):
         self.module_tree.delete(*self.module_tree.get_children())
-        self.module_tree.tag_configure("identified", foreground="#17633b")
-        self.module_tree.tag_configure("unknown", foreground="#8a5b20")
-        for target, module in MODULES.items():
-            self.module_tree.insert("", "end", iid="%02X" % target,
-                                    values=("SAS (32)" if target==0x32 else module, "%02X" % target, "Not checked", "", ""))
+        self.theme_module_tags()
+        if not getattr(self,'_module_theme_bound',False):
+            self.module_tree.bind('<<XC90ThemeChanged>>',self.theme_module_tags,add='+');self._module_theme_bound=True
+        for row in DiagnosticsController.empty_inventory():
+            self.module_tree.insert("", "end", iid=row.target,values=row.values)
+
+    def theme_module_tags(self,event=None):
+        from .tk_design import palette
+        c=palette(self.module_tree)
+        self.module_tree.tag_configure('identified',foreground=c['success'])
+        self.module_tree.tag_configure('unknown',foreground=c['warning'])
 
     def show_module(self, item):
-        fields = item.get("fields", {})
-        self.module_tree.item(item["target"], values=(item.get("display_module",item["module"]), item["target"],
-                              item["status"] + ("; VIDA variant warning" if item.get("variant_evidence") == "historical VIDA lookup warning" else ""), fields.get("F110", ""), fields.get("F191", "")),
-                              tags=("identified" if item["status"] == "Identified (4/4)" else "unknown",))
+        row=DiagnosticsController.module(item)
+        self.module_tree.item(row.target,values=row.values,tags=("identified" if row.identified else "unknown",))
 
     def scan_modules(self):
         self.reset_module_table()
@@ -704,8 +671,9 @@ class Application:
     def poll_voltage(self):
         now = time.monotonic()
         for key, card in self.voltage_widgets.items():
-            card.show(self.voltage_state.presentation(key,now,self.connected))
-        if self.connected and not self.busy and not self.closing and not self.voltage_pending and now >= self.next_voltage_at:
+            model=OverviewController.voltage(self.voltage_state,key,now,self.connected)
+            card.show(model.display, severity="warning" if model.low_supply_advisory else None)
+        if OverviewController.should_sample_voltage(self.connected,self.busy,self.closing,self.voltage_pending,now,self.next_voltage_at):
             session = self.session
             self.voltage_pending = True
             self.next_voltage_at = now + 2.0
@@ -851,31 +819,12 @@ class Application:
                       tcm_identity=getattr(self.session, 'tcm_identity', None),
                       diagnostic_checks=list(self.session.diagnostic_checks), module_scans=list(self.session.module_scans),
                       tcm_recordings=list(self.session.tcm_recordings))
-        sample = latest_temperature(report)
-        from .tcm_recording import captures
-        ops = captures(report)
-        signature = ops[-1].get("operation_sequence") if ops else None
-        if signature != self.temperature_signature:
-            self.temperature_when = time.monotonic()
-            self.temperature_signature = signature
-        self.temperature_sample = sample
+        self.temperature_sample,self.temperature_signature,self.temperature_when=TransmissionController.temperature(report,self.temperature_signature,self.temperature_when,time.monotonic())
         self.display_temperature()
 
     def display_temperature(self):
-        sample = self.temperature_sample
-        if sample is None:
-            self.temperature_value.set("TCM oil temperature: not read")
-            self.temperature_detail.set("Read temperature checks TCM identity, then reads D904 once.")
-            return
-        prefix = "SIMULATED / FICTIONAL — " if sample.get("source") == "simulation" else ""
-        value = sample.get("celsius")
-        self.temperature_value.set(prefix + ("TCM oil: %d °C / %.1f °F" %
-            (value, sample['fahrenheit']) if value is not None else "TCM oil temperature: unknown"))
-        age = None if self.temperature_when is None else time.monotonic() - self.temperature_when
-        state = "Disconnected / historical" if not self.connected else ("Stale" if age is not None and age > 5 else "Last sample")
-        self.temperature_detail.set("%s%s | %s | raw %s | %s" %
-            (state, "" if age is None else " %.1f s ago" % age, sample['status'],
-             sample.get('raw_data_hex') or '--', sample.get('time_utc', 'not read')))
+        model=TransmissionController.display(self.temperature_sample,self.temperature_when,self.connected,time.monotonic())
+        self.temperature_value.set(model.text);self.temperature_detail.set(model.detail)
 
     def tcm_record_setup(self):
         if self.busy or not self.connected:
@@ -1202,18 +1151,25 @@ class Application:
             except (OSError, ValueError, sqlite3.Error) as exc:
                 messagebox.showerror("Knowledge DB error",str(exc))
 
+    def submit_offline_review(self,kind,inputs,title,paths):
+        owner='review:'+kind
+        if owner in self.offline_callbacks:return
+        def done(event):
+            if event.status.state in ('QUEUED','RUNNING','CANCELLING'):return
+            self.offline_callbacks.pop(owner,None)
+            if self.busy or self.connected or self.closing:return
+            if event.status.state=='SUCCEEDED':self.show_review(event.result,title,paths)
+            elif event.status.state=='FAILED':messagebox.showerror('Offline analysis',event.status.error_text,parent=self.root)
+        try:self.offline.submit(kind,inputs,owner)
+        except ValueError:messagebox.showerror('Offline analysis','Offline work unavailable or queue full.',parent=self.root);return
+        self.offline_callbacks[owner]=done;self.update_controls()
+
     def vida_db_search(self):
-        if self.busy or self.connected: return
-        import sqlite3
-        from tkinter import simpledialog
+        if self.busy or self.connected or self.closing:return
         from .knowledge import default_path
-        from .vida_db import search
         q=simpledialog.askstring("Search VIDA SQL metadata","Module name, diagnostic part number, variant ID, measurement or identifier:")
-        if not q: return
-        try: content=search(default_path(),q)
-        except (OSError,ValueError,sqlite3.Error) as exc:
-            messagebox.showerror("SQL search error",str(exc)); return
-        self.show_review(content,"OFFLINE VIDA SQL SEARCH",(str(default_path()),))
+        if not q:return
+        path=str(default_path());self.submit_offline_review('sql-search',(path,q),'OFFLINE VIDA SQL SEARCH',(path,))
 
     def vida_db_open(self, history=False):
         if self.busy or self.connected: return
@@ -1231,14 +1187,9 @@ class Application:
         self.show_review(content,"OFFLINE VIDA SQL RESEARCH",tuple(str(x) for x in (path,db) if x))
 
     def definition_audit(self):
-        if self.busy or self.connected: return
-        from .definition_engine import audit
+        if self.busy or self.connected or self.closing:return
         from .knowledge import default_path
-        import sqlite3
-        try: content=audit(default_path())
-        except (OSError,ValueError,sqlite3.Error) as exc:
-            messagebox.showerror("Definition audit",str(exc)); return
-        self.show_review(content,"OFFLINE PROVISIONAL DEFINITION AUDIT",(str(default_path()),))
+        path=str(default_path());self.submit_offline_review('definition-audit',(path,),'OFFLINE PROVISIONAL DEFINITION AUDIT',(path,))
 
     def events_open(self):
         if self.busy or self.connected: return
@@ -1375,7 +1326,7 @@ class Application:
             if dashboard and timeline and timeline['runs']:
                 from .timeline_ui import open_timeline
                 open_timeline(self.root, timeline)
-        open_review_form(self.root,dashboard,show,allowed)
+        open_review_form(self.root,dashboard,show,allowed,self.offline,self.offline_callbacks,self.update_controls)
 
     def vida_log_open(self):
         if self.busy:
@@ -1415,6 +1366,11 @@ class Application:
         self.trace_text.configure(state="disabled")
 
     def pump(self):
+        offline_events=self.offline.poll()
+        for event in offline_events:
+            callback=self.offline_callbacks.get(event.status.owner)
+            if callback is not None and not self.closing:callback(event)
+        if offline_events:self.update_controls()
         for _ in range(300):
             try:
                 kind, item = self.events.get_nowait()
@@ -1443,13 +1399,9 @@ class Application:
                 if item["pid"] == "42":
                     self.voltage_state.update("ecu", item["value"], item["source"], time.monotonic(),
                                               "ECU " + item["address"] + " PID 42")
-                ident = item["address"] + "/" + item["pid"]
-                value = item["value"]
-                values = (item["address"], item["pid"], item["name"],
-                          "No response" if value is None else "%.2f" % value,
-                          item["unit"], item["time_utc"][11:23],
-                          "—" if value is None else "0.0 s", "No response" if value is None else "Sampled")
-                self.reading_times[ident] = (time.monotonic(), int(item["pid"], 16), value is not None)
+                row=DiagnosticsController.reading(item,time.monotonic())
+                ident=row.iid;value=item["value"];values=row.values
+                self.reading_times[ident]=(row.when,row.pid,value is not None)
                 if self.readings.exists(ident):
                     self.readings.item(ident, values=values)
                 else:
@@ -1462,9 +1414,9 @@ class Application:
                 self.finish(*item)
         for ident, (when, pid, valid) in self.reading_times.items():
             if valid and self.readings.exists(ident):
-                age = time.monotonic() - when
-                self.readings.set(ident, "age", "%.1f s" % age)
-                self.readings.set(ident, "state", "Stale" if age > max(2.0, interval(pid) * 3) else "Recent")
+                age_text,state=DiagnosticsController.age(when,pid,time.monotonic())
+                self.readings.set(ident,"age",age_text)
+                self.readings.set(ident,"state",state)
         if self.session and self.session.poller:
             stats = self.session.poller.report()
             rate = stats["attempts"] / max(stats["elapsed_s"], 0.001)
@@ -1487,26 +1439,17 @@ class Application:
             if self.connected:
                 self.run("Disconnect", self.session.close)
             else:
+                if not self.offline.drained() and time.monotonic()<self.offline_close_deadline:
+                    self.root.after(100,self.pump);return
                 self.executor.shutdown(wait=False)
                 self.root.destroy()
                 return
         self.root.after(100, self.pump)
 
     def update_recording_save_status(self):
-        count = self.session.recording_count if self.session else 0
-        pending = max(0, count - self.saved_recording_count)
-        if not count:
-            text = "No timed/live recordings yet. Snapshots use Read all snapshot; recordings use Start recording."
-        elif pending:
-            text = "%d recording(s) not yet exported to JSON. Export JSON before closing or reconnecting; CSV omits notes." % pending
-        else:
-            text = "JSON export completed through recording #%d (retention limits apply). Later snapshots/checks need a new export." % count
-        tcm_count = getattr(self.session, "tcm_recording_count", 0) if self.session else 0
-        if tcm_count:
-            tcm_pending = max(0, tcm_count - getattr(self, "saved_tcm_recording_count", 0))
-            text += (" | TCM: %d run(s) not yet exported to JSON." % tcm_pending if tcm_pending else
-                     " | TCM runs exported through #%d." % tcm_count)
-        self.recording_save_status.set(text)
+        model=OverviewController.session_summary(self.session.recording_count if self.session else 0,self.saved_recording_count,
+            getattr(self.session,"tcm_recording_count",0) if self.session else 0,getattr(self,"saved_tcm_recording_count",0))
+        self.recording_save_status.set(model.status_text)
 
     def finish(self, name, result, error):
         self.busy = False
@@ -1557,16 +1500,15 @@ class Application:
             self.detail.set("API: %s | Driver: %s | Adapter supply: %s | Vehicle VIN not read" %
                             (info.get("api"), info.get("driver"), volts))
         elif name == "Disconnect":
+            if hasattr(self,"offline"):self.offline.invalidate()
             self.connected = False
             self.has_supported = False
             self.link.set("Vehicle link: disconnected")
             self.status.set("Disconnected. Session remains available for export." +
                             (" Driver reported cleanup warnings; see trace." if result else ""))
         elif name == "Read codes":
-            for row in result["codes"].values():
-                displayed = row["codes"] or ["None reported" if row["status"] == "response received" else "Unknown"]
-                for code in displayed:
-                    self.code_tree.insert("", "end", values=(row["address"], row["kind"], code, row["status"]))
+            for row in DiagnosticsController.faults(result):
+                self.code_tree.insert("", "end", values=row.values)
             texts = ["%s: MIL %s; ECU reports %d stored emissions code(s)" %
                      (a, "ON" if r["mil_on"] else "OFF", r["reported_dtc_count"])
                      for a, r in result["monitors"].items()]
@@ -1665,6 +1607,7 @@ class Application:
 
     def on_close(self):
         self.closing = True
+        self.offline.begin_shutdown();self.offline_close_deadline=time.monotonic()+3.0
         self.stop.set()
         self.status.set("Closing after the current bounded read request finishes...")
         self.update_controls()

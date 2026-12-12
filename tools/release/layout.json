@@ -7,7 +7,7 @@
   "format": "xc90-release-layout-1",
   "packages": {
     "collector": {
-      "archive": "XC90-Diagnostic-Data-Collector-v0.7.2.zip",
+      "archive": "XC90-Diagnostic-Data-Collector-v0.7.3.zip",
       "directory": "data-collector",
       "excluded": [
         "__pycache__/*.pyc",
@@ -55,6 +55,7 @@
         "RELEASE_070.md",
         "RELEASE_071.md",
         "RELEASE_072.md",
+        "RELEASE_073.md",
         "RETRY_SQL.txt",
         "REVIEW_BODY_VARIANTS.bat",
         "REVIEW_COVERAGE.bat",
@@ -124,6 +125,7 @@
         "shared_integrity.py",
         "sql_templates.json",
         "sqlcmd_backend.py",
+        "task_controller.py",
         "task_groups.py",
         "test_041.py",
         "test_044.py",
@@ -156,6 +158,7 @@
         "test_session030.py",
         "test_session052.py",
         "test_shared_integrity.py",
+        "test_task_controller073.py",
         "test_task_groups072.py",
         "test_timeline069.py",
         "test_tk_design.py",
@@ -169,11 +172,11 @@
         "vida_export.ps1",
         "vida_research.py"
       ],
-      "prefix": "XC90-Diagnostic-Data-Collector-0.7.2",
-      "version": "0.7.2"
+      "prefix": "XC90-Diagnostic-Data-Collector-0.7.3",
+      "version": "0.7.3"
     },
     "workbench": {
-      "archive": "XC90-Workbench-0.1.60-Windows10.zip",
+      "archive": "XC90-Workbench-0.1.61-Windows10.zip",
       "directory": "workbench",
       "excluded": [
         "__pycache__/*.pyc",
@@ -224,6 +227,7 @@
         "RELEASE_058.md",
         "RELEASE_059.md",
         "RELEASE_060.md",
+        "RELEASE_061.md",
         "SHARED_MODULES.json",
         "START_HERE.txt",
         "TCM_PARAMETER_EVIDENCE.md",
@@ -272,6 +276,8 @@
         "tests/test_catalog_intelligence067.py",
         "tests/test_catalog_stream070.py",
         "tests/test_compare.py",
+        "tests/test_control_state061.py",
+        "tests/test_controllers061.py",
         "tests/test_debug_conditions.py",
         "tests/test_definition031.py",
         "tests/test_design_tokens.py",
@@ -289,6 +295,7 @@
         "tests/test_manufacturer042.py",
         "tests/test_manufacturer046.py",
         "tests/test_offline_jobs058.py",
+        "tests/test_offline_registry061.py",
         "tests/test_postdrive048.py",
         "tests/test_readout_failure.py",
         "tests/test_recorded_body047.py",
@@ -334,10 +341,12 @@
         "xc90/capture_conditions.py",
         "xc90/catalog_intelligence.py",
         "xc90/compare.py",
+        "xc90/control_state.py",
         "xc90/db_protection.py",
         "xc90/debug_evidence.py",
         "xc90/definition_engine.py",
         "xc90/design_tokens.py",
+        "xc90/diagnostics_controller.py",
         "xc90/ecm_acceptance.py",
         "xc90/ecm_service_candidate.py",
         "xc90/event_analysis.py",
@@ -364,8 +373,11 @@
         "xc90/nov28_idle.json",
         "xc90/nov28_off.json",
         "xc90/obd.py",
+        "xc90/offline_controller.py",
         "xc90/offline_jobs.py",
+        "xc90/offline_registry.py",
         "xc90/offline_review_ui.py",
+        "xc90/overview_controller.py",
         "xc90/polling.py",
         "xc90/postdrive.py",
         "xc90/postdrive_ui.py",
@@ -401,6 +413,7 @@
         "xc90/timeline_ui.py",
         "xc90/tk_design.py",
         "xc90/trace_index.py",
+        "xc90/transmission_controller.py",
         "xc90/transmission_timeline.py",
         "xc90/transport_health.py",
         "xc90/transport_nov27_cold.json",
@@ -412,14 +425,15 @@
         "xc90/validation_lab.py",
         "xc90/vida_db.py",
         "xc90/vida_log.py",
+        "xc90/view_models.py",
         "xc90/voltage.py",
         "xc90/volvo.py",
         "xc90/volvo_uds.py",
         "xc90/workspace.py",
         "xc90/workspace_ui.py"
       ],
-      "prefix": "XC90-Workbench-0.1.60",
-      "version": "0.1.60"
+      "prefix": "XC90-Workbench-0.1.61",
+      "version": "0.1.61"
     }
   },
   "protected_sha256": {

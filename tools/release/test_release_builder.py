@@ -198,4 +198,15 @@ class BuilderTests(unittest.TestCase):
                     self.assertNotIn(base,forbidden,(name,item))
 
 
+    def test_invalid_generated_contract_refusal(self):
+        p=self.root/'workbench/SHARED_MODULES.json'
+        for invalid in (b'{',b'[]',None):
+            if invalid is None:p.unlink()
+            else:p.write_bytes(invalid)
+            layout,files=self.prep()
+            with self.assertRaisesRegex(ValueError,'Invalid generated contract workbench/SHARED_MODULES.json'):
+                b.synchronize(self.root,layout,files)
+            b.synchronize(self.root,layout,files,discard_mirror_edits=True)
+
+
 if __name__=='__main__': unittest.main()
