@@ -7,7 +7,7 @@
   "format": "xc90-release-layout-1",
   "packages": {
     "collector": {
-      "archive": "XC90-Diagnostic-Data-Collector-v0.7.3.zip",
+      "archive": "XC90-Diagnostic-Data-Collector-v0.7.3.1.zip",
       "directory": "data-collector",
       "excluded": [
         "__pycache__/*.pyc",
@@ -56,6 +56,7 @@
         "RELEASE_071.md",
         "RELEASE_072.md",
         "RELEASE_073.md",
+        "RELEASE_0731.md",
         "RETRY_SQL.txt",
         "REVIEW_BODY_VARIANTS.bat",
         "REVIEW_COVERAGE.bat",
@@ -134,6 +135,7 @@
         "test_047.py",
         "test_048.py",
         "test_053.py",
+        "test_architecture0731.py",
         "test_archive042.py",
         "test_archive_exports065.py",
         "test_catalog_intelligence067.py",
@@ -172,11 +174,11 @@
         "vida_export.ps1",
         "vida_research.py"
       ],
-      "prefix": "XC90-Diagnostic-Data-Collector-0.7.3",
-      "version": "0.7.3"
+      "prefix": "XC90-Diagnostic-Data-Collector-0.7.3.1",
+      "version": "0.7.3.1"
     },
     "workbench": {
-      "archive": "XC90-Workbench-0.1.61-Windows10.zip",
+      "archive": "XC90-Workbench-0.1.61.1-Windows10.zip",
       "directory": "workbench",
       "excluded": [
         "__pycache__/*.pyc",
@@ -228,6 +230,7 @@
         "RELEASE_059.md",
         "RELEASE_060.md",
         "RELEASE_061.md",
+        "RELEASE_0611.md",
         "SHARED_MODULES.json",
         "START_HERE.txt",
         "TCM_PARAMETER_EVIDENCE.md",
@@ -269,6 +272,8 @@
         "tests/test_active_service045.py",
         "tests/test_adaptive_volvo.py",
         "tests/test_additional_faults.py",
+        "tests/test_app0611.py",
+        "tests/test_architecture0611.py",
         "tests/test_body_fault_capture.py",
         "tests/test_body_faults.py",
         "tests/test_body_live.py",
@@ -294,6 +299,7 @@
         "tests/test_maintenance037.py",
         "tests/test_manufacturer042.py",
         "tests/test_manufacturer046.py",
+        "tests/test_models0611.py",
         "tests/test_offline_jobs058.py",
         "tests/test_offline_registry061.py",
         "tests/test_postdrive048.py",
@@ -432,8 +438,8 @@
         "xc90/workspace.py",
         "xc90/workspace_ui.py"
       ],
-      "prefix": "XC90-Workbench-0.1.61",
-      "version": "0.1.61"
+      "prefix": "XC90-Workbench-0.1.61.1",
+      "version": "0.1.61.1"
     }
   },
   "protected_sha256": {

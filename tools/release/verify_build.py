@@ -40,7 +40,9 @@ def main(argv=None):
         raise ValueError('Unexpected release output inventory')
     checks={}
     for line in (directory/'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines():
+        if line.count('  ')!=1:raise ValueError('Malformed SHA256SUMS line')
         digest,name=line.split('  ',1)
+        if not re.fullmatch(r'[0-9a-f]{64}',digest) or not name:raise ValueError('Malformed SHA256SUMS line')
         if name in checks:raise ValueError('Duplicate checksum')
         checks[name]=digest
     if set(checks)!={p['archive'] for p in layout['packages'].values()}:raise ValueError('Unexpected checksum entries')

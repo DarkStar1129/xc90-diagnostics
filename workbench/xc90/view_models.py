@@ -35,6 +35,9 @@ class ModeStatus:
     interface: str
     banner_text: str
     banner_kind: str
+    connection: str = 'disconnected'
+    source: Optional[str] = None
+    link_text: str = ''
 
 @dataclass(frozen=True)
 class VoltageView:
@@ -42,6 +45,7 @@ class VoltageView:
     display: Mapping
     low_supply_advisory: bool
     age_s: Optional[float]
+    observation: Observation
     def __post_init__(self):
         d=dict(self.display);d['provenance']=MappingProxyType(dict(d['provenance']));object.__setattr__(self,'display',MappingProxyType(d))
 
@@ -83,3 +87,6 @@ class JobStatus:
     state: str
     progress_text: str = ''
     error_text: str = ''
+    title: str = ''
+    started_s: Optional[float] = None
+    finished_s: Optional[float] = None

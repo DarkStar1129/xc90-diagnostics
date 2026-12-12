@@ -1,4 +1,4 @@
-"""XC90 Diagnostic Data Collector 0.7.3. Windows target Python 3.14 x64; standard library only."""
+"""XC90 Diagnostic Data Collector 0.7.3.1. Windows target Python 3.14 x64; standard library only."""
 import argparse
 import csv
 from export_discovery import NAME as HARDWARE_EXPORT_NAME, valid_bytes, unsafe as unsafe_export_path
@@ -18,7 +18,7 @@ import threading
 import time
 import zipfile
 
-VERSION = '0.7.3'
+VERSION = '0.7.3.1'
 MB = 1024 * 1024
 MAX_FILE = 32 * MB
 MAX_TOTAL = 192 * MB

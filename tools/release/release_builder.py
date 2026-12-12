@@ -96,7 +96,7 @@ def load_layout(root):
         raise ValueError('Unexpected roles or divergent modules')
     for role, pkg in layout['packages'].items():
         version = pkg['version']
-        if set(pkg) != {'directory','version','archive','prefix','files','excluded'} or pkg['directory'] != ROLES[role] or not re.fullmatch(r'\d+\.\d+\.\d+',version):
+        if set(pkg) != {'directory','version','archive','prefix','files','excluded'} or pkg['directory'] != ROLES[role] or not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?',version):
             raise ValueError('Invalid package metadata')
         expected = ('XC90-Workbench-'+version, 'XC90-Workbench-'+version+'-Windows10.zip') if role=='workbench' else ('XC90-Diagnostic-Data-Collector-'+version,'XC90-Diagnostic-Data-Collector-v'+version+'.zip')
         if (pkg['prefix'],pkg['archive']) != expected:

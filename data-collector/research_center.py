@@ -1,4 +1,4 @@
-"""Collector 0.7.3 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
+"""Collector 0.7.3.1 graphical launcher. Fixed local tools, no shell or vehicle I/O."""
 import os, re, sys, subprocess, threading, queue, datetime
 from pathlib import Path
 
@@ -210,7 +210,7 @@ def open_center(root):
     cfgpath=cs.path_for(ROOT)
     try:cfg=cs.load(cfgpath)
     except (ValueError,OSError):cfg={"presets":{},"history":[],"theme":"Light"}
-    root.title('XC90 Diagnostic Research Center 0.7.3');root.geometry('980x720');root.minsize(750,550)
+    root.title('XC90 Diagnostic Research Center 0.7.3.1');root.geometry('980x720');root.minsize(750,550)
     apply(root,cfg.get('theme','Light'),scale_value(cfg.get('text_scale',100)))
     viewport=ScrollViewport(root,padding=12);viewport.pack(fill='both',expand=True);top=viewport.body
     ttk.Label(top,text='XC90 Diagnostic Research Center',style='XC90.Title.TLabel').pack(anchor='w')

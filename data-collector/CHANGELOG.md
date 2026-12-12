@@ -1,4 +1,8 @@
-# Collector 0.7.3 — offline controller development candidate
+# Collector 0.7.3.1 — controller hardening development candidate
+
+Permanent 146-case launch-equivalence matrix, architecture and version-metadata tests; no runtime behavior change.
+
+## 0.7.3
 
 Read-only presentation/controller extraction, D-series release verification and accessibility corrections. No new vehicle operations. Retain prior ZIP for rollback. Windows manual acceptance and independent review pending.
 

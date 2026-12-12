@@ -10,6 +10,10 @@ class VoltageState:
         valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 < value <= 60
         self.rows[key] = dict(value=value if valid else None, source=source, when=now, label=label)
 
+    def low_supply(self,key,now,connected):
+        row=self.rows.get(key)
+        return bool(row and row['value'] is not None and row['source']=='hardware' and connected and max(0,now-row['when'])<=5 and row['value']<12.0)
+
     def display(self, key, now, connected):
         row = self.rows.get(key)
         label = row["label"] if row else ("Adapter supply" if key == "adapter" else "ECU PID 42")
@@ -24,7 +28,7 @@ class VoltageState:
         state = "disconnected" if not connected else ("stale" if age > 5 else "recent")
         color = "#176b87" if state == "recent" else "#8a5b20"
         warning = ""
-        if state == "recent" and row["source"] == "hardware" and row["value"] < 12.0:
+        if self.low_supply(key,now,connected):
             warning = " | LOW: check supply; avoid programming"
             color = "#a14b00"
         return "%.2f V" % row["value"], prefix + label + " | %s, %.1fs" % (state, age) + warning, color

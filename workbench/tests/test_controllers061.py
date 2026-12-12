@@ -28,14 +28,3 @@ class ControllersTests(unittest.TestCase):
     def test_timeline_sequence_gap(self):
         r={'sweeps':[dict(sequence=i,elapsed_s=float(i),values=[dict(did='D904',value=40+i)]) for i in (1,3)]}
         segments,gaps=T.series(r,'D904');self.assertEqual(len(segments),2);self.assertEqual(gaps,(3.0,))
-    def test_architecture(self):
-        import ast
-        from pathlib import Path
-        root=Path(__file__).resolve().parents[1]/'xc90'
-        names=['view_models','control_state','overview_controller','diagnostics_controller','transmission_controller','offline_registry','offline_controller']
-        forbidden={'tkinter','tk_design','ui','active_service','service_operations','service_interlock','ecm_service_candidate','j2534','session','body_live','transport_replay'}
-        for name in names:
-            for n in ast.walk(ast.parse((root/(name+'.py')).read_text())):
-                if isinstance(n,ast.Import):self.assertFalse({a.name.split('.')[0] for a in n.names}&forbidden)
-                if isinstance(n,ast.ImportFrom):self.assertNotIn((n.module or '').split('.')[0],forbidden)
-        self.assertEqual((root/'ui.py').read_text().count('self.run("Experimental emissions clear"'),1)

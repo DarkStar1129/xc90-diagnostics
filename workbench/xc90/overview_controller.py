@@ -1,11 +1,18 @@
 """Pure overview presentation; no driver or widget calls."""
-from .view_models import ModeStatus, SessionSummary, VoltageView
+from .view_models import ModeStatus, SessionSummary, VoltageView, Observation, Provenance
 
 class OverviewController:
     @staticmethod
-    def mode(index):
-        if index==0:return ModeStatus('simulator','SIMULATOR SELECTED — fictional data; no vehicle connection','simulator')
-        return ModeStatus('hardware','HARDWARE SELECTED — reads plus separately confirmed experimental emissions clear','hardware')
+    def mode(index,connected=False,busy=False,closing=False,source=None,link_text='',connecting=False):
+        connection='closing' if closing else 'connected' if connected else 'connecting' if connecting and busy else 'disconnected'
+        interface='simulator' if index==0 else 'hardware'
+        if source=='simulation' or (source is None and interface=='simulator'):
+            text,kind='SIMULATOR SELECTED — fictional data; no vehicle connection','simulator'
+        elif source=='hardware' or source is None:
+            text,kind='HARDWARE SELECTED — reads plus separately confirmed experimental emissions clear','hardware'
+        else:
+            text,kind='SESSION SOURCE UNKNOWN — no verified hardware provenance','unknown'
+        return ModeStatus(interface,text,kind,connection,source,link_text)
 
     @staticmethod
     def should_sample_voltage(connected,busy,closing,pending,now,next_at):
@@ -15,8 +22,10 @@ class OverviewController:
     def voltage(state,key,now,connected):
         row=state.rows.get(key)
         age=max(0,now-row['when']) if row is not None else None
-        low=bool(row and row['value'] is not None and row['source']=='hardware' and connected and age<=5 and row['value']<12)
-        return VoltageView(key, state.presentation(key,now,connected), low, age)
+        display=state.presentation(key,now,connected)
+        p=display['provenance']
+        observation=Observation(row['value'] if row else None,'V',Provenance(p['origin'],p['freshness'],p['verification'],p['availability'],p['reason']))
+        return VoltageView(key,display,state.low_supply(key,now,connected),age,observation)
 
     @staticmethod
     def session_summary(count,saved,tcm_count,saved_tcm):

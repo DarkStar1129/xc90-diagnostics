@@ -1,4 +1,8 @@
-# Workbench 0.1.61 — offline controller development candidate
+# Workbench 0.1.61.1 — controller hardening development candidate
+
+Lifecycle corrections N-01/N-02, bounded registry hardening, shell-ready mode/job models, shared voltage advisory, read-only SQL library job, architecture and GUI tests.
+
+## 0.1.61
 
 Read-only presentation/controller extraction, D-series release verification and accessibility corrections. No new vehicle operations. Retain prior ZIP for rollback. Windows manual acceptance and independent review pending.
 

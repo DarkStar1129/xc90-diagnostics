@@ -70,7 +70,9 @@ def freeze_warning(row):
     if m and float(m[1].replace(',','').replace(' ',''))>2000000: return ' [review: implausibly large distance; source retained]'
     return ''
 
-def audit(path):
+def audit(path, *, cancel=None):
+    from .catalog_intelligence import check_cancel
+    check_cancel(cancel)
     from .knowledge import open_review,has_table
     from .vida_db import match
     from pathlib import Path
@@ -81,14 +83,17 @@ def audit(path):
         imports=db.execute('SELECT digest,datasets FROM vida_db_imports ORDER BY rowid').fetchall()
         if not imports: return '\n'.join(lines+['Import your VIDA research ZIP first.'])
         for digest,raw in imports:
+            check_cancel(cancel)
             datasets=json.loads(raw); counts=Counter(); detail=[]
-            for m in match(db,datasets):
+            for m in match(db,datasets,cancel=cancel):
+                check_cancel(cancel)
                 if m['state']!='identity/address candidate': counts[m['state']]+=1;continue
                 row=db.execute('SELECT evidence FROM observations WHERE digest=? AND module=? AND target=? AND request=?',(m['digest'],m['module'],m['target'],m['request'])).fetchone()
                 if not row: continue
                 ev=json.loads(row[0]); counts['matched observation']+=1
                 detail.append('%s %s %s | snapshot %s'%(m['module'],m['target'],m['request'],m['digest'][:12]))
                 for d in m['definitions']:
+                    check_cancel(cancel)
                     values=[]
                     for sample in ('first_response','most_common','last_response'):
                         try:
