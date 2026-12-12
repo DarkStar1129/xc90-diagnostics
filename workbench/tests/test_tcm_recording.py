@@ -11,7 +11,7 @@ from xc90.j2534 import DriverError
 from xc90.tcm_recording import settings, captures, latest_raw, render_comparison
 from xc90.tcm_parameters import load_parameter_summary
 from xc90.review import validate_report, render_review
-from xc90.ui import Application
+from tk_test_support import application
 
 OP='TCM parameter snapshot (raw)'
 OIL='TCM oil candidate (raw)'
@@ -161,6 +161,7 @@ class ComparisonTests(unittest.TestCase):
 
 class ReminderTests(unittest.TestCase):
     def test_tcm_run_gets_persistent_unsaved_label_and_export_clears(self):
+        Application = application()
         app=Application.__new__(Application);app.session=Mock(recording_count=0,tcm_recording_count=2)
         app.saved_recording_count=0;app.saved_tcm_recording_count=0;app.recording_save_status=Mock()
         app.update_recording_save_status();self.assertIn('TCM: 2 run(s) not yet exported',app.recording_save_status.set.call_args[0][0])
@@ -168,6 +169,7 @@ class ReminderTests(unittest.TestCase):
         self.assertIn('TCM runs exported through #2',app.recording_save_status.set.call_args[0][0])
 
     def test_compare_dialog_preserves_both_source_paths(self):
+        Application = application()
         app=Application.__new__(Application);app.busy=False;app.show_review=Mock()
         with patch('xc90.ui.filedialog.askopenfilename',side_effect=['a.json','b.json']),patch('xc90.ui.load_report',side_effect=[report(),report()]):
             app.tcm_compare_open()

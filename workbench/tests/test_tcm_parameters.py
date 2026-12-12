@@ -15,7 +15,7 @@ from xc90.tcm_parameters import RAW_DIDS, RAW_OPERATIONS, summarize, render_rows
 from xc90.session import Session, Simulator
 from xc90.vida_log import inspect_text
 from xc90.review import render_review
-from xc90.ui import Application
+from tk_test_support import application
 
 
 OP = 'TCM parameter snapshot (raw)'
@@ -154,6 +154,7 @@ class SummaryTests(unittest.TestCase):
             with self.assertRaises(ValueError):load_parameter_summary(paths)
 
     def test_ui_summary_protects_input_files_when_saving(self):
+        Application = application()
         app=Application.__new__(Application);app.busy=False;app.show_review=Mock()
         with patch('xc90.ui.filedialog.askopenfilenames',return_value=('a.log','b.json')),patch('xc90.ui.load_parameter_summary',return_value='summary'):
             app.tcm_parameters_open()

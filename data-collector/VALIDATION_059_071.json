@@ -1,0 +1,54 @@
+{
+  "collector_tests": {
+    "errors": 0,
+    "exit_code": 0,
+    "failures": 0,
+    "passed": 216,
+    "run": 216,
+    "seconds": 6.06,
+    "skipped": 0
+  },
+  "collector_version": "0.7.1",
+  "developer_builder_tests": {
+    "exit_code": 0,
+    "passed": 12,
+    "run": 12,
+    "seconds": 2.833
+  },
+  "format": "xc90-offline-release-validation-1",
+  "hardware_validated": false,
+  "live_authorized": false,
+  "platform": "Linux Python 3.13.5 x64, Tk 8.6 / Xvfb",
+  "protected_pins": 17,
+  "protected_source_unchanged": true,
+  "python_3_8_grammar_parsed": 240,
+  "shared_files": 22,
+  "windows_baseline_058_070": {
+    "collector": 216,
+    "exit_codes": [
+      0,
+      0
+    ],
+    "workbench": 582
+  },
+  "windows_candidate_acceptance": false,
+  "workbench_simulated_tk_absence": {
+    "errors": 0,
+    "exit_code": 0,
+    "failures": 0,
+    "passed": 571,
+    "run": 582,
+    "seconds": 27.925,
+    "skipped": 11
+  },
+  "workbench_tests": {
+    "errors": 0,
+    "exit_code": 0,
+    "failures": 0,
+    "passed": 582,
+    "run": 582,
+    "seconds": 27.928,
+    "skipped": 0
+  },
+  "workbench_version": "0.1.59"
+}

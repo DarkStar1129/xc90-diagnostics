@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 from xc90.vida_log import inspect_text, render_log_review, tcm_summary
 from xc90.tcm_evidence import render_evidence
-from xc90.ui import Application
+from tk_test_support import application
 
 
 H = "Starting new logsession: 2026-10-16 20:18:01\n"
@@ -65,6 +65,7 @@ class ReadoutFailureTests(unittest.TestCase):
 
 class ExportReminderTests(unittest.TestCase):
     def make_app(self):
+        Application = application()
         app = Application.__new__(Application)
         app.session = SimpleNamespace(recording_count=2, source="hardware")
         app.saved_recording_count = 0

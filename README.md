@@ -4,8 +4,8 @@ Three tools from the ongoing 2007 Volvo XC90 3.2 AWD diagnostics project. Each h
 
 | Tool | Imported version | Role | Start here |
 | --- | --- | --- | --- |
-| XC90 Workbench | 0.1.57 (Windows regression-accepted candidate) | Windows diagnostics with Mongoose JLR, plus recorded dashboards, maintenance tracking, and VIDA research | [Workbench README](workbench/README.md) |
-| XC90 Diagnostic Data Collector | 0.6.9 (Windows regression-accepted candidate) | Capture session evidence, export local VIDA research and assess archive integrity and research coverage | [Collector README](data-collector/README.txt) |
+| XC90 Workbench | 0.1.59 (Windows regression-accepted candidate) | Windows diagnostics with Mongoose JLR, plus recorded dashboards, maintenance tracking, and VIDA research | [Workbench README](workbench/README.md) |
+| XC90 Diagnostic Data Collector | 0.7.1 (Windows regression-accepted candidate) | Capture session evidence, export local VIDA research and assess archive integrity and research coverage | [Collector README](data-collector/README.txt) |
 | Mongoose JLR for CachyOS | 0.2.3 (acceptance candidate; development) | Arch split packages for the upstream native driver, native Python J2534 SDK, and adapter health diagnostics | [CachyOS README](cachyos-driver/README.md) |
 
 ## Getting started
@@ -26,6 +26,10 @@ Run these commands from the repository root using Python 3 on Linux:
 (cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native test_provenance test_acceptance)
 ```
 
+## Release engineering
+
+The authoritative shared source is in `shared_core/`; generated compatibility copies retain existing runtime imports. See [developer instructions](tools/release/README.md) and [release engineering](RELEASE_ENGINEERING.md). Run `python tools/release/release_builder.py check` and `python -m unittest discover -s tools/release -v` from the root. Use explicit `sync` after reviewing shared edits and `build --output dist` for a new output directory. Each application remains independently deployable.
+
 ## Working with AI assistants
 
 Claude and ChatGPT follow [AGENTS.md](AGENTS.md). Raw vehicle data stays in the git-ignored `private/` folder; assistants work from sanitized summaries produced by `tools/evidence/xc90_evidence.py`. See [docs/agents/README.md](docs/agents/README.md) for setup and [docs/agents/LINUX_NATIVE.md](docs/agents/LINUX_NATIVE.md) for the plan to run Workbench natively on CachyOS.
@@ -34,8 +38,8 @@ Claude and ChatGPT follow [AGENTS.md](AGENTS.md). Raw vehicle data stays in the 
 
 | Tool | Planned checkpoint |
 | --- | --- |
-| Workbench | Independent review of accumulated 0.1.52–0.1.57 changes; offline GUI redesign plan; Windows manual GUI and current-version physical acceptance pending |
-| Data Collector | Independent review of accumulated 0.6.4–0.6.9 changes; evidence integrity and Research Center usability |
+| Workbench | Independent review of 0.1.58–0.1.59; shared core and release tooling; Tk/ttk design tokens next; manual GUI and current-version physical acceptance pending |
+| Data Collector | Independent review of 0.7.0–0.7.1; streaming catalog, skipped exports and shared release tooling; grouped Research Center next |
 | CachyOS adapter tooling | Run the 0.2.3 native CachyOS build and adapter-only acceptance (OBD disconnected; `cachyos-driver/review/V0.2.3-ACCEPTANCE.md`) |
 
 The starting point is a source snapshot of the three available release archives. Existing platform and hardware validation notes are in the component directories.

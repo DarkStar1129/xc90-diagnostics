@@ -1,0 +1,34 @@
+# Release engineering — developer instructions
+
+This directory and `shared_core/` are developer-only. Both application ZIPs retain the existing layouts and imports (Windows Workbench 3.14 x86, Collector 3.14 x64, offline Linux). They do not require the developer tree.
+
+## Workflow (standard library only)
+
+From the development root:
+
+```sh
+python tools/release/release_builder.py check
+python -m unittest discover -s tools/release -v
+# Edit approved shared_core/modules or shared_core/tests files, not their mirrors.
+# Review any changed inventories or version constants before explicit sync.
+python tools/release/release_builder.py sync
+python tools/release/release_builder.py check
+(cd workbench && python -m unittest discover -s tests)
+(cd data-collector && python -m unittest discover)
+python tools/release/run_without_tk.py
+python tools/release/release_builder.py build --output dist
+```
+
+Linux GUI tests may use `xvfb-run`. `run_without_tk.py` intentionally blocks Tk imports to exercise explicit GUI-test skips, not a real missing-dependency host. No new dependencies are needed. Supported development target remains Python 3.13/3.14, not Windows 7.
+
+## Contract
+
+- `layout.json` is the reviewed inventory, shared-file mapping, version and protected SHA-256 pin set. All new release files require explicit inclusion. Unlisted files (logs, private data, caches, databases, temporary exports) are never read or copied by the builder. This is not a content redactor: review and scan any changed allowlisted file before committing it. Existing bundled research fixtures are retained unchanged.
+- `check` refuses generated-copy, shared-contract or manifest drift. `sync` explicitly regenerates only declared shared copies/contracts/manifests, writes each file atomically, and verifies afterward. It is not a multi-file transaction: if interrupted, review the diff and run `check` before building. Never edit the generated copies directly; review before overwriting intentional changes.
+- Protected path pins cover 15 Workbench modules and both extra trace-index copies (17 locations). They are pinned to the 0.1.58/0.7.0 baseline. No protected edits, no transport imports/execution, no adapter or service calls. Pins and inventory are consistency controls, not cryptographic signatures or authorization to modify code.
+- `build` requires clean generated files and a new output directory. Fixed timestamps, modes, order, and compression level; verifies ZIP bytes and members before publishing both archives and SHA256SUMS together. Byte reproducibility applies to the tested same Python/zlib environment; different compression library versions may differ. No overwrite of existing output. Use a trusted local checkout with no concurrent edits; path/reparse checks are best-effort and are not a sandbox for hostile concurrent filesystem mutation.
+- Shared-source imports remain as before. Static import-boundary tests detect direct GUI/transport imports in analysis modules, with narrowly scoped static preflight exception; they do not prove transitive isolation. Intentionally divergent platform adapters remain distinct. Full package namespace consolidation and generalized controller extraction are separate milestones.
+
+## Rollback
+
+Keep the immutable previous ZIPs. Revert the development change as a unit; packages are standalone and need no new migration. Do not restore or initialize service interlock state or perform vehicle operations as part of release engineering.

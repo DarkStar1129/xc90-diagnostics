@@ -13,7 +13,7 @@ from xc90.j2534 import J2534, Message, DriverError
 from xc90.session import Session, Simulator
 from xc90.inventory import inventory_row
 from xc90.voltage import VoltageState
-from xc90.ui import Application
+from tk_test_support import application
 from xc90.review import render_review, validate_report
 
 
@@ -180,6 +180,7 @@ class VoltageTests(unittest.TestCase):
         self.assertEqual(s.report()['dropped_older_voltage_samples'], 2)
 
     def app(self):
+        Application = application()
         app = Application.__new__(Application)
         app.voltage_state = VoltageState(); app.voltage_widgets = {'adapter': (Mock(), Mock())}
         app.connected = True; app.busy = app.closing = app.voltage_pending = False

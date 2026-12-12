@@ -127,6 +127,21 @@ class CaptureIntegrationTests(unittest.TestCase):
         sub=self.exports/'nested';sub.mkdir();(sub/'XC90-20261208-195942.csv').write_text(','.join(CSV_HEADER))
         self.assertEqual(c.capture('final')['files'],[]);c.finish()
         self.assertEqual(verify_archive(self.archive)['missing_workbench_exports'],['.json','.csv'])
+    def test_outside_window_reported_and_retried(self):
+        c=self.make();c.capture('baseline');p=self.write_json();os.utime(p,(1,1))
+        r=c.capture('old');row=r['files'][0]
+        self.assertEqual(row['status'],'skipped_outside_session_window')
+        self.assertEqual(row['source_mtime_ns'],1000000000)
+        self.assertEqual(row['source_size'],p.stat().st_size)
+        self.assertFalse(row.get('archive_parts'));self.assertEqual(r['errors'],[])
+        self.assertTrue(any('outside session window' in w for w in c.capture_warnings))
+        self.write_json();self.assertEqual(c.capture('corrected')['files'][0]['status'],'captured')
+        c.finish();self.assertEqual(verify_archive(self.archive)['missing_workbench_exports'],['.csv'])
+    def test_future_export_reported(self):
+        import time
+        c=self.make();c.capture('baseline');p=self.write_json();future=time.time()+3600;os.utime(p,(future,future))
+        self.assertEqual(c.capture('future')['files'][0]['status'],'skipped_outside_session_window')
+        c.finish();self.assertEqual(verify_archive(self.archive)['missing_workbench_exports'],['.json','.csv'])
     def test_bad_content_retried(self):
         c=self.make();c.capture('baseline');p=self.write_json(source='simulation')
         self.assertEqual(c.capture('invalid')['files'][0]['status'],'skipped')

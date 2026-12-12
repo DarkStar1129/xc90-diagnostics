@@ -182,7 +182,7 @@ class RuntimeReliabilityTests(unittest.TestCase):
         pe.assert_not_called()
         self.assertTrue(all(v['drivers'][0]['header_status'] == 'invalid_or_unsupported_path' for v in views))
 
-    def test_launchers_pin_interpreter_and_pause_only_on_opt_in(self):
+    def test_launchers_pin_interpreter_and_preserve_exit_code(self):
         root = Path(r.__file__).resolve().parent
         bits = 32 if (root / 'xc90').is_dir() else 64
         direct = 0
@@ -202,8 +202,10 @@ class RuntimeReliabilityTests(unittest.TestCase):
                 continue
             direct += 1
             self.assertTrue(all(line.startswith('py -3.14-%d ' % bits) for line in lines if line.startswith('py ')), p.name)
-            self.assertTrue(all(line.strip() == 'if defined XC90_PAUSE_ON_EXIT pause' for line in lines if line.strip().endswith('pause')), p.name)
-            self.assertEqual(lines[-3:], ['set "XC90_RC=%ERRORLEVEL%"', 'if defined XC90_PAUSE_ON_EXIT pause', 'exit /b %XC90_RC%'], p.name)
+            self.assertIn('set "XC90_RC=%ERRORLEVEL%"', lines, p.name)
+            self.assertIn('  set "XC90_RC=1"', lines, p.name)
+            self.assertIn('  goto :finish', lines, p.name)
+            self.assertEqual(lines[-10:], [':finish', 'if "%XC90_PAUSE_ON_EXIT%"=="0" goto :return', 'if defined XC90_PAUSE_ON_EXIT goto :pause', 'if not "%XC90_RC%"=="0" goto :pause', 'if "%~1"=="" goto :pause', 'goto :return', ':pause', 'pause', ':return', 'exit /b %XC90_RC%'], p.name)
         self.assertEqual(direct, 2 if bits == 32 else 12)
 
 
