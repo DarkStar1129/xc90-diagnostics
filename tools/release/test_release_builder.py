@@ -43,7 +43,7 @@ class BuilderTests(unittest.TestCase):
     def test_clean_tree_and_independent_layouts(self):
         layout, files = self.prep()
         self.assertEqual(b.discrepancies(self.root, layout, files), [])
-        self.assertEqual(len(layout['shared']), 26)
+        self.assertEqual(len(layout['shared']), 28)
         self.assertEqual(len(layout['protected_sha256']), 17)
         self.assertEqual(files['workbench']['SHARED_MODULES.json'], files['collector']['SHARED_MODULES.json'])
         for role, contents in files.items():

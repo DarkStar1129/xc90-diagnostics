@@ -8,6 +8,14 @@ Consolidated 2026-12-08. The full previous handoff (main `1dcc5a7`), including t
 verbatim in [`HANDOFF_HISTORY.md`](HANDOFF_HISTORY.md). Owner decisions from it are carried
 below unchanged and remain in force.
 
+## Reliability checkpoint — 2026-12-12
+
+Current branch imports exact Workbench 0.1.62.1 / Collector 0.7.4.1 tested source, stacked on PR #19's head `e7a3580fc39b5b658cb2487a77040fbc02be159c`. Owner requested GitHub sync after Windows staged regression passed. This authorizes a separate draft development PR only: no merge, stable release, new vehicle operations or live activation. Keep PR #19 and previous review drafts unchanged.
+
+See [RELIABILITY_0621_0741.md](RELIABILITY_0621_0741.md) for the sanitized incident, verification evidence and remaining gates. Linux 644/243 application tests plus 33 release-tool tests passed; Windows 630+14 Workbench and 235+8 Collector tests passed with explicit exit 0 and no skips. Windows GUI tests ran one at a time in independent Python processes. No repeat of original bulk discovery. Prior Collector sidebar failure and timer cleanup verified; Workbench controls, offline callbacks and shutdown passed. VM repair and staged tests completed without a further reported BSOD; kernel cause remains unconfirmed.
+
+Next proposed increment (not yet implemented or separately approved): 0.1.62.2/0.7.4.2 visual refinement, theme-aware scrollbars, responsive navigation and dashboard layout. Sidebar remains default-off; preserve legacy access and staged runner. Preference persistence needs explicit acceptance; no new transport or service capability. Independent review deferred, not waived. Manual usability, separate Windows integrity command output, complete combined release verifier and physical acceptance still open. Keep all prior owner approvals and protected pins; W-01/W-06/protected X-02 remain gated.
+
 ## Documents
 
 | Document | Contents |
@@ -321,8 +329,8 @@ The following earlier decisions are carried verbatim from the archived handoff:
 
 ## Next suggested steps
 
-1. Merge PR #11 after verifying application trees against reviewed commit.
-2. Implement first reliability increment of 0.1.58 / 0.7.0; test and request independent review.
-3. Continue streaming catalog/background jobs, controllers, shared core, design tokens, sidebar and grouped Collector tasks in small changes.
-4. Owner runs disconnected Windows acceptance including exit codes; manual GUI/DPI later.
+1. Review the stacked reliability candidate; no merge without explicit owner approval.
+2. Preserve accepted offline regression evidence; do not repeat completed tests merely for sync.
+3. Complete manual usability checks, Windows integrity output and independent review; plan visual-only 0.1.62.2/0.7.4.2 after owner approval.
+4. Keep separate isolated GUI acceptance for future Windows candidates; no bulk discovery.
 5. Protected service work, journal/worker, toolkit migration and physical trials require separate approvals.

@@ -92,7 +92,16 @@ def open_capture(parent,cmd,finished):
             [b.configure(state='disabled') for b in buttons]
             if kind=='stop':stopping[0]=True;status.set('Finalizing…')
         except (OSError,ValueError) as e:messagebox.showerror('Capture command',str(e),parent=win)
+    drain_timer=[None];destroyed=[False]
+    def cancel_drain(event=None):
+        if event is not None and event.widget is not win:return
+        destroyed[0]=True
+        if drain_timer[0] is not None:
+            win.after_cancel(drain_timer[0]);drain_timer[0]=None
+    win.bind('<Destroy>',cancel_drain,add='+')
     def drain():
+        drain_timer[0]=None
+        if destroyed[0]:return
         for _ in range(50):
             try:k,v=events.get_nowait()
             except queue.Empty:break
@@ -109,13 +118,13 @@ def open_capture(parent,cmd,finished):
                 ready[0]=False;[b.configure(state='disabled') for b in buttons];code,report=v;status.set('Finished: exit '+str(code));append('\n'+str(report or 'No final verification available')+'\n');complete(code)
             else:ready[0]=False;status.set('Reader error — check process');append(v+'\n');[b.configure(state='disabled') for b in buttons];complete(2)
         if ready[0] and not stopping[0]:status.set('Capturing | elapsed %d s'%int(time.monotonic()-started[0]))
-        if win.winfo_exists():win.after(100,drain)
+        if not destroyed[0]:drain_timer[0]=win.after(100,drain)
     def close():
         if p[0] and not notified[0]:
             messagebox.showinfo('Capture running','Use Finish capture after baseline. Wait for archive finalization.',parent=win);return
-        complete(0 if p[0] is None else p[0].returncode);win.destroy()
+        complete(0 if p[0] is None else p[0].returncode);cancel_drain();win.destroy()
     start=ttk.Button(bar,text='Start capture',command=run);start.pack(side='left')
     for label,kind in [('Checkpoint','checkpoint'),('Screenshot (5 s delay)','screenshot'),('Update engine / notes','conditions'),('Parameter observation','parameter'),('Finish capture','stop')]:
         b=ttk.Button(bar,text=label,command=lambda k=kind:send(k),state='disabled');b.pack(side='left',padx=2);buttons.append(b)
     ttk.Label(win,text='For parameter observations enter MODULE|name|value|unit in annotation. Screenshot captures primary screen.',wraplength=740).pack(anchor='w',padx=10,pady=4)
-    win.protocol('WM_DELETE_WINDOW',close);win.after(100,drain);return win
+    win.protocol('WM_DELETE_WINDOW',close);drain_timer[0]=win.after(100,drain);return win

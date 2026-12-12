@@ -7,7 +7,7 @@
   "format": "xc90-release-layout-1",
   "packages": {
     "collector": {
-      "archive": "XC90-Diagnostic-Data-Collector-v0.7.3.1.zip",
+      "archive": "XC90-Diagnostic-Data-Collector-v0.7.4.1.zip",
       "directory": "data-collector",
       "excluded": [
         "__pycache__/*.pyc",
@@ -57,6 +57,8 @@
         "RELEASE_072.md",
         "RELEASE_073.md",
         "RELEASE_0731.md",
+        "RELEASE_074.md",
+        "RELEASE_0741.md",
         "RETRY_SQL.txt",
         "REVIEW_BODY_VARIANTS.bat",
         "REVIEW_COVERAGE.bat",
@@ -98,6 +100,7 @@
         "capture_archive.py",
         "capture_gui.py",
         "catalog_intelligence.py",
+        "center_sidebar_ui.py",
         "center_state.py",
         "collector.py",
         "design_tokens.py",
@@ -126,6 +129,7 @@
         "shared_integrity.py",
         "sql_templates.json",
         "sqlcmd_backend.py",
+        "staged_tests.py",
         "task_controller.py",
         "task_groups.py",
         "test_041.py",
@@ -142,11 +146,13 @@
         "test_catalog_stream070.py",
         "test_center050.py",
         "test_center051.py",
+        "test_center_sidebar074.py",
         "test_collector.py",
         "test_design_tokens.py",
         "test_ecm_acceptance061.py",
         "test_fault_coverage066.py",
         "test_gui_hotfix054.py",
+        "test_gui_support.py",
         "test_health059.py",
         "test_manufacturer058.py",
         "test_postdrive060.py",
@@ -160,6 +166,7 @@
         "test_session030.py",
         "test_session052.py",
         "test_shared_integrity.py",
+        "test_staged_tests.py",
         "test_task_controller073.py",
         "test_task_groups072.py",
         "test_timeline069.py",
@@ -174,11 +181,11 @@
         "vida_export.ps1",
         "vida_research.py"
       ],
-      "prefix": "XC90-Diagnostic-Data-Collector-0.7.3.1",
-      "version": "0.7.3.1"
+      "prefix": "XC90-Diagnostic-Data-Collector-0.7.4.1",
+      "version": "0.7.4.1"
     },
     "workbench": {
-      "archive": "XC90-Workbench-0.1.61.1-Windows10.zip",
+      "archive": "XC90-Workbench-0.1.62.1-Windows10.zip",
       "directory": "workbench",
       "excluded": [
         "__pycache__/*.pyc",
@@ -231,6 +238,8 @@
         "RELEASE_060.md",
         "RELEASE_061.md",
         "RELEASE_0611.md",
+        "RELEASE_062.md",
+        "RELEASE_0621.md",
         "SHARED_MODULES.json",
         "START_HERE.txt",
         "TCM_PARAMETER_EVIDENCE.md",
@@ -263,6 +272,7 @@
         "main.py",
         "runtime_preflight.py",
         "shared_integrity.py",
+        "staged_tests.py",
         "tests/body_fault_fixtures.json",
         "tests/cem_state_fixtures.json",
         "tests/latest_debug_provenance.json",
@@ -292,6 +302,7 @@
         "tests/test_evidence026.py",
         "tests/test_fault_coverage066.py",
         "tests/test_fault_review.py",
+        "tests/test_gui_support.py",
         "tests/test_hardening047.py",
         "tests/test_integrated039.py",
         "tests/test_inventory_voltage.py",
@@ -316,7 +327,9 @@
         "tests/test_service036.py",
         "tests/test_service_operations044.py",
         "tests/test_shared_integrity.py",
+        "tests/test_shell062.py",
         "tests/test_sql_intelligence041.py",
+        "tests/test_staged_tests.py",
         "tests/test_tcm_check.py",
         "tests/test_tcm_evidence.py",
         "tests/test_tcm_parameters.py",
@@ -409,6 +422,7 @@
         "xc90/service_validation.py",
         "xc90/service_validation_ui.py",
         "xc90/session.py",
+        "xc90/shell_ui.py",
         "xc90/simulation_ui.py",
         "xc90/sql_intelligence.py",
         "xc90/tcm_evidence.py",
@@ -438,8 +452,8 @@
         "xc90/workspace.py",
         "xc90/workspace_ui.py"
       ],
-      "prefix": "XC90-Workbench-0.1.61.1",
-      "version": "0.1.61.1"
+      "prefix": "XC90-Workbench-0.1.62.1",
+      "version": "0.1.62.1"
     }
   },
   "protected_sha256": {
@@ -552,10 +566,20 @@
       "source": "shared_core/tests/test_design_tokens.py",
       "workbench": "tests/test_design_tokens.py"
     },
+    "test_gui_support.py": {
+      "collector": "test_gui_support.py",
+      "source": "shared_core/tests/test_gui_support.py",
+      "workbench": "tests/test_gui_support.py"
+    },
     "test_shared_integrity.py": {
       "collector": "test_shared_integrity.py",
       "source": "shared_core/tests/test_shared_integrity.py",
       "workbench": "tests/test_shared_integrity.py"
+    },
+    "test_staged_tests.py": {
+      "collector": "test_staged_tests.py",
+      "source": "shared_core/tests/test_staged_tests.py",
+      "workbench": "tests/test_staged_tests.py"
     },
     "test_timeline069.py": {
       "collector": "test_timeline069.py",

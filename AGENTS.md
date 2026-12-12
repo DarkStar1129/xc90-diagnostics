@@ -8,8 +8,8 @@ Markdown, so any assistant can follow them.
 
 | Component | Path | Runs on | Version |
 |---|---|---|---|
-| XC90 Workbench | `workbench/` | Windows 10/11 x64; Python 3.14 x86 for Mongoose, x64 offline CLI; Linux offline | 0.1.61.1 (Windows regression-tested candidate) |
-| Diagnostic Data Collector | `data-collector/` | Windows 10/11 x64 VIDA VM, Python 3.14 x64 | 0.7.3.1 (Windows regression-tested candidate) |
+| XC90 Workbench | `workbench/` | Windows 10/11 x64; Python 3.14 x86 for Mongoose, x64 offline CLI; Linux offline | 0.1.62.1 (Windows offline regression-tested candidate) |
+| Diagnostic Data Collector | `data-collector/` | Windows 10/11 x64 VIDA VM, Python 3.14 x64 | 0.7.4.1 (Windows offline regression-tested candidate) |
 | Mongoose JLR for CachyOS | `cachyos-driver/` | x86_64 CachyOS, Python 3.11+ | 0.2.3 acceptance candidate on main (PR #5 merged); not hardware-validated |
 | Evidence helper | `tools/evidence/` | Linux or Windows, Python 3.8+ | — |
 
@@ -63,8 +63,11 @@ private/                    git-ignored; never commit, never `git add -f`
 ## Commands
 
 ```sh
-(cd workbench && python3 -m unittest discover -s tests)          # GUI tests need the `tk` package
-(cd data-collector && python3 -m unittest discover)
+(cd workbench && python3 -u staged_tests.py --core)
+(cd data-collector && python3 -u staged_tests.py --core)
+# Linux with display/Xvfb: GUI cases isolated in separate processes
+(cd workbench && python3 -u staged_tests.py --all-gui)
+(cd data-collector && python3 -u staged_tests.py --all-gui)
 (cd cachyos-driver && python3 -m unittest -v test_doctor test_sdk test_health test_packaging test_native test_provenance test_acceptance)  # test_native needs MONGOOSE_TEST_LIBRARY
 (cd tools/evidence && python3 -m unittest -v test_xc90_evidence)
 python3 tools/evidence/xc90_evidence.py --help
@@ -80,12 +83,17 @@ Windows VM offline acceptance (run from the respective component directory, adap
 
 ```powershell
 # workbench
-py -3.14-32 -m unittest discover -s tests 2>&1 | Out-File workbench-tests.txt
+# Local NTFS log directory; unique filename for each invocation
+$logdir = Join-Path $env:LOCALAPPDATA 'XC90-Test-Logs'
+New-Item -ItemType Directory -Path $logdir -Force | Out-Null
+py -3.14-32 -u staged_tests.py --core --log "$logdir\wb-core.log"
 $LASTEXITCODE
 # data-collector
-py -3.14-64 -m unittest discover 2>&1 | Out-File collector-tests.txt
+py -3.14-64 -u staged_tests.py --core --log "$logdir\dc-core.log"
 $LASTEXITCODE
 ```
+
+Never run old bulk unittest discovery or --all-gui on the Windows VIDA VM. List GUI IDs with --list-gui and run each --gui-test ID in a separate invocation, with a unique local log path. Stop on failure, hang or instability. Review [RELIABILITY_0621_0741.md](docs/agents/RELIABILITY_0621_0741.md). Core-only is not full acceptance. Keep sidebar default-off. Full combined release verifier remains pending for this increment; do not claim stable release or repeat bulk GUI testing on Windows.
 
 Use static registry/PE preflight first; matching runtime and DLL bitness do not establish driver loading, ABI or physical acceptance. Report owner-reported passes separately from independently reproduced logs. No service registry initialization or vehicle writes for offline acceptance.
 

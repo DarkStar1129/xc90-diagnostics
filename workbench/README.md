@@ -1,6 +1,6 @@
-# XC90 Workbench 0.1.61.1 — controller hardening candidate
+# XC90 Workbench 0.1.62.1 — GUI reliability candidate
 
-See RELEASE_060.md (current), RELEASE_059.md (shared-source baseline). Shared research modules are generated from an authoritative development tree; standalone execution is unchanged. Windows regression acceptance pending. Earlier sections are historical.
+See RELEASE_0621.md (current), RELEASE_059.md (shared-source baseline). Shared research modules are generated from an authoritative development tree; standalone execution is unchanged. Windows regression acceptance pending. Earlier sections are historical.
 
 Reliability increment: see RELEASE_058.md. Launchers pause on failure or no-argument invocation (including Explorer double-click); set XC90_PAUSE_ON_EXIT=0 for unattended use, or =1 to force a pause. Original exit code is preserved. Windows behavior still requires acceptance.
 
@@ -323,3 +323,7 @@ Use Theme to cycle Light / Dark / Legacy and Text size to cycle 100–200%. At l
 ## 0.1.61.1 offline acceptance
 
 Extract to a new directory; keep vehicle disconnected. Full suite must report OK with zero skips and exit 0. Manual Windows GUI/launcher checks and independent review remain outstanding. Prior ZIP is the rollback. No stable or hardware validation.
+
+## 0.1.62 optional sidebar
+
+Launch normally (legacy interface is default). Select **Try sidebar** while disconnected and idle (Workbench) or while no task is running (Collector). Exit sidebar restores the original interface. This preference is session-only for the initial candidate. Existing workflows and guard rules are retained. No vehicle connection is required for acceptance. See RELEASE_062.md.

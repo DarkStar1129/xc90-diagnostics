@@ -210,6 +210,7 @@ class Application:
         self.recording_notes = {}
         self.recording_summary = tk.StringVar(value="Duration: until stopped | conditions: Unknown | Export JSON after recording")
         self.banner = tk.StringVar(value="SIMULATOR SELECTED — fictional data; no vehicle connection")
+        self.shell = None
         self.restore_theme()
         self.build()
         self.restore_theme()
@@ -226,7 +227,7 @@ class Application:
         style.configure("Treeview", font=("Segoe UI", 10), rowheight=26)
         style.configure("Treeview.Heading", font="TkHeadingFont")
         from .tk_design import ScrollViewport
-        viewport = ScrollViewport(self.root,padding=10)
+        viewport = self.legacy_viewport = ScrollViewport(self.root,padding=10)
         viewport.pack(fill="both",expand=True)
         body = viewport.body
         header = ttk.Frame(body); header.pack(fill="x")
@@ -234,6 +235,7 @@ class Application:
         self.hub_button = ttk.Button(header,text="Integrated workspace",command=self.hub_open); self.hub_button.pack(side="right")
         self.theme_button = ttk.Button(header,text="Theme",command=self.toggle_theme);self.theme_button.pack(side="right",padx=6)
         ttk.Button(header,text="Text size",command=self.change_text_scale).pack(side="right",padx=2)
+        self.sidebar_toggle=ttk.Button(header,text="Try sidebar",command=self.toggle_sidebar);self.sidebar_toggle.pack(side="right",padx=2)
         ttk.Label(body, text="2007 · 3.2 AWD     |     29-bit CAN / 500 kbit/s | Prototype " + VERSION).pack(anchor="w")
         self.banner_label = tk.Label(body, textvariable=self.banner, anchor="w", padx=10, pady=8,
                                      bg="#fff0c2", fg="#664600", font="XC90Heading")
@@ -321,6 +323,7 @@ class Application:
         self.vin_button.pack(side="left", padx=5)
         self.clear_button = ttk.Button(row, text="Experimental emissions clear...", command=self.prepare_clear)
         self.clear_button.pack(side="left", padx=5)
+        self._clear_pack = self.clear_button.pack_info()
         ttk.Label(codes, text="Emissions-related OBD results only. An empty table is not a clean full-vehicle scan.",
                   wraplength=940).pack(anchor="w", pady=(0, 8))
         self.code_tree = self.tree(codes, ("ecu", "type", "code", "status"),
@@ -568,6 +571,33 @@ class Application:
             if active:enable(self.connect_button,False)
             self.offline_cancel_button.configure(state='normal' if active and not self.closing else 'disabled')
             self.offline_status.set('Offline analysis: %d pending'%len(active) if active else 'Offline analysis: idle')
+
+        if getattr(self,'shell',None) is not None:
+            try:self.shell.apply(state,self.mode_status(),self.offline.active())
+            except Exception:self.status.set('Sidebar display unavailable; use Legacy interface.')
+
+    def toggle_sidebar(self):
+        from .shell_ui import ShellView, may_switch
+        if not may_switch(self.busy,self.connected,self.closing,self.offline.active()):
+            self.status.set('Switch interface only while disconnected and idle.')
+            return
+        if self.shell is None:self.shell=ShellView(self,self.legacy_viewport)
+        self.shell.set_enabled(not self.shell.enabled)
+        self.sidebar_toggle.configure(text="Exit sidebar" if self.shell.enabled else "Try sidebar")
+        self.update_controls()
+
+    def shell_legacy_visibility(self,visible):
+        # Presentation only; authorization and the original button are unchanged.
+        if visible and not self.clear_button.winfo_manager():self.clear_button.pack(**self._clear_pack)
+        elif not visible:self.clear_button.pack_forget()
+
+    def shell_voltage_models(self):
+        now=time.monotonic()
+        return {key:OverviewController.voltage(self.voltage_state,key,now,self.connected) for key in ('adapter','ecu')}
+
+    def cancel_offline_job(self,job_id):
+        self.offline.cancel(job_id)
+        self.update_controls()
 
     def cancel_offline(self):
         for job in self.offline.active():self.offline.cancel(job.job_id)
@@ -882,6 +912,7 @@ class Application:
         self.review_text.delete("1.0", "end")
         self.review_text.insert("1.0", content)
         self.review_text.configure(state="disabled")
+        if getattr(self,"shell",None) is not None and self.shell.enabled:self.shell.navigate("Sessions")
         self.update_controls()
 
     def edit_cem_conditions(self):
@@ -1469,6 +1500,9 @@ class Application:
                             (record["id"], len(record["captures"]), record["valid_raw_count"], record["unknown_count"]))
         self.display_temperature()
         self.poll_voltage()
+        if getattr(self,"shell",None) is not None and not self.closing:
+            try:self.shell.refresh()
+            except Exception:self.status.set("Sidebar display unavailable; use Legacy interface.")
         if self.closing and not self.busy:
             if self.connected:
                 self.run("Disconnect", self.session.close)
